@@ -27,6 +27,9 @@ func _input_screen() -> void:
 
 
 func _on_tap(pos: Vector2) -> void:
+	# Only a real touch screen joins the touch player; a desktop mouse click would add a car nobody can drive.
+	if not DisplayServer.is_touchscreen_available():
+		return
 	var joined := Game.humans.any(func(h): return h.device == "touch")
 	if not joined:
 		Game.join("touch")

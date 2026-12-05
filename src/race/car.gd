@@ -50,6 +50,7 @@ var surface := "asphalt"
 var last_hit_by: Car = null
 var hits := 0
 var wrecks_caused := 0
+var wrecks := 0           ## times this car was wrecked
 var offscreen_time := 0.0
 
 var body: Sprite2D
@@ -263,6 +264,7 @@ func take_damage(amount: float, by: Car) -> void:
 
 
 func _wreck() -> void:
+	wrecks += 1
 	wreck_timer = WRECK_TIME
 	airborne = 0.0
 	velocity = Vector2.ZERO

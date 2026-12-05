@@ -44,9 +44,10 @@ func _input_screen() -> void:
 	if dir == 0:
 		return
 	var s := Game.settings
+	# Values wrap around, so a tap (which can only step forward) reaches every value.
 	match sel:
-		0: s.laps = clampi(s.laps + dir, 1, 9)
-		1: s.cars = clampi(s.cars + dir, 2, 8)
+		0: s.laps = wrapi(int(s.laps) + dir, 1, 10)
+		1: s.cars = wrapi(int(s.cars) + dir, 2, 9)
 		2: s.rumble = not s.rumble
 		3: s.touch_gas = not s.touch_gas
 		4:

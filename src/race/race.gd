@@ -185,6 +185,7 @@ func _end() -> void:
 	for c in ranking():
 		c.driver.best_lap = c.best_lap
 		c.driver.last_hits = c.wrecks_caused
+		c.driver.last_wrecks = c.wrecks
 		if c.driver.human:
 			c.driver.damage = c.damage
 		order.append(c.driver)

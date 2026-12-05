@@ -143,7 +143,7 @@ func _on_draw() -> void:
 		UI.text(ci, Vector2(0, size.y / 2.0 - 40), "PAUSED", UI.M, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 		if _pause_device == "":
 			var lost := _lost_controller()
-			var msg := ("%s: CONTROLLER DISCONNECTED - RECONNECT IT" % lost) if lost != "" else "CONTROLLER BACK - PRESS A TO GO ON"
+			var msg := ("%s: CONTROLLER DISCONNECTED - CONNECT A PAD" % lost) if lost != "" else "CONTROLLER BACK - PRESS A TO GO ON"
 			UI.text(ci, Vector2(0, size.y / 2.0), msg, UI.S, UI.BAD if lost != "" else UI.INK, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 			return
 		for i in PAUSE_ITEMS.size():

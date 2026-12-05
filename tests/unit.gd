@@ -1,0 +1,161 @@
+extends Node
+## Headless regression tests for game rules (season, money, press room, input), one function per bug.
+## godot --headless res://tests/unit.tscn   → prints "UNIT DONE failures=0", exit code 1 on any failure.
+
+var failures := 0
+var _name := ""
+
+
+func _ready() -> void:
+	for m in get_method_list():
+		var n: String = m.name
+		if n.begins_with("test_"):
+			_name = n
+			_reset()
+			call(n)
+	print("UNIT DONE failures=%d" % failures)
+	_reset()
+	get_tree().quit(1 if failures > 0 else 0)
+
+
+func check(ok: bool, what: String) -> void:
+	if not ok:
+		failures += 1
+		print("FAIL %s: %s" % [_name, what])
+
+
+func _reset() -> void:
+	Game.humans.clear()
+	Game.field.clear()
+	Game.last_order = []
+	Game.quick = false
+	Game.autopilot = false
+
+
+func _human(device: String) -> Driver:
+	return Game.join(device)
+
+
+# --- Season and money -----------------------------------------------------------
+
+## A new season must not reuse the press-room interview cached for the same round of an earlier season
+## (it held a Driver from the old season, who got the money).
+func test_press_pick_is_per_season() -> void:
+	var devices := ["kb_a", "kb_b", "joy:0", "joy:1"]
+	var old := {}
+	for n in range(1, 5):
+		# Find a field size that gets an interview in round 1.
+		_reset()
+		Press._picked = {}
+		for i in n:
+			_human(devices[i])
+		Game.start_season(0)
+		Game.last_order = Game.grid_order()
+		Game.finish_race(Game.last_order)
+		old = Press.pick()
+		if not old.is_empty():
+			break
+	check(not old.is_empty(), "no interview in any setup")
+	var count := Game.humans.size()
+	_reset()
+	for i in count:
+		_human(devices[i])
+	Game.start_season(0)
+	Game.last_order = Game.grid_order()
+	Game.finish_race(Game.last_order)
+	var d := Press.pick()
+	check(d.is_empty() or d.player in Game.humans, "interview for a driver from an earlier season")
+
+
+## Only players who drove in the race can be interviewed, not one knocked out in an earlier round.
+func test_press_skips_players_who_did_not_race() -> void:
+	var a := _human("kb_a")
+	var b := _human("kb_b")
+	Game.start_season(0)
+	a.last_pos = 5      # stale result from an earlier round
+	a.out = true
+	var order := Game.grid_order()
+	check(not (a in order), "an eliminated driver is on the grid")
+	for r in 8:
+		Game.round_index = r % 3
+		Game.season_id += 1
+		Game.finish_race(order)
+		var d := Press.pick()
+		check(d.is_empty() or d.player == b, "interviewed a player who did not race")
+
+
+## A licence can be bought back once per season, and a lone player who is out can still reach the shop.
+func test_licence_buy_back_once() -> void:
+	var a := _human("kb_a")
+	Game.start_season(0)
+	a.out = true
+	a.licence = 0
+	a.money = Catalog.LICENCE_PRICE
+	check(Game.can_buy_licence(a), "cannot buy a licence")
+	check(not Game.season_over(), "season over although the player can buy a licence back")
+	a.licence_bought = true
+	check(not Game.can_buy_licence(a), "a second licence is for sale")
+	check(Game.season_over(), "season goes on with every human out for good")
+	Game.start_season(0)
+	check(not a.licence_bought, "licence purchase carried into a new season")
+
+
+func test_season_over_at_last_round() -> void:
+	_human("kb_a")
+	Game.start_season(0)
+	Game.round_index = Game.series_length() - 1
+	check(Game.season_over(), "season not over after the last round")
+	Game.round_index = 0
+	check(not Game.season_over(), "season over after round 1")
+
+
+## Results pay bonuses for the fastest lap and the most wrecks caused (DESIGN.md "Results").
+func test_bonuses() -> void:
+	var a := _human("kb_a")
+	Game.start_season(1)
+	var order := Game.grid_order()
+	for d in order:
+		d.best_lap = 30.0
+		d.last_hits = 0
+	order[3].best_lap = 25.0
+	order[5].last_hits = 2
+	var money := {}
+	for d in order:
+		money[d] = d.money
+	Game.finish_race(order)
+	var mult: float = Catalog.SERIES[1].prize
+	check(order[3].money - money[order[3]] == int(Catalog.PRIZES[3] * mult) + int(Catalog.FASTEST_LAP_BONUS * mult), "fastest lap bonus")
+	check(order[5].money - money[order[5]] == int(Catalog.PRIZES[5] * mult) + int(Catalog.MOST_HITS_BONUS * mult), "most hits bonus")
+	check(order[0].last_bonus == 0, "bonus for nothing")
+	order[6].last_hits = 2
+	check(Game.most_hits(order) == null, "most-hits bonus on a tie")
+	check(a in order, "human not on the grid")
+
+
+## Settings with the wrong type (hand-edited file) are ignored instead of breaking the options screen.
+func test_settings_type_check() -> void:
+	var keep := Game.settings.duplicate()
+	var path := "user://unit_settings.cfg"
+	var cfg := ConfigFile.new()
+	cfg.set_value("settings", "laps", "four")
+	cfg.set_value("settings", "cars", 6)
+	cfg.set_value("settings", "sfx", 1)
+	cfg.save(path)
+	Game._load_settings(path)
+	check(typeof(Game.settings.laps) == TYPE_INT and Game.settings.laps == keep.laps, "string laps accepted")
+	check(Game.settings.cars == 6, "valid value ignored")
+	check(typeof(Game.settings.sfx) == TYPE_FLOAT, "int volume not converted")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	Game.settings = keep
+
+
+# --- Input --------------------------------------------------------------------
+
+## A pad that comes back with a new id (or a spare pad) takes over for the player whose pad is gone.
+func test_rebind_joypad() -> void:
+	var a := _human("joy:0")
+	var b := _human("joy:1")
+	check(not Game.rebind_joypad("joy:1", [0, 1]), "rebound a pad that is in use")
+	check(not Game.rebind_joypad("joy:2", [0, 1, 2]), "rebound with nobody missing a pad")
+	check(Game.rebind_joypad("joy:2", [1, 2]), "no rebind for a lost pad")
+	check(a.device == "joy:2" and b.device == "joy:1", "wrong player rebound")
