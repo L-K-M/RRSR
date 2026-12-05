@@ -1,0 +1,79 @@
+name: Set up Godot
+description: >
+  Installs the official Godot editor for Linux (checksum-verified, cached) and puts `godot` on PATH.
+  With `templates: true` it also installs the export templates this project uses.
+inputs:
+  version:
+    description: Godot version without the "-stable" suffix.
+    required: true
+  templates:
+    description: Install export templates too ("true" or "false").
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - name: Cache the Godot editor
+      id: editor-cache
+      uses: actions/cache@v4
+      with:
+        path: ~/godot-bin
+        key: godot-editor-${{ inputs.version }}-linux-x86_64
+
+    - name: Download the Godot editor
+      if: steps.editor-cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        V: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        base="https://github.com/godotengine/godot/releases/download/${V}-stable"
+        zip="Godot_v${V}-stable_linux.x86_64.zip"
+        cd "$RUNNER_TEMP"
+        curl -fsSLO "$base/SHA512-SUMS.txt"
+        curl -fsSLO "$base/$zip"
+        grep " $zip\$" SHA512-SUMS.txt | sha512sum -c -
+        mkdir -p ~/godot-bin
+        unzip -q "$zip" -d godot-editor
+        mv "godot-editor/Godot_v${V}-stable_linux.x86_64" ~/godot-bin/godot
+        chmod +x ~/godot-bin/godot
+
+    - name: Put godot on PATH
+      shell: bash
+      run: |
+        echo "$HOME/godot-bin" >> "$GITHUB_PATH"
+        "$HOME/godot-bin/godot" --headless --version
+
+    - name: Cache the export templates
+      id: templates-cache
+      if: inputs.templates == 'true'
+      uses: actions/cache@v4
+      with:
+        path: ~/.local/share/godot/export_templates/${{ inputs.version }}.stable
+        key: godot-templates-${{ inputs.version }}-v1
+
+    - name: Download the export templates
+      if: inputs.templates == 'true' && steps.templates-cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        V: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        base="https://github.com/godotengine/godot/releases/download/${V}-stable"
+        tpz="Godot_v${V}-stable_export_templates.tpz"
+        cd "$RUNNER_TEMP"
+        [ -f SHA512-SUMS.txt ] || curl -fsSLO "$base/SHA512-SUMS.txt"
+        curl -fsSLO "$base/$tpz"
+        grep " $tpz\$" SHA512-SUMS.txt | sha512sum -c -
+        dest="$HOME/.local/share/godot/export_templates/${V}.stable"
+        mkdir -p "$dest"
+        # Only the templates the export presets use (the full set is over 1 GB).
+        unzip -q -j "$tpz" -d "$dest" \
+          templates/version.txt \
+          templates/macos.zip \
+          templates/linux_release.x86_64 \
+          templates/linux_release.arm64 \
+          templates/windows_release_x86_64.exe \
+          templates/android_debug.apk \
+          templates/android_release.apk
+        rm "$tpz"
+        ls -la "$dest"

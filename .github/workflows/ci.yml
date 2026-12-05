@@ -1,0 +1,153 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  test:
+    name: Compile check, sim and flow test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup-godot
+        with:
+          version: ${{ env.GODOT_VERSION }}
+
+      - name: Import assets
+        run: godot --headless --import
+
+      - name: Compile check
+        run: tools/check.sh
+
+      - name: Headless race simulation
+        run: timeout 600 godot --headless --fixed-fps 60 res://tests/sim.tscn
+
+      - name: Full season through the menus (virtual display)
+        run: |
+          command -v xvfb-run >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q xvfb; }
+          mkdir -p "$RUNNER_TEMP/flow"
+          timeout 1200 xvfb-run -a -s "-screen 0 1280x720x24" \
+            godot --audio-driver Dummy --fixed-fps 60 res://tests/flow.tscn -- "$RUNNER_TEMP/flow/flow" \
+            | tee "$RUNNER_TEMP/flow/flow.log"
+          grep -q "\[flow\] DONE" "$RUNNER_TEMP/flow/flow.log"
+
+      - name: Upload flow screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flow-screenshots
+          path: ${{ runner.temp }}/flow/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  export:
+    name: Export builds
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: ./.github/actions/setup-godot
+        with:
+          version: ${{ env.GODOT_VERSION }}
+          templates: "true"
+
+      - name: Android SDK and debug keystore
+        run: |
+          set -euo pipefail
+          # A throwaway debug keystore: CI builds a debug APK. Release signing needs the owner's keystore.
+          ks="$RUNNER_TEMP/debug.keystore"
+          keytool -genkeypair -v -keystore "$ks" -storepass android -keypass android \
+            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US" >/dev/null
+          major="${GODOT_VERSION%.*}"
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-$major.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/debug_keystore = "$ks"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+
+      - name: Import assets
+        run: godot --headless --import
+
+      - name: Export
+        run: |
+          set -euo pipefail
+          mkdir -p build/macos build/linux build/linux-arm64 build/windows build/android
+          godot --headless --export-release "macOS" build/macos/RRSR.zip
+          godot --headless --export-release "Linux" build/linux/rrsr.x86_64
+          godot --headless --export-release "Linux arm64" build/linux-arm64/rrsr.arm64
+          godot --headless --export-release "Windows" build/windows/RRSR.exe
+          godot --headless --export-debug "Android" build/android/rrsr-debug.apk
+          ls -la build/*
+
+      - name: Package
+        id: pkg
+        run: |
+          set -euo pipefail
+          v="${GITHUB_REF_NAME//\//-}"
+          [[ "$GITHUB_REF" == refs/tags/v* ]] || v="${GITHUB_SHA::8}"
+          mkdir -p dist
+          cp build/macos/RRSR.zip "dist/RRSR-$v-macos.zip"
+          (cd build/linux && zip -q "../../dist/RRSR-$v-linux-x86_64.zip" rrsr.x86_64)
+          (cd build/linux-arm64 && zip -q "../../dist/RRSR-$v-linux-arm64.zip" rrsr.arm64)
+          (cd build/windows && zip -q "../../dist/RRSR-$v-windows-x86_64.zip" RRSR.exe)
+          cp build/android/rrsr-debug.apk "dist/RRSR-$v-android-debug.apk"
+          (cd dist && sha256sum * > SHA256SUMS.txt)
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: builds
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: GitHub release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: export
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: builds
+          path: dist
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* -R "$GITHUB_REPOSITORY" \
+            --title "RRSR $GITHUB_REF_NAME" --generate-notes \
+            --notes "The macOS build is ad-hoc signed (right-click > Open). The Android APK is a debug build."
