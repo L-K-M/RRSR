@@ -5,7 +5,7 @@ extends Node
 const LAPS := 2
 const LIMIT := 240.0
 
-var tracks: Array = ["greenfield", "red_mesa", "frostbite"]
+var tracks: Array = Catalog.TRACKS.duplicate()
 var race: Race
 var current := -1
 var failures := 0
@@ -57,7 +57,8 @@ func _report() -> void:
 	var times := race.finish_order.map(func(c): return "%.1f" % c.finish_time)
 	var best := race.cars.map(func(c): return c.best_lap).filter(func(x): return x > 0.0)
 	best.sort()
-	print("     %s: train_hits=%d gate_block_ticks=%d" % [t, race.track.train_hits, race.track.gate_blocks])
+	print("     %s: train_hits=%d gate_block_ticks=%d crossing_meet_ticks=%d" % [t, race.track.train_hits,
+		race.track.gate_blocks, race.track.crossing_meets])
 	print("%s %s: length=%d finished=%d/%d clock=%.1f best_lap=%s wrecks=%d times=%s" % [
 		"OK  " if ok else "FAIL", t, int(race.track.length), finished, race.cars.size(), race.clock,
 		"%.2f" % best[0] if not best.is_empty() else "-", stats.wrecks, ",".join(times)])

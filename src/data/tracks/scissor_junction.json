@@ -1,0 +1,97 @@
+{
+ "id": "scissor_junction",
+ "name": "Scissor Junction",
+ "ground": "grass",
+ "road": "asphalt",
+ "verge_surface": "dirt",
+ "wall": "barrier",
+ "width": 74,
+ "verge": 22,
+ "points": [
+  [
+   1500,
+   500
+  ],
+  [
+   1800,
+   380
+  ],
+  [
+   2150,
+   420
+  ],
+  [
+   2400,
+   750
+  ],
+  [
+   2250,
+   1100
+  ],
+  [
+   1850,
+   1220
+  ],
+  [
+   1350,
+   1000
+  ],
+  [
+   850,
+   600
+  ],
+  [
+   640,
+   520
+  ],
+  [
+   500,
+   660
+  ],
+  [
+   500,
+   940
+  ],
+  [
+   640,
+   1080
+  ],
+  [
+   850,
+   1000
+  ],
+  [
+   1300,
+   620
+  ]
+ ],
+ "features": [
+  {
+   "type": "ramp",
+   "at": 0.12
+  }
+ ],
+ "patches": [
+  {
+   "surface": "dirt",
+   "at": 0.74,
+   "lat": -20,
+   "radius": 36
+  }
+ ],
+ "decor": {
+  "seed": 19,
+  "count": 150,
+  "props": [
+   "tree",
+   "bush",
+   "drums",
+   "cones",
+   "tyres",
+   "shed",
+   "house",
+   "stand",
+   "tree"
+  ]
+ }
+}

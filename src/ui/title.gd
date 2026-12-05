@@ -23,7 +23,7 @@ func _start_attract() -> void:
 	_attract = SubViewport.new()
 	_attract.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
 	c.add_child(_attract)
-	Game.start_quick(["greenfield", "red_mesa", "frostbite"][randi() % 3])
+	Game.start_quick(Catalog.TRACKS[randi() % Catalog.TRACKS.size()])
 	var r := Race.new()
 	r.attract = true
 	_attract.add_child(r)

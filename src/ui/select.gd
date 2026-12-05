@@ -2,7 +2,7 @@ extends Screen
 ## Season: choose the series. Quick race: choose the circuit.
 
 var sel := 0
-var _tracks := ["greenfield", "red_mesa", "frostbite"]
+var _tracks: Array = Catalog.TRACKS
 
 
 func _labels() -> Array:
