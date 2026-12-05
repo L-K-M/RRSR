@@ -283,12 +283,19 @@ install_android() {
     return
   fi
   echo "-- installed ch.lkmc.rrsr on ${ANDROID_SERIAL:-the attached device}"
-  "$adb" shell monkey -p ch.lkmc.rrsr -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+  if ! "$adb" shell monkey -p ch.lkmc.rrsr -c android.intent.category.LAUNCHER 1; then
+    echo "!! failed to start ch.lkmc.rrsr on Android" >&2
+    FAILED=1
+  fi
 }
 
 if $INSTALL; then
-  have_target macos && install_macos
-  have_target android && install_android
+  if [[ $FAILED -ne 0 ]]; then
+    echo "!! skipping installation because a previous step failed" >&2
+  else
+    have_target macos && install_macos
+    have_target android && install_android
+  fi
 fi
 
 echo

@@ -20,6 +20,11 @@ if [[ -n "${GODOT_BIN:-}" && ! -x "$GODOT_BIN" ]]; then
   exit 1
 fi
 
+if [[ -n "${GODOT_BIN:-}" ]]; then
+  echo "$GODOT_BIN"
+  exit 0
+fi
+
 first=""
 for bin in ${candidates[@]+"${candidates[@]}"}; do
   [[ -x "$bin" ]] || continue
