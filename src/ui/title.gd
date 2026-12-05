@@ -66,9 +66,14 @@ func _draw() -> void:
 
 
 func _draw_screen(size: Vector2) -> void:
-	UI.text(self, Vector2(0, 76), "RRSR", UI.L, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
-	UI.text(self, Vector2(0, 104), "RADICAL RAMMING SPEED RACING", UI.M, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
-	centre("ONE TO FOUR PLAYERS  -  TOP-DOWN COMBAT RACING", 126, UI.INK)
-	_rows = menu(_items(), sel, 160.0)
+	var logo := Art.tex("logo")
+	if logo.get_width() > 64:
+		draw_texture(logo, Vector2(floorf((size.x - logo.get_width()) / 2.0), 16))
+	else:
+		# No processed logo (art not generated): the name in the pixel font.
+		UI.text(self, Vector2(0, 60), "RRSR", UI.L, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		UI.text(self, Vector2(0, 88), "RADICAL RAMMING SPEED RACING", UI.M, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	centre("ONE TO FOUR PLAYERS  -  TOP-DOWN COMBAT RACING", 118, UI.INK)
+	_rows = menu(_items(), sel, 140.0)
 	centre("TAP OR PRESS A / SPACE / ENTER" if DisplayServer.is_touchscreen_available() else "A / SPACE / ENTER TO SELECT", size.y - 30, UI.DIM)
 	centre("v" + ProjectSettings.get_setting("application/config/version", "0.1.0"), size.y - 12, UI.DIM)

@@ -3,6 +3,10 @@ config_version=5
 
 [application]
 
+boot_splash/bg_color=Color(0.105882, 0.121569, 0.227451, 1)
+boot_splash/image="res://assets/ui/splash.png"
+boot_splash/stretch_mode=1
+boot_splash/use_filter=false
 config/name="RRSR"
 config/description="Top-down combat racing for one to four players."
 config/version="0.1.0"

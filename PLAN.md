@@ -37,6 +37,9 @@ Done and verified:
     built by `tools/make_icons.py` into `assets/icon/`: the project and macOS icon, a Windows ICO (embedded with the
     product name and version: the Windows preset now has `modify_resources` on), and the Android launcher icon with
     adaptive foreground, background and monochrome layers.
+  - The title logo (chrome "RRSR" over a chequered stripe, with the full name underneath) was generated the same way
+    (`art/raw/logo/`, with two unused alternatives, `logo_b` and `logo_c`), processed to `assets/ui/logo.png` and drawn on
+    the title screen; `tools/make_splash.py` puts it on the boot splash.
   - The code and art are under the Unlicense.
 - **Tests (all pass):**
   - `tools/check.sh`: compile check, prints "COMPILE OK".
@@ -103,5 +106,6 @@ Done and verified:
     `/data/local/tmp/vpad` and run it after `adb root`. Its stdin commands are `btn <code> <0|1>`,
     `abs <code> <value>` and `wait <ms>`.
 - Art pipeline: generate with `codex exec -c daybreak=false` (images in `$CODEX_HOME/generated_images`), keep the raw
-  files and prompts in `art/raw/<batch>/`, then run `tools/.venv/bin/python tools/process_art.py`. The venv has Pillow
+  files and prompts in `art/raw/<batch>/`, then run `tools/.venv/bin/python tools/process_art.py` (and
+  `tools/make_splash.py` after a logo change). The venv has Pillow
   and numpy and is ignored by git.
