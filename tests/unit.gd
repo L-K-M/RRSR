@@ -159,3 +159,116 @@ func test_rebind_joypad() -> void:
 	check(not Game.rebind_joypad("joy:2", [0, 1, 2]), "rebound with nobody missing a pad")
 	check(Game.rebind_joypad("joy:2", [1, 2]), "no rebind for a lost pad")
 	check(a.device == "joy:2" and b.device == "joy:1", "wrong player rebound")
+
+
+# --- Race -----------------------------------------------------------------------
+
+func _race(track_id: String) -> Race:
+	Game.start_quick(track_id)
+	var r := Race.new()
+	r.headless = true
+	add_child(r)
+	r.setup(track_id, Game.grid_order(), 3)
+	return r
+
+
+func _drop(r: Race) -> void:
+	r.queue_free()
+
+
+## A laggard moved up behind the pack must not get a lap time for a lap it did not drive.
+func test_catch_up_does_not_time_laps() -> void:
+	var r := _race("greenfield")
+	var L := r.track.length
+	r.state = "racing"
+	r.clock = 30.0
+	var lead: Car = r.cars[0]
+	var lag: Car = r.cars[1]
+	lead.place_at(r.track.point_at(L * 0.995 + 46.0), 0.0)
+	lead.race_distance = L * 1.995 + 46.0
+	check(Race.catch_up_target(lag, [lead]) == lead, "no catch-up target ahead")
+	check(lag.respawn_behind(lead, Race.CATCH_UP_GAP), "catch-up refused on open road")
+	r._laps_and_places()
+	check(lag.lap == 1, "skipped lap not counted (lap %d)" % lag.lap)
+	lag.race_distance = L * 2.0 + 1.0
+	r.clock += 0.2
+	r._laps_and_places()
+	check(lag.lap == 2, "lap not counted after catch-up")
+	check(lag.best_lap == 0.0, "fake fastest lap %.2f after a catch-up" % lag.best_lap)
+	lag.race_distance = L * 3.0 + 1.0
+	r.clock += 25.0
+	r._laps_and_places()
+	check(is_equal_approx(lag.best_lap, 25.0), "a fully driven lap is not timed (%.2f)" % lag.best_lap)
+	_drop(r)
+
+
+## The catch-up never moves a car backwards (a kept car can be behind a dropped one).
+func test_catch_up_never_backwards() -> void:
+	var r := _race("greenfield")
+	var a: Car = r.cars[0]
+	var b: Car = r.cars[1]
+	a.race_distance = 1000.0
+	b.race_distance = 1020.0
+	check(Race.catch_up_target(a, [b]) == null, "target only 20 px ahead puts the car back")
+	b.race_distance = 600.0
+	check(Race.catch_up_target(a, [b]) == null, "target behind the car")
+	_drop(r)
+
+
+## The catch-up does not drop a car into the water gap.
+func test_catch_up_avoids_gap() -> void:
+	var r := _race("red_mesa")
+	var g: Dictionary = r.track.gaps[0]
+	var lead: Car = r.cars[0]
+	var lag: Car = r.cars[1]
+	var o: float = g.from + 20.0 + Race.CATCH_UP_GAP
+	lead.place_at(r.track.point_at(o), r.track.heading_at(o))
+	lead.race_distance = r.track.length + o
+	var before := lag.global_position
+	check(not lag.respawn_behind(lead, Race.CATCH_UP_GAP), "catch-up into the gap")
+	check(lag.global_position == before, "car moved although the spot was refused")
+	_drop(r)
+
+
+## An oil slick over the water gap must not bridge it.
+func test_oil_does_not_bridge_gap() -> void:
+	var r := _race("red_mesa")
+	var t := r.track
+	var g: Dictionary = t.gaps[0]
+	var o: float = (g.from + g.to) / 2.0
+	var p := t.point_at(o)
+	t.add_patch("oil", p, 15.0, 14.0)
+	check(t.surface_at(p, o, t.lateral_of(p, o)) == "gap", "oil over the gap is drivable")
+	_drop(r)
+
+
+## A car in the air is off the car layer, so cars on the ground are not blocked by it.
+func test_airborne_car_is_not_an_obstacle() -> void:
+	var r := _race("greenfield")
+	var c: Car = r.cars[0]
+	c.launch(300.0)
+	check(c.collision_layer == 0, "airborne car still on the car layer")
+	c._land()
+	check(c.collision_layer == 1 << (Car.CAR_LAYER - 1), "landed car not back on the car layer")
+	_drop(r)
+
+
+## Rockets stop at a closed gate and at a train.
+func test_shots_hit_gates_and_trains() -> void:
+	var r := _race("greenfield")
+	var t := r.track
+	var g: Dictionary = t.gates[0]
+	var along: Vector2 = g.across.orthogonal()
+	g.shut = true
+	check(t.blocks_shot(g.centre - along * 10.0, g.centre + along * 10.0), "rocket through a closed gate")
+	g.shut = false
+	check(not t.blocks_shot(g.centre - along * 10.0, g.centre + along * 10.0), "open gate stops a rocket")
+	_drop(r)
+	r = _race("red_mesa")
+	t = r.track
+	var tr: Dictionary = t.trains[0]
+	tr.head = 30.0
+	check(t.blocks_shot(tr.centre - tr.along * 12.0, tr.centre), "rocket through a train")
+	tr.head = -INF
+	check(not t.blocks_shot(tr.centre - tr.along * 12.0, tr.centre), "no train, but the shot stopped")
+	_drop(r)

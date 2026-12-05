@@ -120,7 +120,7 @@ func _on_draw() -> void:
 			ci.draw_colored_polygon(pts, car.driver.color)
 			UI.text(ci, edge - dir * 14 + Vector2(-6, 3), tag, UI.S, car.driver.color)
 			if car.offscreen_time > 0.0:
-				UI.text(ci, edge - dir * 26 + Vector2(-2, 3), str(ceili(Race.OFFSCREEN_LIMIT - car.offscreen_time)), UI.S, UI.GOLD)
+				UI.text(ci, edge - dir * 26 + Vector2(-2, 3), str(maxi(ceili(Race.OFFSCREEN_LIMIT - car.offscreen_time), 0)), UI.S, UI.GOLD)
 	# Player panels in the corners.
 	var corners := [Vector2(4, 4), Vector2(size.x - 124, 4), Vector2(4, size.y - 44), Vector2(size.x - 124, size.y - 44)]
 	for car in race.humans:
