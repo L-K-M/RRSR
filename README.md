@@ -1,0 +1,65 @@
+# RRSR: Radical Ramming Speed Racing
+
+An original top-down combat racer for one to four players on one screen, in the style of early-1990s
+home-computer racers: race a season, win prize money, buy weapons, parts and faster cars between races, and
+finish in the top half to keep your licence. Built with Godot 4.7 (GDScript) for macOS, Linux, Windows and
+Android. See [DESIGN.md](DESIGN.md).
+
+## Playing
+
+- **Join:** each player presses A/Start on a controller, SPACE (WASD keys) or ENTER (arrow keys), or taps the
+  screen on a phone or tablet. Up to four players; computer drivers fill the field.
+- **Controllers:** left stick or D-pad steers, RT or A accelerates, LT or B brakes/reverses, X or RB fires a
+  rocket, LB drops a mine (or oil), Y uses the item (boost, seeker rocket), Start pauses.
+- **Keyboard 1:** W/S gas and brake, A/D steer, SPACE fire, C mine, V item, ESC pause.
+- **Keyboard 2:** arrow keys, L fire, K mine, J item, P pause.
+- **Touch:** slide the left thumb sideways to steer, buttons on the right for FIRE, MINE, ITEM and BRAKE; the car
+  accelerates by itself (OPTIONS > TOUCH AUTO GAS). Android's Back gesture pauses.
+- **Camera:** one shared screen. It zooms out as the players spread; anyone left off screen for three seconds
+  is put back on the road behind the pack.
+
+## Running and building
+
+Requires Godot 4.7.2 with export templates.
+
+```sh
+godot --path .                                   # play from source
+godot --headless --import                        # import assets (first run, CI)
+tools/check.sh                                   # compile every script and scene
+godot --headless --fixed-fps 60 res://tests/sim.tscn          # all-computer race on every track
+godot --fixed-fps 60 res://tests/flow.tscn -- /tmp/flow       # full season through the real menus, screenshots
+godot --fixed-fps 60 res://tests/shot.tscn -- red_mesa 4 /tmp/shot 4,12   # screenshots of a 4-player race
+
+godot --headless --export-release "macOS" build/macos/RRSR.zip       # universal, ad-hoc signed
+godot --headless --export-release "Linux" build/linux/rrsr.x86_64
+godot --headless --export-release "Linux arm64" build/linux-arm64/rrsr.arm64
+godot --headless --export-release "Windows" build/windows/RRSR.exe
+godot --headless --export-debug "Android" build/android/rrsr-debug.apk  # release needs a keystore
+```
+
+Android export needs the Android SDK and a JDK set in Godot's editor settings. A release APK/AAB needs a
+release keystore (not included). The macOS build is ad-hoc signed; downloaded copies need Developer ID signing
+and notarisation, or right-click > Open.
+
+## Art, sound and fonts
+
+- **Art:** generated with Codex image generation from original descriptions (prompts kept next to the raw
+  images in `art/raw/*/prompts.json`; no prompt names an existing game), then scaled and colour-reduced by
+  `tools/process_art.py` using `tools/art_manifest.json`. Raw images are in `art/` (ignored by Godot).
+- **Sound effects:** CC0, from Juhani Junkala's "The Essential Retro Video Game Sound Effects Collection"; see
+  `assets/sfx/CREDITS.md`.
+- **Music:** CC0, Juhani Junkala's "5 Chiptunes (Action)"; see `assets/music/CREDITS.md`.
+- **Font:** Departure Mono 1.500 by Helena Zhang, SIL Open Font License 1.1; see `assets/fonts/`.
+
+## Layout
+
+- `src/core/` game state (`game.gd`), input devices (`devices.gd`), art loading, sound
+- `src/race/` race, car physics, track builder, AI, weapons, camera, HUD, touch controls
+- `src/ui/` title, join, series/circuit select, results, standings, press room, shop, podium, options
+- `src/data/` catalogue (prices, cars, parts, prizes) and track files
+- `tests/` headless race simulation, full-season flow, screenshot tool, compile check
+
+## License
+
+The game's code and art are released into the public domain under the [Unlicense](LICENSE). The sound
+effects and music are CC0 as well; the font keeps its own SIL Open Font License (see above).

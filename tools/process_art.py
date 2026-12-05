@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""Turn generated high-resolution art into game-sized pixel art.
+
+Each entry in tools/art_manifest.json names a raw image and how to treat it:
+  sprite  - trim to the opaque area, scale to `height` (or `width`), hard alpha, reduce colours
+  tile    - centre square crop, scale to `size`, make seamless in both directions, reduce colours
+  strip   - scale to `width` x `height`, make seamless left-right, reduce colours
+
+Usage: tools/.venv/bin/python tools/process_art.py [--sheet out.png] [names...]
+"""
+import argparse
+import json
+import pathlib
+
+import numpy as np
+from PIL import Image
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+MANIFEST = ROOT / "tools" / "art_manifest.json"
+
+
+def reduce_colours(img: Image.Image, colours: int) -> Image.Image:
+    rgba = img.convert("RGBA")
+    alpha = np.array(rgba)[:, :, 3]
+    rgb = rgba.convert("RGB").quantize(colors=colours, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    out = np.array(rgb.convert("RGBA"))
+    out[:, :, 3] = np.where(alpha >= 128, 255, 0)
+    return Image.fromarray(out, "RGBA")
+
+
+def seamless(img: Image.Image, axes: str = "xy") -> Image.Image:
+    """Cross-fade with a half-shifted copy so the edges continue into each other."""
+    a = np.array(img.convert("RGBA")).astype(np.float32)
+    h, w = a.shape[:2]
+    b = a.copy()
+    if "x" in axes:
+        b = np.roll(b, w // 2, axis=1)
+    if "y" in axes:
+        b = np.roll(b, h // 2, axis=0)
+    wx = 1 - np.abs(np.linspace(-1, 1, w)) if "x" in axes else np.ones(w)
+    wy = 1 - np.abs(np.linspace(-1, 1, h)) if "y" in axes else np.ones(h)
+    wgt = np.clip(np.outer(wy, wx) * 2.2, 0, 1)[:, :, None]
+    out = a * wgt + b * (1 - wgt)
+    return Image.fromarray(out.clip(0, 255).astype(np.uint8), "RGBA")
+
+
+def trim(img: Image.Image) -> Image.Image:
+    rgba = img.convert("RGBA")
+    a = np.array(rgba)[:, :, 3]
+    ys, xs = np.where(a > 40)
+    if len(xs) == 0:
+        return rgba
+    return rgba.crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
+
+
+def box_down(img: Image.Image, size) -> Image.Image:
+    # Premultiplied box filter so transparent pixels don't bleed dark fringes into the colours.
+    a = np.array(img.convert("RGBA")).astype(np.float32) / 255.0
+    a[:, :, :3] *= a[:, :, 3:4]
+    pm = Image.fromarray((a * 255).astype(np.uint8), "RGBA").resize(size, Image.Resampling.BOX)
+    b = np.array(pm).astype(np.float32) / 255.0
+    al = b[:, :, 3:4]
+    b[:, :, :3] = np.where(al > 0.001, b[:, :, :3] / np.maximum(al, 0.001), 0)
+    return Image.fromarray((b.clip(0, 1) * 255).astype(np.uint8), "RGBA")
+
+
+def process(entry: dict) -> Image.Image:
+    src = Image.open(ROOT / entry["src"])
+    kind = entry["kind"]
+    colours = entry.get("colours", 16)
+    if kind == "sprite":
+        img = trim(src)
+        if "height" in entry:
+            h = entry["height"]
+            w = max(1, round(img.width * h / img.height))
+        else:
+            w = entry["width"]
+            h = max(1, round(img.height * w / img.width))
+        return reduce_colours(box_down(img, (w, h)), colours)
+    if kind == "tile":
+        s = min(src.width, src.height)
+        img = src.convert("RGBA").crop(((src.width - s) // 2, (src.height - s) // 2, (src.width + s) // 2, (src.height + s) // 2))
+        img = box_down(img, (entry["size"], entry["size"]))
+        return reduce_colours(seamless(img, "xy"), colours)
+    if kind == "strip":
+        img = box_down(src.convert("RGBA"), (entry["width"], entry["height"]))
+        if entry.get("seam", True):
+            img = seamless(img, "x")
+        return reduce_colours(img, colours)
+    raise ValueError(kind)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("names", nargs="*")
+    ap.add_argument("--sheet", help="also write a contact sheet (4x, tiles shown 2x2) for review")
+    args = ap.parse_args()
+    manifest = json.loads(MANIFEST.read_text())
+    done = []
+    for name, entry in manifest.items():
+        if args.names and name not in args.names:
+            continue
+        img = process(entry)
+        out = ROOT / entry["out"]
+        out.parent.mkdir(parents=True, exist_ok=True)
+        img.save(out)
+        done.append((name, entry, img))
+        print(f"{name}: {img.width}x{img.height} -> {entry['out']}")
+    if args.sheet and done:
+        cells = []
+        for name, entry, img in done:
+            if entry["kind"] == "tile":
+                t = Image.new("RGBA", (img.width * 2, img.height * 2))
+                for dx in (0, 1):
+                    for dy in (0, 1):
+                        t.paste(img, (dx * img.width, dy * img.height))
+                img = t
+            elif entry["kind"] == "strip":
+                t = Image.new("RGBA", (img.width * 3, img.height))
+                for dx in range(3):
+                    t.paste(img, (dx * img.width, 0))
+                img = t
+            cells.append(img.resize((img.width * 4, img.height * 4), Image.Resampling.NEAREST))
+        cols = 4
+        cw = max(c.width for c in cells) + 8
+        ch = max(c.height for c in cells) + 8
+        rows = (len(cells) + cols - 1) // cols
+        sheet = Image.new("RGBA", (cw * cols, ch * rows), (40, 40, 48, 255))
+        for i, c in enumerate(cells):
+            sheet.alpha_composite(c, ((i % cols) * cw + 4, (i // cols) * ch + 4))
+        sheet.save(args.sheet)
+        print("sheet", args.sheet)
+
+
+if __name__ == "__main__":
+    main()

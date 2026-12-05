@@ -1,0 +1,67 @@
+extends Node
+## Headless all-computer race on each track: every car must finish within the time limit.
+## godot --headless --fixed-fps 60 res://tests/sim.tscn [-- track ...]
+
+const LAPS := 2
+const LIMIT := 240.0
+
+var tracks: Array = ["greenfield", "red_mesa", "frostbite"]
+var race: Race
+var current := -1
+var failures := 0
+var stats := {}
+
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	if not args.is_empty():
+		tracks = args
+	_next()
+
+
+func _next() -> void:
+	if race != null:
+		race.queue_free()
+	current += 1
+	if current >= tracks.size():
+		print("SIM DONE failures=%d" % failures)
+		get_tree().quit(1 if failures > 0 else 0)
+		return
+	Game.humans.clear()
+	Game.start_quick(tracks[current])
+	race = Race.new()
+	race.headless = true
+	add_child(race)
+	race.setup(tracks[current], Game.grid_order(), LAPS)
+	stats = {"wrecks": 0, "splash": 0}
+	race.cars.map(func(c): c.wrecked.connect(func(_a, _b): stats.wrecks += 1))
+
+
+func _physics_process(_dt: float) -> void:
+	if race == null:
+		return
+	for i in 4:
+		race.step(1.0 / 60.0)
+		if race.state == "done" or race.clock > LIMIT:
+			_report()
+			_next()
+			return
+
+
+func _report() -> void:
+	var t: String = tracks[current]
+	var finished := race.cars.filter(func(c): return c.finished).size()
+	var ok := finished == race.cars.size()
+	if not ok:
+		failures += 1
+	var times := race.finish_order.map(func(c): return "%.1f" % c.finish_time)
+	var best := race.cars.map(func(c): return c.best_lap).filter(func(x): return x > 0.0)
+	best.sort()
+	print("     %s: train_hits=%d gate_block_ticks=%d" % [t, race.track.train_hits, race.track.gate_blocks])
+	print("%s %s: length=%d finished=%d/%d clock=%.1f best_lap=%s wrecks=%d times=%s" % [
+		"OK  " if ok else "FAIL", t, int(race.track.length), finished, race.cars.size(), race.clock,
+		"%.2f" % best[0] if not best.is_empty() else "-", stats.wrecks, ",".join(times)])
+	if not ok:
+		for c in race.cars:
+			if not c.finished:
+				print("   stuck: %s dist=%.0f lap=%d off=%.0f lat=%.0f speed=%.0f surface=%s wreck=%.1f" % [c.driver.name, c.race_distance, c.lap, c.offset, c.lateral, c.speed(), c.surface, c.wreck_timer])

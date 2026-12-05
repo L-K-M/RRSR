@@ -1,0 +1,61 @@
+extends Screen
+## Options: laps, field size, rumble, touch auto-gas, fullscreen. Saved to user://settings.cfg.
+
+var sel := 0
+
+
+func _items() -> Array:
+	var s := Game.settings
+	var items := [
+		"LAPS: %d" % s.laps,
+		"CARS IN A RACE: %d" % s.cars,
+		"RUMBLE: %s" % ("ON" if s.rumble else "OFF"),
+		"TOUCH AUTO GAS: %s" % ("ON" if s.touch_gas else "OFF"),
+	]
+	if not OS.has_feature("mobile"):
+		items.append("FULLSCREEN: %s" % ("ON" if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else "OFF"))
+	items.append("BACK")
+	return items
+
+
+func _enter() -> void:
+	Sfx.music("title")
+
+
+func _input_screen() -> void:
+	var items := _items()
+	var r := nav(items.size(), sel)
+	sel = r[0]
+	var tap := take_tap()
+	if tap >= 0:
+		sel = tap
+		r[1] = "accept"
+	var dir := 0
+	if Devices.any_just_pressed("right") != "":
+		dir = 1
+	elif Devices.any_just_pressed("left") != "":
+		dir = -1
+	elif r[1] == "accept":
+		dir = 1
+	if r[1] == "back" or (r[1] == "accept" and sel == items.size() - 1):
+		Game.save_settings()
+		Game.goto("ui/title")
+		return
+	if dir == 0:
+		return
+	var s := Game.settings
+	match sel:
+		0: s.laps = clampi(s.laps + dir, 1, 9)
+		1: s.cars = clampi(s.cars + dir, 2, 8)
+		2: s.rumble = not s.rumble
+		3: s.touch_gas = not s.touch_gas
+		4:
+			if items.size() == 6:
+				var fs := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if fs else DisplayServer.WINDOW_MODE_FULLSCREEN)
+
+
+func _draw_screen(size: Vector2) -> void:
+	title("OPTIONS")
+	_rows = menu(_items(), sel, 80.0, 260.0)
+	centre("LEFT / RIGHT CHANGES A SETTING", size.y - 24, UI.DIM)

@@ -1,0 +1,74 @@
+# Design (working title pending)
+
+An original top-down 2D combat racer for one to four players on one screen, in the style of early-1990s
+home-computer racers. It follows the classic loop of the genre (race a season, win prize money, arm and upgrade the
+car between races, qualify to stay in), with new content, rules for four humans, and a camera that zooms to keep
+everybody in view. No names, characters, tracks, graphics, sounds or music from any existing game.
+
+## Loop
+
+1. **Title → join.** Each player presses A/Start on a controller, a key on one of two keyboard layouts, or taps the
+   screen (Android) to join. One to four humans; the field is filled with computer drivers up to eight cars.
+2. **Pick a series.** Rookie, Pro or Ace. Each series is a run of circuits with higher prizes, faster rivals and
+   harder tracks.
+3. **Race.** Standing start, four laps (setting). Weapons, damage, jumps, gates, trains, tunnels, surfaces.
+4. **Results.** Prize money by finishing position, bonuses (fastest lap, most hits), repair bill.
+   **Qualifying:** a human must finish in the top half. Missing it costs one of three licence points; at zero the
+   player is out of the season (and can buy a new licence for money in the shop, once). The season ends when every
+   human is out or the series is complete.
+5. **Press room.** Sometimes a reporter, a sponsor or the race steward stops a player with a question and three
+   answers; the answer earns a bonus or a fine. Original characters and writing; questions react to what happened
+   (wrecks caused, wins, last place).
+6. **Shop.** All humans shop at the same time, each in their own panel with their own controller: repair, ammunition,
+   parts, a new car (trade-in value for the old one). Then the next circuit.
+7. **Season standings** after each race; a podium at the end of the series.
+
+## Cars and handling
+
+- Arcade physics with a fixed 60 Hz step: throttle, brake/reverse, speed-dependent steering, lateral grip that
+  depends on the surface (asphalt, dirt, grass, snow, ice, shallow water, oil).
+- Three chassis: Hatch (starter), Coupe, GT. Parts in three tiers: engine (top speed), gearbox/turbo
+  (acceleration), tyres (grip), armour (damage taken).
+- Damage 0–100 %. Heavy damage costs top speed. At 100 % the car is wrecked, sits out three seconds and comes back
+  on the road behind where it died.
+
+## Weapons and items
+
+Front rockets (straight), rear mines, homing rockets (shop), oil slicks, turbo boosts, ram plates (permanent, more
+damage dealt by collisions). Each car starts a season with a few rockets and mines; the rest is bought.
+
+## Tracks
+
+Data files: a closed centre line (control points), road width, verge width, base ground (grass, sand, snow, concrete),
+surface patches, features (ramps and gaps, gates that open and close, level crossings with trains, tunnels, bridges),
+decoration rules. The builder generates road mesh, kerbs, walls, collision, the AI racing line, lap checkpoints and
+the surface lookup from that file, so a track editor can come later without changing the game.
+
+## Four players and the camera
+
+- One shared screen. The camera frames the bounding box of all human cars plus look-ahead and padding, smooths
+  position and zoom, and stays between a closest and a farthest zoom.
+- If the humans spread out past the farthest zoom, the camera keeps the leading group; a player off screen sees an
+  arrow at the edge and is put back on the road near the pack after three seconds (no position gain).
+- Option: split screen (two halves, or four quarters) for players who prefer it.
+- Controllers: any number Godot sees (SDL on desktop, Android's own input on Android), hot-plug, a "press to join"
+  screen, per-player device. Two keyboard layouts on desktop. On Android phones, on-screen touch controls for one
+  player (steer, gas, brake, fire front, fire rear), hidden when a controller is in use.
+
+## Look
+
+- Low internal resolution (640×360, width grows with wider screens), integer-friendly upscale, chunky pixels.
+- 16-bit pixel art: limited palettes per theme, 1-pixel dark outlines on sprites, light from the top-left,
+  top-down orthographic view. Cars are drawn once facing up and rotated in the low-resolution view.
+- Art comes from Codex image generation, then a script cuts out, scales down and quantises it to the palette so
+  every sprite has the same pixel size. Prompts never name an existing game; they describe our own designs.
+- Sound effects from CC0 sources; music from public-domain or CC-BY tracker modules (credited), or none.
+
+## Platforms
+
+Godot 4.7 (GDScript). Exports: macOS (universal), Linux (x86_64, arm64), Windows (x86_64), Android (arm64,
+landscape, controllers and touch). Local builds from this Mac; CI later.
+
+## Out of scope for now
+
+Online play, achievements, a track editor (data format is ready for one), consoles.

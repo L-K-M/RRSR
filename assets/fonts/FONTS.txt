@@ -1,0 +1,5 @@
+pixel.otf = Departure Mono 1.500 (DepartureMono-Regular.otf) by Helena Zhang (repo rektdeckard/departure-mono)
+Source: https://github.com/rektdeckard/departure-mono/releases/tag/v1.500 (DepartureMono-1.500.zip)
+zip sha256: bf3e48059aeef4617ec585bdea81dcc3491c576b3e7a472f52faf40e09ee5c3a
+otf sha256: 4d53f663155cf8bf7ffc8e688776e719625f7bbb80a8d90073438b249261a2e0
+Licence: SIL Open Font License 1.1, see DepartureMono-LICENSE.txt. Renamed file only; font data unmodified.

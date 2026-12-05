@@ -1,0 +1,350 @@
+{
+ "car_hatch": {
+  "src": "art/raw/batch1/car_hatch.png",
+  "kind": "sprite",
+  "height": 26,
+  "colours": 16,
+  "out": "assets/sprites/car_hatch.png"
+ },
+ "car_coupe": {
+  "src": "art/raw/batch1/car_coupe.png",
+  "kind": "sprite",
+  "height": 30,
+  "colours": 16,
+  "out": "assets/sprites/car_coupe.png"
+ },
+ "car_gt": {
+  "src": "art/raw/batch1/car_gt.png",
+  "kind": "sprite",
+  "height": 34,
+  "colours": 16,
+  "out": "assets/sprites/car_gt.png"
+ },
+ "tree": {
+  "src": "art/raw/probe/tree.png",
+  "kind": "sprite",
+  "height": 40,
+  "colours": 10,
+  "out": "assets/sprites/tree.png"
+ },
+ "grass": {
+  "src": "art/raw/probe/grass.png",
+  "kind": "tile",
+  "size": 96,
+  "colours": 10,
+  "out": "assets/tiles/grass.png"
+ },
+ "asphalt": {
+  "src": "art/raw/batch1/asphalt.png",
+  "kind": "tile",
+  "size": 96,
+  "colours": 8,
+  "out": "assets/tiles/asphalt.png"
+ },
+ "dirt": {
+  "src": "art/raw/batch1/dirt.png",
+  "kind": "tile",
+  "size": 96,
+  "colours": 10,
+  "out": "assets/tiles/dirt.png"
+ },
+ "sand": {
+  "src": "art/raw/batch1/sand.png",
+  "kind": "tile",
+  "size": 96,
+  "colours": 10,
+  "out": "assets/tiles/sand.png"
+ },
+ "snow": {
+  "src": "art/raw/batch1/snow.png",
+  "kind": "tile",
+  "size": 96,
+  "colours": 8,
+  "out": "assets/tiles/snow.png"
+ },
+ "ice": {
+  "src": "art/raw/batch1/ice.png",
+  "kind": "tile",
+  "size": 96,
+  "colours": 8,
+  "out": "assets/tiles/ice.png"
+ },
+ "water": {
+  "src": "art/raw/batch1/water.png",
+  "kind": "tile",
+  "size": 96,
+  "colours": 8,
+  "out": "assets/tiles/water.png"
+ },
+ "concrete": {
+  "src": "art/raw/batch1/concrete.png",
+  "kind": "tile",
+  "size": 96,
+  "colours": 8,
+  "out": "assets/tiles/concrete.png"
+ },
+ "kerb": {
+  "src": "art/raw/batch1/kerb.png",
+  "kind": "strip",
+  "width": 32,
+  "height": 8,
+  "colours": 8,
+  "seam": false,
+  "out": "assets/tiles/kerb.png"
+ },
+ "tyrewall": {
+  "src": "art/raw/batch1/tyrewall.png",
+  "kind": "strip",
+  "width": 32,
+  "height": 8,
+  "colours": 8,
+  "seam": false,
+  "out": "assets/tiles/tyrewall.png"
+ },
+ "barrier": {
+  "src": "art/raw/batch1/barrier.png",
+  "kind": "strip",
+  "width": 32,
+  "height": 8,
+  "colours": 8,
+  "seam": false,
+  "out": "assets/tiles/barrier.png"
+ },
+ "bush": {
+  "src": "art/raw/batch2/bush.png",
+  "kind": "sprite",
+  "height": 20,
+  "colours": 10,
+  "out": "assets/sprites/bush.png"
+ },
+ "rock": {
+  "src": "art/raw/batch2/rock.png",
+  "kind": "sprite",
+  "height": 22,
+  "colours": 8,
+  "out": "assets/sprites/rock.png"
+ },
+ "tyres": {
+  "src": "art/raw/batch2/tyres.png",
+  "kind": "sprite",
+  "height": 16,
+  "colours": 6,
+  "out": "assets/sprites/tyres.png"
+ },
+ "drums": {
+  "src": "art/raw/batch2/drums.png",
+  "kind": "sprite",
+  "width": 18,
+  "colours": 10,
+  "out": "assets/sprites/drums.png"
+ },
+ "cones": {
+  "src": "art/raw/batch2/cones.png",
+  "kind": "sprite",
+  "height": 12,
+  "colours": 6,
+  "out": "assets/sprites/cones.png"
+ },
+ "cactus": {
+  "src": "art/raw/batch2/cactus.png",
+  "kind": "sprite",
+  "height": 24,
+  "colours": 8,
+  "out": "assets/sprites/cactus.png"
+ },
+ "pine": {
+  "src": "art/raw/batch2/pine.png",
+  "kind": "sprite",
+  "height": 34,
+  "colours": 10,
+  "out": "assets/sprites/pine.png"
+ },
+ "snowpine": {
+  "src": "art/raw/batch2/snowpine.png",
+  "kind": "sprite",
+  "height": 34,
+  "colours": 10,
+  "out": "assets/sprites/snowpine.png"
+ },
+ "house": {
+  "src": "art/raw/batch2/house.png",
+  "kind": "sprite",
+  "width": 64,
+  "colours": 12,
+  "out": "assets/sprites/house.png"
+ },
+ "shed": {
+  "src": "art/raw/batch2/shed.png",
+  "kind": "sprite",
+  "width": 56,
+  "colours": 10,
+  "out": "assets/sprites/shed.png"
+ },
+ "stand": {
+  "src": "art/raw/batch2/stand.png",
+  "kind": "sprite",
+  "width": 96,
+  "colours": 12,
+  "out": "assets/sprites/stand.png"
+ },
+ "ramp": {
+  "src": "art/raw/batch2/ramp.png",
+  "kind": "sprite",
+  "width": 72,
+  "colours": 10,
+  "out": "assets/sprites/ramp.png"
+ },
+ "rocket": {
+  "src": "art/raw/batch2/rocket.png",
+  "kind": "sprite",
+  "height": 14,
+  "colours": 8,
+  "out": "assets/sprites/rocket.png"
+ },
+ "homing": {
+  "src": "art/raw/batch2/homing.png",
+  "kind": "sprite",
+  "height": 14,
+  "colours": 8,
+  "out": "assets/sprites/homing.png"
+ },
+ "mine": {
+  "src": "art/raw/batch2/mine.png",
+  "kind": "sprite",
+  "height": 11,
+  "colours": 8,
+  "out": "assets/sprites/mine.png"
+ },
+ "oil": {
+  "src": "art/raw/batch2/oil.png",
+  "kind": "sprite",
+  "width": 34,
+  "colours": 8,
+  "out": "assets/sprites/oil.png"
+ },
+ "boom": {
+  "src": "art/raw/batch2/boom.png",
+  "kind": "sprite",
+  "width": 34,
+  "colours": 12,
+  "out": "assets/sprites/boom.png"
+ },
+ "puff": {
+  "src": "art/raw/batch2/puff.png",
+  "kind": "sprite",
+  "width": 12,
+  "colours": 6,
+  "out": "assets/sprites/puff.png"
+ },
+ "portrait_reporter": {
+  "src": "art/raw/batch3/portrait_reporter.png",
+  "kind": "strip",
+  "width": 80,
+  "height": 80,
+  "colours": 24,
+  "seam": false,
+  "out": "assets/ui/portrait_reporter.png"
+ },
+ "portrait_steward": {
+  "src": "art/raw/batch3/portrait_steward.png",
+  "kind": "strip",
+  "width": 80,
+  "height": 80,
+  "colours": 24,
+  "seam": false,
+  "out": "assets/ui/portrait_steward.png"
+ },
+ "portrait_sponsor": {
+  "src": "art/raw/batch3/portrait_sponsor.png",
+  "kind": "strip",
+  "width": 80,
+  "height": 80,
+  "colours": 24,
+  "seam": false,
+  "out": "assets/ui/portrait_sponsor.png"
+ },
+ "icon_rocket": {
+  "src": "art/raw/batch3/icon_rocket.png",
+  "kind": "sprite",
+  "height": 10,
+  "colours": 8,
+  "out": "assets/ui/icon_rocket.png"
+ },
+ "icon_mine": {
+  "src": "art/raw/batch3/icon_mine.png",
+  "kind": "sprite",
+  "height": 10,
+  "colours": 8,
+  "out": "assets/ui/icon_mine.png"
+ },
+ "icon_homing": {
+  "src": "art/raw/batch3/icon_homing.png",
+  "kind": "sprite",
+  "height": 10,
+  "colours": 8,
+  "out": "assets/ui/icon_homing.png"
+ },
+ "icon_oil": {
+  "src": "art/raw/batch3/icon_oil.png",
+  "kind": "sprite",
+  "height": 10,
+  "colours": 8,
+  "out": "assets/ui/icon_oil.png"
+ },
+ "icon_boost": {
+  "src": "art/raw/batch3/icon_boost.png",
+  "kind": "sprite",
+  "height": 10,
+  "colours": 8,
+  "out": "assets/ui/icon_boost.png"
+ },
+ "icon_engine": {
+  "src": "art/raw/batch3/icon_engine.png",
+  "kind": "sprite",
+  "height": 10,
+  "colours": 8,
+  "out": "assets/ui/icon_engine.png"
+ },
+ "icon_turbo": {
+  "src": "art/raw/batch3/icon_turbo.png",
+  "kind": "sprite",
+  "height": 10,
+  "colours": 8,
+  "out": "assets/ui/icon_turbo.png"
+ },
+ "icon_tyres": {
+  "src": "art/raw/batch3/icon_tyres.png",
+  "kind": "sprite",
+  "height": 10,
+  "colours": 8,
+  "out": "assets/ui/icon_tyres.png"
+ },
+ "icon_armour": {
+  "src": "art/raw/batch3/icon_armour.png",
+  "kind": "sprite",
+  "height": 10,
+  "colours": 8,
+  "out": "assets/ui/icon_armour.png"
+ },
+ "icon_ram": {
+  "src": "art/raw/batch3/icon_ram.png",
+  "kind": "sprite",
+  "height": 10,
+  "colours": 8,
+  "out": "assets/ui/icon_ram.png"
+ },
+ "icon_repair": {
+  "src": "art/raw/batch3/icon_repair.png",
+  "kind": "sprite",
+  "height": 10,
+  "colours": 8,
+  "out": "assets/ui/icon_repair.png"
+ },
+ "trophy": {
+  "src": "art/raw/batch3/trophy.png",
+  "kind": "sprite",
+  "height": 48,
+  "colours": 12,
+  "out": "assets/ui/trophy.png"
+ }
+}

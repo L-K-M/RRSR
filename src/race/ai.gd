@@ -1,0 +1,106 @@
+class_name AIDriver
+extends RefCounted
+## Computer driver: follows the centre line with its own lane, slows for bends, reverses out of trouble,
+## and uses weapons when a rival is lined up. Deterministic (own seeded RNG) so races replay the same.
+
+var rng := RandomNumberGenerator.new()
+var stuck_time := 0.0
+var reverse_time := 0.0
+var fire_wait := 1.5
+var lane := 0.0
+var swerve := 0.0
+
+
+func _init(seed_value: int, preferred_lane: float) -> void:
+	rng.seed = seed_value
+	lane = preferred_lane
+
+
+func think(car: Car, cars: Array, dt: float) -> void:
+	var c := car.controls
+	c.clear()
+	if not car.active() or car.airborne > 0.0:
+		c.throttle = 1.0
+		return
+	var t := car.track
+	var spd := car.speed()
+	var look := 34.0 + maxf(spd, 0.0) * 0.4
+	var ahead := car.offset + look
+	var tan_now := t.tangent_at(car.offset + 20.0)
+	var tan_far := t.tangent_at(ahead + 50.0 + maxf(spd, 0.0) * 0.45)
+	var bend := tan_now.angle_to(tan_far)
+	# Racing line: drift to the inside of bends, back to the preferred lane on straights.
+	var want := clampf(lane - signf(bend) * clampf(absf(bend) * 0.9, 0.0, 0.55), -0.6, 0.6) + swerve
+	var n := Vector2(-tan_now.y, tan_now.x)
+	var target := t.point_at(ahead) + Vector2(-t.tangent_at(ahead).y, t.tangent_at(ahead).x) * want * t.half_width
+	var to := target - car.global_position
+	var desired := to.angle() + PI / 2.0
+	var diff := wrapf(desired - car.heading, -PI, PI)
+	if reverse_time > 0.0:
+		reverse_time -= dt
+		c.brake = 1.0
+		c.steer = -signf(diff)
+		return
+	c.steer = clampf(diff * 2.8, -1.0, 1.0)
+	# Speed for the bend ahead; slippery surfaces want more care. Full speed for jumps.
+	var grip_k: float = Track.SURFACES.get(car.surface, Track.SURFACES.asphalt).grip
+	var corner := lerpf(car.max_speed * 1.05, 105.0, clampf(absf(bend) / 1.25, 0.0, 1.0))
+	corner *= lerpf(0.75, 1.0, clampf(grip_k, 0.0, 1.0))
+	if t.gap_ahead(car.offset, 260.0):
+		corner = car.max_speed * 2.0
+	# Closed gate or train ahead: stop short of it.
+	var stop := t.stop_ahead(car.offset, 150.0 + maxf(spd, 0.0) * 0.7)
+	var waiting := false
+	if stop >= 0.0:
+		corner = minf(corner, maxf(0.0, (stop - 40.0) * 2.4))
+		waiting = corner < 20.0
+	if waiting:
+		c.brake = 1.0 if spd > 4.0 else 0.0
+	elif spd > corner + 12.0:
+		c.brake = clampf((spd - corner) / 90.0, 0.25, 1.0)
+	else:
+		c.throttle = 1.0
+	# Don't sit behind a slower car: move over.
+	swerve = move_toward(swerve, 0.0, dt * 0.5)
+	for o in cars:
+		if o == car or not o.active():
+			continue
+		var rel: Vector2 = o.global_position - car.global_position
+		var fwd_d := rel.dot(car.forward())
+		var side := rel.dot(n)
+		if fwd_d > 0.0 and fwd_d < 46.0 and absf(side) < 16.0 and o.speed() < spd:
+			swerve = clampf(swerve - signf(side + 0.01) * dt * 2.5, -0.5, 0.5)
+	_weapons(car, cars, dt, absf(bend))
+	# Stuck against something: back out.
+	if absf(spd) < 14.0 and car.race.racing() and not waiting:
+		stuck_time += dt
+	else:
+		stuck_time = 0.0
+	if stuck_time > 1.1:
+		stuck_time = 0.0
+		reverse_time = 0.7
+
+
+func _weapons(car: Car, cars: Array, dt: float, bend: float) -> void:
+	var c := car.controls
+	fire_wait -= dt
+	if fire_wait > 0.0 or not car.race.racing():
+		return
+	var ammo: Dictionary = car.driver.ammo
+	for o in cars:
+		if o == car or not o.active() or o.finished:
+			continue
+		var rel: Vector2 = o.global_position - car.global_position
+		var dist := rel.length()
+		var ang := absf(car.forward().angle_to(rel))
+		if dist < 240.0 and ang < 0.12 and (ammo.rocket > 0 or ammo.homing > 0):
+			c.fire_front = true
+			fire_wait = rng.randf_range(1.2, 3.5) / maxf(car.driver.aggression, 0.2)
+			return
+		if dist < 90.0 and ang > PI - 0.35 and (ammo.mine > 0 or ammo.oil > 0):
+			c.fire_rear = true
+			fire_wait = rng.randf_range(1.5, 4.0) / maxf(car.driver.aggression, 0.2)
+			return
+	if ammo.boost > 0 and bend < 0.15 and car.speed() > car.max_speed * 0.8 and rng.randf() < 0.01:
+		c.item = true
+		fire_wait = 2.0

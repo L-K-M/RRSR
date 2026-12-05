@@ -1,0 +1,106 @@
+{
+ "id": "frostbite",
+ "name": "Frostbite Pass",
+ "ground": "snow",
+ "road": "packed_snow",
+ "verge_surface": "snow",
+ "wall": "tyrewall",
+ "width": 76,
+ "verge": 22,
+ "points": [
+  [
+   600,
+   450
+  ],
+  [
+   1000,
+   350
+  ],
+  [
+   1400,
+   450
+  ],
+  [
+   1600,
+   700
+  ],
+  [
+   1450,
+   950
+  ],
+  [
+   1650,
+   1200
+  ],
+  [
+   1500,
+   1450
+  ],
+  [
+   1100,
+   1450
+  ],
+  [
+   850,
+   1250
+  ],
+  [
+   900,
+   1000
+  ],
+  [
+   650,
+   850
+  ],
+  [
+   450,
+   650
+  ]
+ ],
+ "features": [
+  {
+   "type": "ramp",
+   "at": 0.82
+  },
+  {
+   "type": "train",
+   "at": 0.68,
+   "period": 9.0,
+   "phase": 2.0,
+   "speed": 260,
+   "cars": 3
+  }
+ ],
+ "patches": [
+  {
+   "surface": "ice",
+   "at": 0.3,
+   "lat": 0,
+   "radius": 46
+  },
+  {
+   "surface": "ice",
+   "at": 0.56,
+   "lat": 10,
+   "radius": 40
+  },
+  {
+   "surface": "ice",
+   "at": 0.9,
+   "lat": -8,
+   "radius": 36
+  }
+ ],
+ "decor": {
+  "seed": 5,
+  "count": 150,
+  "props": [
+   "snowpine",
+   "snowpine",
+   "pine",
+   "rock",
+   "house",
+   "tyres"
+  ]
+ }
+}

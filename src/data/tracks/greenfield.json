@@ -1,0 +1,104 @@
+{
+ "id": "greenfield",
+ "name": "Greenfield Ring",
+ "ground": "grass",
+ "road": "asphalt",
+ "wall": "tyrewall",
+ "width": 74,
+ "verge": 22,
+ "points": [
+  [
+   600,
+   400
+  ],
+  [
+   1000,
+   380
+  ],
+  [
+   1400,
+   400
+  ],
+  [
+   1700,
+   500
+  ],
+  [
+   1820,
+   750
+  ],
+  [
+   1700,
+   1000
+  ],
+  [
+   1450,
+   1060
+  ],
+  [
+   1250,
+   950
+  ],
+  [
+   1050,
+   1000
+  ],
+  [
+   900,
+   1200
+  ],
+  [
+   650,
+   1250
+  ],
+  [
+   420,
+   1100
+  ],
+  [
+   380,
+   800
+  ],
+  [
+   440,
+   520
+  ]
+ ],
+ "features": [
+  {
+   "type": "ramp",
+   "at": 0.12
+  },
+  {
+   "type": "gate",
+   "at": 0.45,
+   "open": 3.5,
+   "closed": 2.0,
+   "phase": 0.0
+  }
+ ],
+ "patches": [
+  {
+   "surface": "dirt",
+   "at": 0.62,
+   "lat": 18,
+   "radius": 34
+  }
+ ],
+ "decor": {
+  "seed": 7,
+  "count": 170,
+  "props": [
+   "tree",
+   "tree",
+   "tree",
+   "bush",
+   "bush",
+   "tyres",
+   "rock",
+   "house",
+   "shed",
+   "stand"
+  ]
+ }
+}

@@ -1,0 +1,9 @@
+.godot/
+/build/
+*.import
+!/assets/**/*.import
+export_credentials.cfg
+/art/raw/**/*.out
+/art/raw/**/*.log
+tools/.venv/
+.scratch/
