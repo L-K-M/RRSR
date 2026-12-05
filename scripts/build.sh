@@ -6,10 +6,19 @@
 # Usage: scripts/build.sh [--check] [--sim] [--export] [--install] [--no-reveal]
 #        [--skip-validation] [macos] [linux] [linux-arm64] [windows] [android]
 #
-# --export with no target names exports every platform. --install builds the
-# macOS app, replaces /Applications/RRSR.app, and reopens it only when it was
-# already running. Set RRSR_PACKAGE_VERSION to override the version string used
-# in packaged artifact names (CI uses the tag or commit sha).
+# --export with no target names exports every platform. --install builds and
+# installs the named targets that can be installed:
+#   macos    replaces /Applications/RRSR.app and reopens it only when it was
+#            already running
+#   android  adb install -r of the debug APK on the one ready device (set
+#            ANDROID_SERIAL to pick one), then starts the game
+# --install without targets means macos, plus android when ANDROID_SERIAL is set.
+#
+# Godot comes from $GODOT_BIN, then PATH, then /Applications/Godot*.app (see
+# tools/find_godot.sh). adb comes from $ANDROID_HOME, the SDK in Godot's editor
+# settings, ~/Library/Android/sdk, then PATH. Set RRSR_PACKAGE_VERSION to
+# override the version string used in packaged artifact names (CI uses the tag
+# or commit sha).
 set -uo pipefail
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
@@ -52,25 +61,60 @@ have_target() {
   return 1
 }
 
-if $INSTALL && ! have_target macos; then
-  TARGETS+=(macos)
+if $INSTALL && [[ ${#TARGETS[@]} -eq 0 ]]; then
+  TARGETS=(macos)
+  [[ -n "${ANDROID_SERIAL:-}" ]] && TARGETS+=(android)
 fi
 if $INSTALL; then
   EXPORT=true
+fi
+if $INSTALL && ! have_target macos && ! have_target android; then
+  echo "error: --install supports only the macos and android targets" >&2
+  exit 1
 fi
 if $EXPORT && [[ ${#TARGETS[@]} -eq 0 ]]; then
   TARGETS=(macos linux linux-arm64 windows android)
 fi
 
+GODOT="$(tools/find_godot.sh)" || GODOT=""
+
+find_adb() {
+  local sdk settings candidate
+  for sdk in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}"; do
+    [[ -n "$sdk" && -x "$sdk/platform-tools/adb" ]] && { echo "$sdk/platform-tools/adb"; return 0; }
+  done
+  for settings in "$HOME/Library/Application Support/Godot"/editor_settings-4*.tres \
+    "${XDG_CONFIG_HOME:-$HOME/.config}/godot"/editor_settings-4*.tres; do
+    [[ -f "$settings" ]] || continue
+    sdk="$(sed -nE 's|^export/android/android_sdk_path = "(.*)"$|\1|p' "$settings" | head -n 1)"
+    [[ -n "$sdk" && -x "$sdk/platform-tools/adb" ]] && { echo "$sdk/platform-tools/adb"; return 0; }
+  done
+  for candidate in "$HOME/Library/Android/sdk/platform-tools/adb" "$HOME/Android/Sdk/platform-tools/adb"; do
+    [[ -x "$candidate" ]] && { echo "$candidate"; return 0; }
+  done
+  command -v adb 2>/dev/null
+}
+
 if $CHECK; then
   echo "RRSR build"
+  echo "  godot:      ${GODOT:-not found}"
   echo "  validation: $([[ "$SKIP_VALIDATION" == true ]] && echo skipped || echo import + compile check + unit tests)"
   echo "  sim:        $SIM"
   echo "  export:     $EXPORT ${TARGETS[*]+(${TARGETS[*]})}"
   echo "  install:    $INSTALL"
+  if $INSTALL && have_target android; then
+    echo "  adb:        $(find_adb || echo 'not found')${ANDROID_SERIAL:+ (ANDROID_SERIAL=$ANDROID_SERIAL)}"
+  fi
   echo "  commands:   godot --headless --import; tools/check.sh; godot --headless res://tests/unit.tscn"
   exit 0
 fi
+
+if [[ -z "$GODOT" ]]; then
+  echo
+  echo "Summary: failed (Godot not found)" >&2
+  exit 1
+fi
+export GODOT_BIN="$GODOT"
 
 FAILED=0
 run() {
@@ -85,12 +129,12 @@ run() {
 }
 
 if [[ "$SKIP_VALIDATION" != true ]]; then
-  run godot --headless --import
+  run "$GODOT" --headless --import
   run tools/check.sh
-  run godot --headless res://tests/unit.tscn
+  run "$GODOT" --headless res://tests/unit.tscn
 fi
 if $SIM; then
-  run godot --headless --fixed-fps 60 res://tests/sim.tscn
+  run "$GODOT" --headless --fixed-fps 60 res://tests/sim.tscn
 fi
 
 export_one() {
@@ -99,19 +143,19 @@ export_one() {
   case "$target" in
     macos)
       rm -f build/macos/RRSR.zip
-      run godot --headless --export-release "macOS" build/macos/RRSR.zip ;;
+      run "$GODOT" --headless --export-release "macOS" build/macos/RRSR.zip ;;
     linux)
       rm -f build/linux/rrsr.x86_64
-      run godot --headless --export-release "Linux" build/linux/rrsr.x86_64 ;;
+      run "$GODOT" --headless --export-release "Linux" build/linux/rrsr.x86_64 ;;
     linux-arm64)
       rm -f build/linux-arm64/rrsr.arm64
-      run godot --headless --export-release "Linux arm64" build/linux-arm64/rrsr.arm64 ;;
+      run "$GODOT" --headless --export-release "Linux arm64" build/linux-arm64/rrsr.arm64 ;;
     windows)
       rm -f build/windows/RRSR.exe
-      run godot --headless --export-release "Windows" build/windows/RRSR.exe ;;
+      run "$GODOT" --headless --export-release "Windows" build/windows/RRSR.exe ;;
     android)
       rm -f build/android/rrsr-debug.apk
-      run godot --headless --export-debug "Android" build/android/rrsr-debug.apk ;;
+      run "$GODOT" --headless --export-debug "Android" build/android/rrsr-debug.apk ;;
   esac
 }
 
@@ -177,7 +221,7 @@ if $EXPORT; then
   fi
 fi
 
-if $INSTALL; then
+install_macos() {
   if [[ "$(uname -s)" != Darwin ]]; then
     echo "!! --install is only supported on macOS" >&2
     FAILED=1
@@ -209,6 +253,42 @@ if $INSTALL; then
     echo "!! build/macos/RRSR.zip is missing" >&2
     FAILED=1
   fi
+}
+
+install_android() {
+  local apk=build/android/rrsr-debug.apk adb state
+  if [[ ! -f "$apk" ]]; then
+    echo "!! $apk is missing" >&2
+    FAILED=1
+    return
+  fi
+  if ! adb="$(find_adb)" || [[ -z "$adb" ]]; then
+    echo "!! adb not found: install the Android SDK platform-tools or set ANDROID_HOME" >&2
+    FAILED=1
+    return
+  fi
+  # get-state fails unless exactly one device is attached or ANDROID_SERIAL names one.
+  state="$("$adb" get-state 2>/dev/null)"
+  if [[ "$state" != device ]]; then
+    echo "!! no ready Android device${ANDROID_SERIAL:+ $ANDROID_SERIAL} (state: ${state:-none}); connect one," \
+      "allow USB debugging, or set ANDROID_SERIAL when several are attached" >&2
+    FAILED=1
+    return
+  fi
+  echo "==> $adb install -r $apk"
+  if ! "$adb" install -r "$apk"; then
+    echo "!! adb install failed (INSTALL_FAILED_UPDATE_INCOMPATIBLE means a differently signed" \
+      "RRSR is installed: uninstall it first with: $adb uninstall ch.lkmc.rrsr)" >&2
+    FAILED=1
+    return
+  fi
+  echo "-- installed ch.lkmc.rrsr on ${ANDROID_SERIAL:-the attached device}"
+  "$adb" shell monkey -p ch.lkmc.rrsr -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+}
+
+if $INSTALL; then
+  have_target macos && install_macos
+  have_target android && install_android
 fi
 
 echo

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `scripts/build.sh` finds Godot outside PATH (`GODOT_BIN`, `/Applications/Godot*.app`)
+  and `--install android` (or `--install` with `ANDROID_SERIAL` set) installs the
+  debug APK on a phone with adb.
+
 ## 0.1.0
 
 - Initial playable RRSR implementation with season racing, shops, weapons,

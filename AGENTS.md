@@ -32,6 +32,8 @@ scripts/build.sh --sim            # additionally run the headless race simulatio
 scripts/build.sh --export         # validate, export every platform and package dist/
 scripts/build.sh macos            # validate, export and package only macOS
 scripts/build.sh --install        # build the macOS app and install it in /Applications
+scripts/build.sh --install android  # build the debug APK, adb install it and start it
+ANDROID_SERIAL=<serial> scripts/build.sh --install  # both, on the named phone
 scripts/build.sh --check          # print the resolved commands without building
 scripts/release.sh X.Y.Z [--push] # bump, tag and optionally trigger the release workflow
 ```
