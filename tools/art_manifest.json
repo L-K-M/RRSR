@@ -346,5 +346,12 @@
   "height": 48,
   "colours": 12,
   "out": "assets/ui/trophy.png"
+ },
+ "logo": {
+  "src": "art/raw/logo/logo_a.png",
+  "kind": "sprite",
+  "width": 320,
+  "colours": 32,
+  "out": "assets/ui/logo.png"
  }
 }

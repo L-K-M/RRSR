@@ -1,5 +1,7 @@
 # RRSR: Radical Ramming Speed Racing
 
+<p align="center"><img src="art/raw/logo/logo_a.png" alt="RRSR: Radical Ramming Speed Racing" width="640"></p>
+
 An original top-down combat racer for one to four players on one screen, in the style of early-1990s
 home-computer racers: race a season, win prize money, buy weapons, parts and faster cars between races, and
 finish in the top half to keep your licence. Built with Godot 4.7 (GDScript) for macOS, Linux, Windows and
