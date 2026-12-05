@@ -10,12 +10,15 @@ var life := 2.2
 var arm := 0.0
 var radius := 5.0
 var dead := false
+var level := 0          ## the shooter's level: only cars on it are hit (a rocket on a bridge flies over the road below)
 
 
 func setup(k: String, car: Car, r: Node) -> void:
 	kind = k
 	shooter = car
 	race = r
+	level = car.level
+	z_index = Track.DECK_Z + 1 if level > 0 else 0
 	texture = Art.tex(k)
 	var fwd := car.forward()
 	if kind == "mine":
@@ -45,7 +48,7 @@ func step(dt: float) -> void:
 		var best: Car = null
 		var best_d := 420.0
 		for o in race.cars:
-			if o == shooter or not o.active():
+			if o == shooter or not o.active() or o.level != level:
 				continue
 			var rel: Vector2 = o.global_position - position
 			var d := rel.length()
@@ -65,13 +68,13 @@ func step(dt: float) -> void:
 			return
 		rotation = vel.angle() + PI / 2.0
 		if race.frame % 3 == 0:
-			race.puff(position - vel.normalized() * 6.0, Color(0.85, 0.85, 0.85, 0.7))
+			race.puff(position - vel.normalized() * 6.0, Color(0.85, 0.85, 0.85, 0.7), level)
 		var o: float = race.track.offset_of(position)
 		if absf(race.track.lateral_of(position, o)) > race.track.half_width + race.track.verge + 2.0:
 			explode()
 			return
 	for car in race.cars:
-		if not car.active() or car.airborne > 0.0:
+		if not car.active() or car.airborne > 0.0 or car.level != level:
 			continue
 		if car == shooter and (kind != "mine" or arm > -1.0):
 			continue
@@ -91,4 +94,4 @@ func explode() -> void:
 	if dead:
 		return
 	dead = true
-	race.explode(position, 30.0 if kind == "mine" else 26.0, 34.0 if kind == "mine" else 26.0, shooter, kind == "mine")
+	race.explode(position, 30.0 if kind == "mine" else 26.0, 34.0 if kind == "mine" else 26.0, shooter, kind == "mine", level)
