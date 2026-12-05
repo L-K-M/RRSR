@@ -39,6 +39,7 @@ No track, name or art from an existing game is copied.
 | Cars meet each other | Up to eight cars, ramming and weapons; laggards come back next to the pack |
 | Shared-space hazards | Level crossings with trains, timed gates, **crossings where the road crosses itself** |
 | A signature moment | **Bridges** that carry the road over itself |
+| The brave line pays | **Boost pads** on the inside of corners and before jumps |
 | Readable hazards | Flashing lights at train crossings and gates; **warning lamps at crossings** that flash when traffic is coming on the other road |
 | Jumps | Ramps and water gaps, with a safe respawn past a gap |
 | Surfaces | Dirt, sand, ice, snow, oil, with off-road cars |
@@ -62,16 +63,21 @@ underneath do not collide, the deck and its shadow hide the cars below, and weap
 level they were used on. **Pretzel Flyover** is a three-lobed knot with three meetings: the first, just after
 the start, is a flyover; the other two are crossings at road level. It is in the Pro and Ace series.
 
+### Boost pads (done)
+
+Every track has two pads, each on one line of the road: the inside of a tight corner (hard to hit at speed), the
+run-up to the water jump, the approach to a crossing, or the bridge. A pad gives 0.9 s of boost. Bolder computer
+drivers steer for it; in a two-lap sim about 20 of the 32 possible passes take the boost.
+
 ## Next
 
 In order of value for the effort:
 
-1. **Boost pads** on the riskier line through a corner or just before a jump, so the brave line pays.
-2. **Shortcuts and split routes** with a price: a narrow path past water, a rough-surface cut that suits
+1. **Shortcuts and split routes** with a price: a narrow path past water, a rough-surface cut that suits
    off-road cars, a gate that is only sometimes open.
-3. **Pickups on the track** (cash, a rocket, a repair) on risky lines, tied into the shop economy, giving
+2. **Pickups on the track** (cash, a rocket, a repair) on risky lines, tied into the shop economy, giving
    players behind something to aim for.
-4. **Variety within a lap:** width changes, chicanes, a long straight for weapons, a hairpin for ramming.
+3. **Variety within a lap:** width changes, chicanes, a long straight for weapons, a hairpin for ramming.
 
 ## Checklist for a new track
 

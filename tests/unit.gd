@@ -762,3 +762,34 @@ func test_car_keeps_its_road_under_bridge() -> void:
 				car._track_progress()
 			check(absf(car.offset - o) < 2.0, "pass %.0f lane %.0f: offset %.0f, expected %.0f" % [start, lane, car.offset, o])
 	_drop(r)
+
+
+# --- Boost pads -----------------------------------------------------------------
+
+## Driving over a pad gives a short boost; next to it gives none. Pads on a bridge only work on the bridge.
+func test_boost_pads() -> void:
+	for id in Catalog.TRACKS:
+		var r := _race(id)
+		check(r.track.pads.size() >= 2, "%s has %d boost pads" % [id, r.track.pads.size()])
+		_drop(r)
+	var r := _race("greenfield")
+	var t := r.track
+	var car: Car = r.cars[0]
+	var pad: Dictionary = t.pads[0]
+	var o: float = (pad.from + pad.to) / 2.0
+	var tan := t.tangent_at(o)
+	var n := Vector2(-tan.y, tan.x)
+	car.place_at(t.point_at(o) + n * (pad.lat + 2.0 * Track.PAD_HALF_WIDTH), t.heading_at(o), o)
+	car.boost_timer = 0.0
+	car._track_progress()
+	check(car.boost_timer == 0.0, "boost beside the pad")
+	car.global_position = t.point_at(o) + n * pad.lat
+	car._track_progress()
+	check(is_equal_approx(car.boost_timer, Track.PAD_BOOST), "no boost on the pad (%.2f)" % car.boost_timer)
+	_drop(r)
+	r = _race("pretzel_flyover")
+	t = r.track
+	var up: Dictionary = t.pads.filter(func(p: Dictionary) -> bool: return p.level > 0)[0]
+	o = (up.from + up.to) / 2.0
+	check(t.pad_at(o, up.lat, 1) and not t.pad_at(o, up.lat, 0), "bridge pad works below the bridge or not on it")
+	_drop(r)
