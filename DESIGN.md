@@ -59,7 +59,12 @@ the surface lookup from that file, so a track editor can come later without chan
 The centre line may cross itself. The builder finds each crossing, opens the walls and kerbs of both roads there,
 paints a yellow box and puts a warning lamp on each approach that flashes when cars are coming on the other road.
 Cars follow their own stretch of road through a crossing; a car that turns onto the other road follows that one,
-and the switch adds no race distance. See docs/TRACK_DESIGN.md for why tracks are built this way and what comes next.
+and the switch adds no race distance.
+
+A bridge feature (`{"type": "bridge", "at": …, "len": …}`) raises a stretch of road to level 1. Where it passes over
+another part of the track the roads do not meet: cars on the bridge collide only with its rails and with each other,
+cars below drive under the deck (which hides them), and rockets, mines, blasts and oil stay on their own level.
+See docs/TRACK_DESIGN.md for why tracks are built this way and what comes next.
 
 ## Four players and the camera
 

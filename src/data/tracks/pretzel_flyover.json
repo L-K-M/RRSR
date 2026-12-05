@@ -1,0 +1,105 @@
+{
+ "id": "pretzel_flyover",
+ "name": "Pretzel Flyover",
+ "ground": "grass",
+ "road": "asphalt",
+ "verge_surface": "dirt",
+ "wall": "barrier",
+ "width": 74,
+ "verge": 22,
+ "points": [
+  [
+   1742,
+   1006
+  ],
+  [
+   1600,
+   1253
+  ],
+  [
+   1236,
+   1235
+  ],
+  [
+   896,
+   918
+  ],
+  [
+   791,
+   465
+  ],
+  [
+   958,
+   141
+  ],
+  [
+   1242,
+   141
+  ],
+  [
+   1409,
+   465
+  ],
+  [
+   1304,
+   917
+  ],
+  [
+   964,
+   1235
+  ],
+  [
+   600,
+   1253
+  ],
+  [
+   458,
+   1006
+  ],
+  [
+   655,
+   700
+  ],
+  [
+   1100,
+   565
+  ],
+  [
+   1545,
+   700
+  ]
+ ],
+ "features": [
+  {
+   "type": "bridge",
+   "at": 0.0954,
+   "len": 520
+  },
+  {
+   "type": "ramp",
+   "at": 0.36
+  }
+ ],
+ "patches": [
+  {
+   "surface": "oil",
+   "at": 0.7,
+   "lat": 14,
+   "radius": 26
+  }
+ ],
+ "decor": {
+  "seed": 23,
+  "count": 140,
+  "props": [
+   "drums",
+   "cones",
+   "tyres",
+   "shed",
+   "house",
+   "stand",
+   "bush",
+   "tree"
+  ]
+ }
+}
