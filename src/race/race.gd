@@ -238,7 +238,7 @@ static func catch_up_target(car: Car, kept: Array) -> Car:
 
 func spawn_weapon(car: Car, kind: String) -> void:
 	if kind == "oil":
-		track.add_patch("oil", car.global_position - car.forward() * (car.size.y * 0.5 + 16.0), 15.0, 14.0)
+		track.add_patch("oil", car.global_position - car.forward() * (car.size.y * 0.5 + 16.0), 15.0, 14.0, car.level)
 		return
 	var w := Weapon.new()
 	_weapon_layer.add_child(w)
@@ -246,11 +246,12 @@ func spawn_weapon(car: Car, kind: String) -> void:
 	weapons.append(w)
 
 
-func explode(pos: Vector2, radius: float, dmg: float, by: Car, spin: bool) -> void:
-	_add_fx("boom", pos, Vector2.ZERO, 0.45, 1.0, 2.2, Color.WHITE)
+## Only cars on `level` are hurt: a blast on a bridge does not reach the road below, nor the other way round.
+func explode(pos: Vector2, radius: float, dmg: float, by: Car, spin: bool, level := 0) -> void:
+	_add_fx("boom", pos, Vector2.ZERO, 0.45, 1.0, 2.2, Color.WHITE, Track.DECK_Z + 1 if level > 0 else 0)
 	_sound("boom", pos)
 	for car in cars:
-		if not car.active() or car.airborne > 0.0:
+		if not car.active() or car.airborne > 0.0 or car.level != level:
 			continue
 		var d := car.global_position.distance_to(pos)
 		if d > radius + car.size.x * 0.5:
@@ -265,16 +266,17 @@ func explode(pos: Vector2, radius: float, dmg: float, by: Car, spin: bool) -> vo
 			Devices.rumble(car.driver.device, 0.5, 0.9 * k, 0.3)
 
 
-func puff(pos: Vector2, c: Color) -> void:
+func puff(pos: Vector2, c: Color, level := 0) -> void:
 	if headless or fx.size() > 220:
 		return
-	_add_fx("puff", pos, Vector2(randf_range(-8, 8), randf_range(-8, 8)), 0.5, 0.6, 1.6, c)
+	_add_fx("puff", pos, Vector2(randf_range(-8, 8), randf_range(-8, 8)), 0.5, 0.6, 1.6, c, Track.DECK_Z + 1 if level > 0 else 0)
 
 
-func _add_fx(tex_name: String, pos: Vector2, vel: Vector2, life: float, s0: float, s1: float, c: Color) -> void:
+func _add_fx(tex_name: String, pos: Vector2, vel: Vector2, life: float, s0: float, s1: float, c: Color, z := 0) -> void:
 	if headless:
 		return
 	var s := Sprite2D.new()
+	s.z_index = z
 	s.texture = Art.tex(tex_name)
 	s.position = pos
 	s.modulate = c

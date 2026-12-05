@@ -38,6 +38,7 @@ No track, name or art from an existing game is copied.
 | --- | --- |
 | Cars meet each other | Up to eight cars, ramming and weapons; laggards come back next to the pack |
 | Shared-space hazards | Level crossings with trains, timed gates, **crossings where the road crosses itself** |
+| A signature moment | **Bridges** that carry the road over itself |
 | Readable hazards | Flashing lights at train crossings and gates; **warning lamps at crossings** that flash when traffic is coming on the other road |
 | Jumps | Ramps and water gaps, with a safe respawn past a gap |
 | Surfaces | Dirt, sand, ice, snow, oil, with off-road cars |
@@ -54,18 +55,23 @@ they are half a lap apart, which is rare. **Scissor Junction** has a big fast lo
 the leaders cut across the back of the field once it has spread by about a third of a lap. In a two-lap
 computer race this gave several seconds of meetings at the crossing, where equal loops gave none.
 
+### Bridges (done)
+
+A bridge raises a stretch of road to a second level. Where it passes over the track, cars on top and cars
+underneath do not collide, the deck and its shadow hide the cars below, and weapons, blasts and oil stay on the
+level they were used on. **Pretzel Flyover** is a three-lobed knot with three meetings: the first, just after
+the start, is a flyover; the other two are crossings at road level. It is in the Pro and Ace series.
+
 ## Next
 
 In order of value for the effort:
 
-1. **Bridges and overpasses.** A road on two levels: an overpass where the track crosses itself without
-   meeting, so cars on top and underneath do not collide, and the bridge hides cars below it.
-2. **Boost pads** on the riskier line through a corner or just before a jump, so the brave line pays.
-3. **Shortcuts and split routes** with a price: a narrow path past water, a rough-surface cut that suits
+1. **Boost pads** on the riskier line through a corner or just before a jump, so the brave line pays.
+2. **Shortcuts and split routes** with a price: a narrow path past water, a rough-surface cut that suits
    off-road cars, a gate that is only sometimes open.
-4. **Pickups on the track** (cash, a rocket, a repair) on risky lines, tied into the shop economy, giving
+3. **Pickups on the track** (cash, a rocket, a repair) on risky lines, tied into the shop economy, giving
    players behind something to aim for.
-5. **Variety within a lap:** width changes, chicanes, a long straight for weapons, a hairpin for ramming.
+4. **Variety within a lap:** width changes, chicanes, a long straight for weapons, a hairpin for ramming.
 
 ## Checklist for a new track
 

@@ -5,6 +5,9 @@
 - Tracks may cross themselves: both roads stay open at the crossing, warning lamps flash when traffic is
   coming on the other road, and cars keep to their own road through it. New track: Scissor Junction, a
   lopsided figure of eight, in every series.
+- Bridges: a raised stretch of road can pass over the track. Cars above and below do not collide, the
+  deck hides the cars under it, and weapons, blasts and oil stay on their level. New track: Pretzel
+  Flyover, a three-lobed knot with a flyover and two crossings, in the Pro and Ace series.
 - docs/TRACK_DESIGN.md: research on what makes races and tracks fun, and the plan for track features.
 
 - `scripts/build.sh` finds Godot outside PATH (`GODOT_BIN`, `/Applications/Godot*.app`)

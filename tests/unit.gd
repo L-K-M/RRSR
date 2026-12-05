@@ -555,7 +555,7 @@ func test_offroad() -> void:
 func test_crossings_found() -> void:
 	for id in Catalog.TRACKS:
 		var r := _race(id)
-		var want := 1 if id == "scissor_junction" else 0
+		var want: int = {"scissor_junction": 1, "pretzel_flyover": 2}.get(id, 0)
 		check(r.track.crossings.size() == want, "%s has %d crossings" % [id, r.track.crossings.size()])
 		_drop(r)
 
@@ -655,4 +655,110 @@ func test_crossing_warning() -> void:
 	check(t.busy_crossing_ahead(c.a - 100.0, 200.0) > 0.0, "no warning for road A")
 	check(t.busy_crossing_ahead(c.b - 100.0, 200.0) < 0.0, "warning for the road that has the traffic")
 	check(c.lamps.size() == 2, "%d warning lamps" % c.lamps.size())
+	_drop(r)
+
+
+# --- Bridges --------------------------------------------------------------------
+
+func _overpass(r: Race) -> Array:
+	var ov: Dictionary = r.track.overpasses[0]
+	var low: float = ov.b if ov.upper == ov.a else ov.a
+	return [ov.upper, low]
+
+
+## The flyover passes over one road (an overpass, not a crossing); the other two meetings are crossings.
+func test_overpass_found() -> void:
+	var r := _race("pretzel_flyover")
+	var t := r.track
+	check(t.overpasses.size() == 1 and t.crossings.size() == 2, "%d overpasses, %d crossings" % [t.overpasses.size(), t.crossings.size()])
+	var p := _overpass(r)
+	check(t.level_at(p[0]) == 1 and t.level_at(p[1]) == 0, "levels %d/%d" % [t.level_at(p[0]), t.level_at(p[1])])
+	check(not t.near_crossing(p[0]) and not t.near_crossing(p[1]), "overpass treated as a crossing")
+	_drop(r)
+
+
+## Cars on the bridge only meet the rails and other bridge cars; in the air they only meet the rails.
+func test_bridge_layers() -> void:
+	var r := _race("pretzel_flyover")
+	var t := r.track
+	var p := _overpass(r)
+	var up: Car = r.cars[0]
+	var down: Car = r.cars[1]
+	up.place_at(t.point_at(p[0]), t.heading_at(p[0]), p[0])
+	down.place_at(t.point_at(p[1]), t.heading_at(p[1]), p[1])
+	var bw := 1 << (Car.BRIDGE_WALL_LAYER - 1)
+	var bc := 1 << (Car.BRIDGE_CAR_LAYER - 1)
+	check(up.level == 1 and up.collision_layer == bc and up.collision_mask == bw | bc, "bridge car layers %d/%d" % [up.collision_layer, up.collision_mask])
+	check(down.level == 0 and down.collision_layer == 1 << (Car.CAR_LAYER - 1), "ground car on the bridge layer")
+	check(up.z_index > Track.DECK_Z and down.z_index < Track.DECK_Z, "drawing order z %d/%d" % [up.z_index, down.z_index])
+	up.launch(300.0)
+	check(up.collision_layer == 0 and up.collision_mask == bw, "airborne bridge car layers %d/%d" % [up.collision_layer, up.collision_mask])
+	up._land()
+	check(up.collision_layer == bc, "landed bridge car not back on the bridge layer")
+	# Driving off the end of the bridge brings the car back to the ground layers.
+	var o: float = t.bridges[0].to + 30.0
+	up.global_position = t.point_at(o)
+	up.offset = o - 4.0
+	up._track_progress()
+	check(up.level == 0 and up.collision_layer == 1 << (Car.CAR_LAYER - 1), "car still on the bridge level after it")
+	_drop(r)
+
+
+## Neither road of the overpass has a wall across it on its own level. (The walls of the road below do run
+## under the bridge; bridge cars do not collide with them, see test_bridge_layers.)
+func test_overpass_roads_open() -> void:
+	var r := _race("pretzel_flyover")
+	var t := r.track
+	var p := _overpass(r)
+	var rails: PackedVector2Array = t.bridges[0].rail_segments
+	check(rails.size() > 100, "bridge rails missing")
+	var cases := [[p[1], t.wall_segments, "ground wall across the road under the bridge"],
+		[p[0], rails, "rail across the bridge"]]
+	for cs in cases:
+		var at: float = cs[0]
+		var segs: PackedVector2Array = cs[1]
+		var from := t.point_at(at - 150.0)
+		var to := t.point_at(at + 150.0)
+		for i in range(0, segs.size(), 2):
+			if Geometry2D.segment_intersects_segment(from, to, segs[i], segs[i + 1]) != null:
+				check(false, "%s at %.0f" % [cs[2], at])
+				break
+	_drop(r)
+
+
+## A blast on the bridge does not reach the road below, and oil on the bridge is only on the bridge.
+func test_bridge_blasts_and_oil() -> void:
+	var r := _race("pretzel_flyover")
+	var t := r.track
+	var p := _overpass(r)
+	var down: Car = r.cars[1]
+	down.place_at(t.point_at(p[1]), t.heading_at(p[1]), p[1])
+	down.damage = 0.0
+	r.explode(down.global_position, 30.0, 30.0, null, false, 1)
+	check(down.damage == 0.0, "bridge blast hurt the car below (%.0f)" % down.damage)
+	r.explode(down.global_position, 30.0, 30.0, null, false, 0)
+	check(down.damage > 0.0, "ground blast missed the car on the ground")
+	var pos := t.point_at(p[0])
+	t.add_patch("oil", pos, 15.0, 14.0, 1)
+	check(t.surface_at(pos, p[1], t.lateral_of(pos, p[1]), 0) != "oil", "bridge oil under the bridge")
+	check(t.surface_at(pos, p[0], t.lateral_of(pos, p[0]), 1) == "oil", "no oil on the bridge")
+	_drop(r)
+
+
+## A car under the bridge keeps its own road (the global closest point may be the bridge).
+func test_car_keeps_its_road_under_bridge() -> void:
+	var r := _race("pretzel_flyover")
+	var t := r.track
+	var p := _overpass(r)
+	var car: Car = r.cars[0]
+	for start in [p[0], p[1]]:
+		for lane in [-24.0, 24.0]:
+			var o: float = start - 60.0
+			car.place_at(t.point_at(o), t.heading_at(o), o)
+			while o < start + 60.0:
+				o += 4.0
+				var tan := t.tangent_at(o)
+				car.global_position = t.point_at(o) + Vector2(-tan.y, tan.x) * lane
+				car._track_progress()
+			check(absf(car.offset - o) < 2.0, "pass %.0f lane %.0f: offset %.0f, expected %.0f" % [start, lane, car.offset, o])
 	_drop(r)
