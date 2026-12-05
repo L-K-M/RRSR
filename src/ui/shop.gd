@@ -58,7 +58,8 @@ func _input_screen() -> void:
 		p.sel = mini(p.sel, rows.size() - 1)
 		if Devices.just_pressed(d.device, "accept") and t > 0.4:
 			_buy(p, rows[p.sel])
-		elif Devices.just_pressed(d.device, "back"):
+		elif Devices.just_pressed(d.device, "back") and d.device != "touch":
+			# Not for touch: its "back" is the Android Back gesture, which must not sell anything.
 			_sell(p, rows[p.sel])
 		elif Devices.just_pressed(d.device, "start"):
 			p.ready = true

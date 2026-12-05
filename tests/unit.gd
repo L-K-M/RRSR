@@ -341,3 +341,28 @@ func test_engines_quiet_when_paused() -> void:
 	get_tree().paused = false
 	Sfx.engines_stop()
 	car.free()
+
+
+## The Android Back gesture (injected as the touch player's "back") must not sell an item in the shop.
+func test_back_gesture_does_not_sell() -> void:
+	var d := _human("touch")
+	Game.start_season(0)
+	var shop: Control = load("res://src/ui/shop.gd").new()
+	add_child(shop)
+	var p: Dictionary = shop.panels[0]
+	p.sel = 1                     # ROCKETS
+	var rockets: int = d.ammo.rocket
+	var money := d.money
+	Devices._prev = {}
+	Devices._now = {"touch": {"back": true}}
+	shop._input_screen()
+	check(d.ammo.rocket == rockets and d.money == money, "Back gesture sold a rocket")
+	Devices._now = {}
+	shop.free()
+
+
+## Cars show their grid position before the start, not "0TH".
+func test_grid_places() -> void:
+	var r := _race("greenfield")
+	check(r.cars.all(func(c): return c.place == r.cars.find(c) + 1), "place not set on the grid")
+	_drop(r)

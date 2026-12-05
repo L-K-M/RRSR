@@ -39,7 +39,7 @@ func _pause_input() -> void:
 	if race.state == "done":
 		return
 	var lost := _lost_controller()
-	if lost != "" and not _paused and race.state == "racing":
+	if lost != "" and not _paused:
 		_pause("")
 	if not _paused:
 		for c in race.humans:
