@@ -36,8 +36,8 @@ func _input(event: InputEvent) -> void:
 	if not (event is InputEventScreenTouch or event is InputEventScreenDrag):
 		return
 	_layout()
-	var xf := _canvas.get_viewport().get_final_transform().affine_inverse()
-	var p: Vector2 = xf * event.position
+	# Events reach _input already in viewport (640x360-ish) coordinates; no stretch transform needed.
+	var p: Vector2 = event.position
 	var size := _canvas.get_viewport_rect().size
 	if event is InputEventScreenTouch:
 		if event.pressed:

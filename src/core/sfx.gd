@@ -58,6 +58,13 @@ func play(name: String, volume_db := 0.0, pitch := 1.0, min_gap := 0.05) -> void
 	a.play()
 
 
+func _process(_dt: float) -> void:
+	# The race stops calling engine_update() while the game is paused; silence the engines here.
+	if get_tree().paused:
+		for a in _engines.values():
+			a.stream_paused = true
+
+
 func engine_start(car: Node) -> void:
 	if not _streams.has("engine") or _engines.has(car):
 		return

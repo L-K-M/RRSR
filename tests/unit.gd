@@ -272,3 +272,72 @@ func test_shots_hit_gates_and_trains() -> void:
 	tr.head = -INF
 	check(not t.blocks_shot(tr.centre - tr.along * 12.0, tr.centre), "no train, but the shot stopped")
 	_drop(r)
+
+
+# --- Input and HUD ----------------------------------------------------------------
+
+## Touch events reach _input in viewport coordinates; the overlay used to apply the stretch transform again,
+## so on a scaled screen the buttons on the right could not be hit.
+func test_touch_buttons_hit() -> void:
+	var t: CanvasLayer = preload("res://src/race/touch_controls.gd").new()
+	add_child(t)
+	t._layout()
+	var fire: Dictionary = t._buttons.filter(func(b): return b.role == "fire_front")[0]
+	var e := InputEventScreenTouch.new()
+	e.index = 0
+	e.position = fire.pos
+	e.pressed = true
+	t._input(e)
+	check(Devices.touch.fire_front, "FIRE button not hit")
+	e.pressed = false
+	t._input(e)
+	check(not Devices.touch.fire_front, "FIRE still held after release")
+	t.free()
+	Devices.touch.clear()
+
+
+## A lost controller pauses the race; the other players (any device) can still use the pause menu, and
+## RESUME waits until the controller is back.
+func test_pause_menu_with_lost_controller() -> void:
+	var h := _human("joy:7")    # no such pad: lost
+	var r := _race("greenfield")
+	var hud: CanvasLayer = preload("res://src/race/hud.gd").new()
+	hud.race = r
+	add_child(hud)
+	r.state = "racing"
+	Devices._prev = {}
+	Devices._now = {}
+	hud._pause_input()
+	check(get_tree().paused, "race not paused for a lost controller")
+	Devices._now = {"kb_a": {"down": true}}
+	hud._pause_input()
+	check(hud._pause_index == 1, "other players cannot use the menu while a pad is lost")
+	Devices._prev = Devices._now
+	Devices._now = {"kb_a": {"back": true}}
+	hud._pause_input()
+	check(get_tree().paused, "resumed while the pad is still lost")
+	h.device = "kb_b"           # the player came back on another device
+	Devices._prev = {}
+	hud._pause_input()
+	check(not get_tree().paused, "cannot resume once every controller is back")
+	get_tree().paused = false
+	Devices._prev = {}
+	Devices._now = {}
+	hud.free()
+	_drop(r)
+
+
+## Engine loops go quiet while the game is paused (the race stops updating them).
+func test_engines_quiet_when_paused() -> void:
+	var car := Node.new()
+	Sfx.engine_start(car)
+	if not Sfx._engines.has(car):
+		print("skip test_engines_quiet_when_paused: no engine sound")
+		car.free()
+		return
+	get_tree().paused = true
+	Sfx._process(0.0)
+	check(Sfx._engines[car].stream_paused, "engine keeps running in the pause menu")
+	get_tree().paused = false
+	Sfx.engines_stop()
+	car.free()
