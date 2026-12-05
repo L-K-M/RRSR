@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Tracks may cross themselves: both roads stay open at the crossing, warning lamps flash when traffic is
+  coming on the other road, and cars keep to their own road through it. New track: Scissor Junction, a
+  lopsided figure of eight, in every series.
+- docs/TRACK_DESIGN.md: research on what makes races and tracks fun, and the plan for track features.
+
 - `scripts/build.sh` finds Godot outside PATH (`GODOT_BIN`, `/Applications/Godot*.app`)
   and `--install android` (or `--install` with `ANDROID_SERIAL` set) installs the
   debug APK on a phone with adb.

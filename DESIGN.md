@@ -56,6 +56,11 @@ surface patches, features (ramps and gaps, gates that open and close, level cros
 decoration rules. The builder generates road mesh, kerbs, walls, collision, the AI racing line, lap checkpoints and
 the surface lookup from that file, so a track editor can come later without changing the game.
 
+The centre line may cross itself. The builder finds each crossing, opens the walls and kerbs of both roads there,
+paints a yellow box and puts a warning lamp on each approach that flashes when cars are coming on the other road.
+Cars follow their own stretch of road through a crossing; a car that turns onto the other road follows that one,
+and the switch adds no race distance. See docs/TRACK_DESIGN.md for why tracks are built this way and what comes next.
+
 ## Four players and the camera
 
 - One shared screen. The camera frames the bounding box of all human cars plus look-ahead and padding, smooths
