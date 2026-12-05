@@ -11,8 +11,9 @@ Done and verified:
 
 - **Game:** season mode (join → series → race → results/qualifying with licence points → standings → press room →
   simultaneous shop → next race → podium) and quick race.
-  - Three series with three tracks (greenfield, red_mesa, frostbite): ramps and water gaps, a timed gate, train
-    crossings, sand, ice and dirt.
+  - Three series with four tracks (greenfield, scissor_junction, red_mesa, frostbite): ramps and water gaps, a
+    timed gate, train crossings, sand, ice and dirt. Scissor Junction is a lopsided figure of eight whose road
+    crosses itself at road level, with warning lamps (docs/TRACK_DESIGN.md has the research behind it).
   - 108 original cars (27 body styles × 4 models, classes D–S) with speed, acceleration, handling, armour, weight
     and off-road stats; a garage collection (20 to start, more won on the podium of season races, a prize car
     for the series champion) saved in `user://garage.cfg`; a car pick before each season or quick race; the
@@ -85,7 +86,9 @@ Done and verified:
    machines, and play a four-player game on a real Android tablet with controllers. Check the touch buttons on a
    phone: the double coordinate transform that made them unreachable is fixed and unit-tested, but not yet played.
 4. **More game (from DESIGN.md, after the above):**
-   - more tracks per series (track JSON in `src/data/tracks/`);
+   - track features from docs/TRACK_DESIGN.md, in order: bridges and overpasses (two road levels), boost pads,
+     shortcuts and split routes with a price, pickups on risky lines;
+   - more tracks per series (track JSON in `src/data/tracks/`, listed in `Catalog.TRACKS`);
    - balancing of prices, prizes and computer difficulty, now also across 108 cars (the stat tables in
      `src/data/cars.gd`) and the pace of unlocking;
    - more press-room questions;

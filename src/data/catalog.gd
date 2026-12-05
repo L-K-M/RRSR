@@ -32,12 +32,15 @@ const POINTS := [10, 8, 6, 5, 4, 3, 2, 1]
 const FASTEST_LAP_BONUS := 400   ## times the series prize factor
 const MOST_HITS_BONUS := 300     ## most rivals wrecked, no bonus on a tie
 
+## Every circuit, in the order of the quick-race picker. Data in src/data/tracks/<id>.json.
+const TRACKS := ["greenfield", "red_mesa", "frostbite", "scissor_junction"]
+
 ## start: the best class a player may start the season in; ai: classes the computer drivers race in (repeats
 ## weight the pick); prize_car: class of the car the series champion wins.
 const SERIES := [
-	{"name": "ROOKIE", "tracks": ["greenfield", "red_mesa", "frostbite"], "prize": 1.0, "skill": 0.86, "start": "D", "ai": ["D", "D", "C"], "prize_car": "B"},
-	{"name": "PRO", "tracks": ["red_mesa", "frostbite", "greenfield"], "prize": 1.7, "skill": 0.93, "start": "C", "ai": ["C", "C", "B"], "prize_car": "A"},
-	{"name": "ACE", "tracks": ["frostbite", "greenfield", "red_mesa"], "prize": 2.5, "skill": 1.0, "start": "B", "ai": ["B", "A", "A"], "prize_car": "S"},
+	{"name": "ROOKIE", "tracks": ["greenfield", "scissor_junction", "red_mesa", "frostbite"], "prize": 1.0, "skill": 0.86, "start": "D", "ai": ["D", "D", "C"], "prize_car": "B"},
+	{"name": "PRO", "tracks": ["red_mesa", "frostbite", "scissor_junction", "greenfield"], "prize": 1.7, "skill": 0.93, "start": "C", "ai": ["C", "C", "B"], "prize_car": "A"},
+	{"name": "ACE", "tracks": ["frostbite", "scissor_junction", "greenfield", "red_mesa"], "prize": 2.5, "skill": 1.0, "start": "B", "ai": ["B", "A", "A"], "prize_car": "S"},
 ]
 const DEFAULT_CAR := "doorstop"
 

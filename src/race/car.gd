@@ -105,12 +105,14 @@ func _fit_sprite() -> void:
 	shadow.scale = body.scale
 
 
-func place_at(pos: Vector2, h: float) -> void:
+## Put the car at `pos`. Pass the track offset `o` when it is known: at a crossing the position alone does not
+## say which stretch of road the car is on.
+func place_at(pos: Vector2, h: float, o := NAN) -> void:
 	global_position = pos
 	heading = h
 	rotation = h
 	velocity = Vector2.ZERO
-	offset = track.offset_of(pos)
+	offset = track.offset_of(pos) if is_nan(o) else fposmod(o, track.length)
 	lateral = track.lateral_of(pos, offset)
 
 
@@ -301,7 +303,7 @@ func _wreck() -> void:
 func _respawn() -> void:
 	var old := offset
 	var back := track.safe_respawn(fposmod(offset - 70.0, track.length))
-	place_at(track.point_at(back), track.heading_at(back))
+	place_at(track.point_at(back), track.heading_at(back), back)
 	race_distance += _unwrap(offset - old)
 	damage = 45.0
 	last_hit_by = null
@@ -317,7 +319,7 @@ func respawn_behind(target: Car, gap: float) -> bool:
 	var o := fposmod(target.offset - gap, track.length)
 	if not track.respawn_clear(o):
 		return false
-	place_at(track.point_at(o), track.heading_at(o))
+	place_at(track.point_at(o), track.heading_at(o), o)
 	race_distance = target.race_distance - gap
 	# Laps skipped this way count as done but are not timed (no fake fastest lap).
 	lap = maxi(lap, floori(race_distance / track.length))
@@ -362,10 +364,21 @@ func _splash() -> void:
 
 
 func _track_progress() -> void:
-	var o := track.offset_of(global_position)
+	var o := track.offset_near(global_position, offset)
+	var lat := track.lateral_of(global_position, o)
+	if absf(lat) > track.half_width + track.verge + 12.0 and not track.crossings.is_empty():
+		# Turned or knocked onto the other road of a crossing: follow that one from now on. The switch itself
+		# adds no distance, so a race is always the same distance of road driven whichever way a car goes,
+		# and a detour that comes back to its own road costs only the time.
+		var g := track.offset_of(global_position)
+		var g_lat := track.lateral_of(global_position, g)
+		if absf(g_lat) < absf(lat) - 8.0:
+			offset = g
+			o = g
+			lat = g_lat
 	race_distance += _unwrap(o - offset)
 	offset = o
-	lateral = track.lateral_of(global_position, offset)
+	lateral = lat
 	if airborne <= 0.0:
 		surface = track.surface_at(global_position, offset, lateral)
 		if surface == "gap":

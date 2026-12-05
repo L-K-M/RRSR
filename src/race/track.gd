@@ -3,8 +3,14 @@ extends Node2D
 ## Builds a circuit from a data file: centre line (closed Catmull-Rom spline through control points), road,
 ## kerbs, verge, walls and collision, start line, ramps and gaps, surface patches and decoration.
 ## Also answers questions for cars and AI: where is offset X, how far along is this point, what surface is here.
+##
+## The centre line may cross itself (a figure of eight). Where it does, the walls and kerbs of each stretch are
+## cut so both roads stay open, and cars follow their own stretch with offset_near() instead of the global
+## closest point, which would jump to the other road in the middle of the crossing.
 
 const STEP := 8.0
+## How far along the road offset_near() looks from the previous offset; far less than the loop of any crossing.
+const TRACK_WINDOW := 160.0
 ## rough: off-road cars (Car.offroad) lose less speed and grip there.
 const SURFACES := {
 	"asphalt": {"grip": 1.0, "drag": 40.0, "speed": 1.0},
@@ -38,10 +44,13 @@ var ramps: Array[Dictionary] = []      ## {from, to}
 var gaps: Array[Dictionary] = []       ## {from, to}
 var gates: Array[Dictionary] = []    ## {at, open, closed, phase, shut, body, shape, bar, lights}
 var trains: Array[Dictionary] = []   ## {at, period, phase, speed, cars, reach, head, node, lights, hit}
+var crossings: Array[Dictionary] = []  ## {pos, a, b, busy_a, busy_b, lamps}: the centre line passes `pos` at offsets a < b
 var cars: Array = []                 ## set by the race; trains need to know who is on the crossing
 var time := 0.0
 var train_hits := 0                  ## for tests
 var gate_blocks := 0                 ## ticks a closed gate held somebody up (tests)
+var wall_segments := PackedVector2Array()  ## pairs of points: every wall's collision segments
+var crossing_meets := 0              ## ticks with traffic coming on both roads of a crossing (tests)
 
 var _patch_layer: Node2D
 
@@ -65,6 +74,7 @@ func build(d: Dictionary) -> void:
 	ground_surface = d.get("ground", "grass")
 	_build_curve(d.points)
 	_sample()
+	_find_crossings()
 	for p in d.get("patches", []):
 		var pos: Vector2
 		if p.has("pos"):
@@ -128,6 +138,59 @@ func _sample() -> void:
 	bounds = Rect2(lo, hi - lo).grow(half_width + verge + 260.0)
 
 
+## Where the centre line crosses itself. Segment pairs closer than a few road widths along the track are
+## neighbours, not a crossing.
+func _find_crossings() -> void:
+	var n := centre.size()
+	var step := length / n
+	var cell := 64.0
+	var grid := {}
+	for i in n:
+		var a := centre[i]
+		var b := centre[(i + 1) % n]
+		var lo := a.min(b)
+		var hi := a.max(b)
+		for cx in range(floori(lo.x / cell), floori(hi.x / cell) + 1):
+			for cy in range(floori(lo.y / cell), floori(hi.y / cell) + 1):
+				var key := Vector2i(cx, cy)
+				if not grid.has(key):
+					grid[key] = []
+				grid[key].append(i)
+	var min_sep := (half_width + verge) * 4.0
+	for key in grid:
+		var segs: Array = grid[key]
+		for x in segs.size():
+			for y in range(x + 1, segs.size()):
+				var i: int = mini(segs[x], segs[y])
+				var j: int = maxi(segs[x], segs[y])
+				var sep := (j - i) * step
+				if minf(sep, length - sep) < min_sep:
+					continue
+				var hit: Variant = Geometry2D.segment_intersects_segment(centre[i], centre[(i + 1) % n], centre[j], centre[(j + 1) % n])
+				if hit == null:
+					continue
+				var p: Vector2 = hit
+				if crossings.any(func(c: Dictionary) -> bool: return c.pos.distance_to(p) < 8.0):
+					continue
+				crossings.append({"pos": p, "a": (i + centre[i].distance_to(p) / step) * step,
+					"b": (j + centre[j].distance_to(p) / step) * step, "busy_a": false, "busy_b": false, "lamps": []})
+	crossings.sort_custom(func(c1: Dictionary, c2: Dictionary) -> bool: return c1.a < c2.a)
+
+
+## Is `p` (beside the road at offset `own`) within `clear` of the centre line of the other road of a crossing?
+func _near_other_road(p: Vector2, own: float, clear: float) -> bool:
+	var reach := (half_width + verge) * 3.0 + 40.0
+	for c in crossings:
+		var da := absf(_signed_gap(own, c.a))
+		var db := absf(_signed_gap(own, c.b))
+		if minf(da, db) > reach:
+			continue
+		var other: float = c.b if da < db else c.a
+		if point_at(offset_near(p, other)).distance_to(p) < clear:
+			return true
+	return false
+
+
 # --- Queries --------------------------------------------------------------
 
 func point_at(o: float) -> Vector2:
@@ -143,8 +206,39 @@ func tangent_at(o: float) -> Vector2:
 	return (point_at(o + 3.0) - point_at(o - 3.0)).normalized()
 
 
+## Closest offset anywhere on the track. Ambiguous at a crossing: use offset_near() to follow a car.
 func offset_of(pos: Vector2) -> float:
 	return curve.get_closest_offset(pos)
+
+
+## Closest offset within TRACK_WINDOW of `hint` (the car's offset last tick), so a car in a crossing stays on
+## its own stretch of road.
+func offset_near(pos: Vector2, hint: float) -> float:
+	var n := centre.size()
+	var step := length / n
+	var i0 := roundi(fposmod(hint, length) / step)
+	var reach := ceili(TRACK_WINDOW / step)
+	var best_i := i0
+	var best_d := INF
+	for k in range(-reach, reach + 1):
+		var i := posmod(i0 + k, n)
+		var d := centre[i].distance_squared_to(pos)
+		if d < best_d:
+			best_d = d
+			best_i = i
+	# Refine on the segment before or after the closest sample.
+	var best := best_i * step
+	var best_seg := INF
+	for k in [-1, 0]:
+		var a := centre[posmod(best_i + k, n)]
+		var b := centre[posmod(best_i + k + 1, n)]
+		var ab := b - a
+		var t := clampf((pos - a).dot(ab) / maxf(ab.length_squared(), 0.001), 0.0, 1.0)
+		var d := (a + ab * t).distance_squared_to(pos)
+		if d < best_seg:
+			best_seg = d
+			best = (best_i + k + t) * step
+	return fposmod(best, length)
 
 
 ## Signed distance from the centre line (positive = right of the driving direction).
@@ -162,6 +256,10 @@ func surface_at(pos: Vector2, o: float, lat: float) -> String:
 	for p in patches:
 		if pos.distance_squared_to(p.pos) < p.radius * p.radius:
 			return p.surface
+	if absf(lat) > half_width and not crossings.is_empty():
+		# Off this stretch but maybe on the other road of a crossing.
+		var g := offset_of(pos)
+		lat = minf(absf(lat), absf(lateral_of(pos, g)))
 	if absf(lat) <= half_width:
 		return road_surface
 	if absf(lat) <= half_width + verge:
@@ -225,11 +323,34 @@ func gap_ahead(o: float, ahead: float) -> bool:
 
 ## A respawn point that doesn't leave the car stuck in front of a jump with no run-up: anything from
 ## 320 px before a gap to its far edge moves past the gap.
+## A car is never put back in a crossing, where the cross traffic would hit it: it goes back to just before it.
 func safe_respawn(o: float) -> float:
 	for g in gaps:
 		if _in_span(o, g.from - 320.0, g.to):
 			return fposmod(g.to + 36.0, length)
+	var clear := crossing_clearance()
+	for c in crossings:
+		for at in [c.a, c.b]:
+			if absf(_signed_gap(o, at)) < clear:
+				return fposmod(at - clear - 8.0, length)
 	return o
+
+
+## Half the length of road that a crossing covers, measured along either stretch.
+func crossing_clearance() -> float:
+	return half_width + verge + 30.0
+
+
+## Distance along the track from `o` to the next crossing whose other road has traffic coming (its warning lamp
+## flashes for this road), or -1 when there is none within `ahead`.
+func busy_crossing_ahead(o: float, ahead: float) -> float:
+	var best := -1.0
+	for c in crossings:
+		for entry in [[c.a, c.busy_b], [c.b, c.busy_a]]:
+			var d := fposmod(entry[0] - o, length)
+			if d < ahead and entry[1]:
+				best = d if best < 0.0 else minf(best, d)
+	return best
 
 
 ## Is offset `o` a fair place to put a car back on the road: not in or just before a gap (see safe_respawn),
@@ -293,6 +414,7 @@ func add_patch(surface: String, pos: Vector2, radius: float, ttl: float) -> void
 func tick(dt: float) -> void:
 	time += dt
 	_tick_gates()
+	_tick_crossings()
 	_tick_trains()
 	for i in range(patches.size() - 1, -1, -1):
 		var p := patches[i]
@@ -358,6 +480,36 @@ func _offset_loop(dist: float, prune := true) -> PackedVector2Array:
 	return out
 
 
+## The offset line at `dist` as runs of points: one closed loop, or open runs that stop where the line would
+## cross the other road of a crossing (closer than `clear` to its centre line). Same pruning as _offset_loop.
+func _edge_runs(dist: float, clear: float) -> Array[Dictionary]:
+	var n := centre.size()
+	var step := length / n
+	var keep: Array[bool] = []
+	keep.resize(n)
+	var cut := -1
+	for i in n:
+		keep[i] = crossings.is_empty() or not _near_other_road(centre[i] + normals[i] * dist, i * step, clear)
+		if not keep[i] and cut < 0:
+			cut = i
+	if cut < 0:
+		return [{"points": _offset_loop(dist), "closed": true}]
+	var runs: Array[Dictionary] = []
+	var run := PackedVector2Array()
+	for k in range(1, n + 1):
+		var i := (cut + k) % n
+		if not keep[i]:
+			if run.size() >= 2:
+				runs.append({"points": run, "closed": false})
+			run = PackedVector2Array()
+			continue
+		var q := centre[i] + normals[i] * dist
+		if run.size() > 0 and (q - run[run.size() - 1]).dot(centre[(i + 1) % n] - centre[i]) <= 0.0:
+			continue
+		run.append(q)
+	return runs
+
+
 func _build_ground() -> void:
 	var g := Polygon2D.new()
 	# Much bigger than the circuit so a zoomed-out camera never sees past the edge of the world.
@@ -388,16 +540,46 @@ func _build_road() -> void:
 		l.append(centre[i] + normals[i] * half_width)
 		r.append(centre[i] - normals[i] * half_width)
 	add_child(_textured_strip(l, r, Art.tex(road_surface)))
+	for c in crossings:
+		_build_box_junction(c)
 	for side in [1.0, -1.0]:
-		var k := Line2D.new()
-		k.points = _offset_loop(side * (half_width - 2.0))
-		k.closed = true
-		k.width = 5.0
-		k.texture = Art.tex("kerb")
-		k.texture_mode = Line2D.LINE_TEXTURE_TILE
-		k.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-		k.joint_mode = Line2D.LINE_JOINT_ROUND
-		add_child(k)
+		# Kerbs stop at the edge of the other road in a crossing.
+		for run in _edge_runs(side * (half_width - 2.0), half_width + 2.0):
+			var k := Line2D.new()
+			k.points = run.points
+			k.closed = run.closed
+			k.width = 5.0
+			k.texture = Art.tex("kerb")
+			k.texture_mode = Line2D.LINE_TEXTURE_TILE
+			k.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+			k.joint_mode = Line2D.LINE_JOINT_ROUND
+			add_child(k)
+
+
+## Yellow box markings (outline and both diagonals) where the two roads of a crossing overlap.
+func _build_box_junction(c: Dictionary) -> void:
+	var ta := tangent_at(c.a)
+	var tb := tangent_at(c.b)
+	var na := Vector2(-ta.y, ta.x)
+	var nb := Vector2(-tb.y, tb.x)
+	var corners := PackedVector2Array()
+	for s in [[1, 1], [1, -1], [-1, -1], [-1, 1]]:
+		# Solve dot(x, na) = ±w, dot(x, nb) = ±w for the corner offset x.
+		var w := half_width - 4.0
+		var det := na.x * nb.y - na.y * nb.x
+		if absf(det) < 0.2:
+			return
+		var ra: float = s[0] * w
+		var rb: float = s[1] * w
+		corners.append(c.pos + Vector2((ra * nb.y - na.y * rb) / det, (na.x * rb - ra * nb.x) / det))
+	var paint := Color(0.95, 0.76, 0.19, 0.8)
+	for pts in [corners, PackedVector2Array([corners[0], corners[2]]), PackedVector2Array([corners[1], corners[3]])]:
+		var line := Line2D.new()
+		line.points = pts
+		line.closed = pts.size() > 2
+		line.width = 3.0
+		line.default_color = paint
+		add_child(line)
 
 
 func _build_walls() -> void:
@@ -406,21 +588,30 @@ func _build_walls() -> void:
 	body.collision_mask = 0
 	add_child(body)
 	var wall_tex: Texture2D = Art.tex(data.get("wall", "tyrewall"))
+	var segments := PackedVector2Array()
 	for side in [1.0, -1.0]:
-		var loop := _offset_loop(side * (half_width + verge + 3.0))
-		var cp := CollisionPolygon2D.new()
-		cp.build_mode = CollisionPolygon2D.BUILD_SEGMENTS
-		cp.polygon = loop
-		body.add_child(cp)
-		var w := Line2D.new()
-		w.points = loop
-		w.closed = true
-		w.width = 8.0
-		w.texture = wall_tex
-		w.texture_mode = Line2D.LINE_TEXTURE_TILE
-		w.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-		w.joint_mode = Line2D.LINE_JOINT_ROUND
-		add_child(w)
+		# Walls stop a little inside the other road's verge at a crossing, so the corners close up.
+		for run in _edge_runs(side * (half_width + verge + 3.0), half_width + verge - 2.0):
+			var pts: PackedVector2Array = run.points
+			var count := pts.size() if run.closed else pts.size() - 1
+			for i in count:
+				segments.append(pts[i])
+				segments.append(pts[(i + 1) % pts.size()])
+			var w := Line2D.new()
+			w.points = pts
+			w.closed = run.closed
+			w.width = 8.0
+			w.texture = wall_tex
+			w.texture_mode = Line2D.LINE_TEXTURE_TILE
+			w.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+			w.joint_mode = Line2D.LINE_JOINT_ROUND
+			add_child(w)
+	wall_segments = segments
+	var shape := ConcavePolygonShape2D.new()
+	shape.segments = segments
+	var cs := CollisionShape2D.new()
+	cs.shape = shape
+	body.add_child(cs)
 
 
 func _build_start() -> void:
@@ -508,6 +699,60 @@ func _tick_gates() -> void:
 		var warn: bool = not want and _gate_closes_in(g) < 1.0
 		for lamp in g.lights:
 			(lamp as Polygon2D).color = Color("ff3030") if want or (warn and int(time * 6.0) % 2 == 0) else Color("40d050")
+
+
+## Traffic counts as coming when it is in the box or less than CROSSING_WARN before it on its own road.
+const CROSSING_WARN := 260.0
+
+
+func _tick_crossings() -> void:
+	for c in crossings:
+		c.busy_a = false
+		c.busy_b = false
+		var clear := crossing_clearance()
+		for car in cars:
+			if not car.active():
+				continue
+			if fposmod(c.a - car.offset, length) < CROSSING_WARN or absf(_signed_gap(car.offset, c.a)) < clear:
+				c.busy_a = true
+			if fposmod(c.b - car.offset, length) < CROSSING_WARN or absf(_signed_gap(car.offset, c.b)) < clear:
+				c.busy_b = true
+		if c.busy_a and c.busy_b:
+			crossing_meets += 1
+		for lamp in c.lamps:
+			var warn: bool = c.busy_b if lamp.road == "a" else c.busy_a
+			(lamp.node as Polygon2D).color = Color("ffb020") if warn and int(time * 5.0) % 2 == 0 else Color("40401a")
+
+
+## A warning lamp on the right of each approach to a crossing, outside the walls and clear of the other road.
+func _build_crossing_lamps(c: Dictionary) -> void:
+	for road in ["a", "b"]:
+		var at: float = c[road]
+		var other_at: float = c.b if road == "a" else c.a
+		var back := crossing_clearance()
+		var p := Vector2.ZERO
+		while back < 400.0:
+			var o := at - back
+			var t := tangent_at(o)
+			p = point_at(o) + Vector2(-t.y, t.x) * (half_width + verge + 14.0)
+			if point_at(offset_near(p, other_at)).distance_to(p) > half_width + verge + 14.0:
+				break
+			back += 8.0
+		var post := Polygon2D.new()
+		post.polygon = _diamond(p, 11.0)
+		post.color = Color("2c2c34")
+		post.z_index = 2
+		add_child(post)
+		var lamp := Polygon2D.new()
+		lamp.polygon = _diamond(p, 7.0)
+		lamp.color = Color("40401a")
+		lamp.z_index = 2
+		add_child(lamp)
+		c.lamps.append({"road": road, "node": lamp})
+
+
+func _diamond(p: Vector2, r: float) -> PackedVector2Array:
+	return PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)])
 
 
 func _build_train(tr: Dictionary) -> void:
@@ -610,6 +855,8 @@ func _tick_trains() -> void:
 
 
 func _build_features() -> void:
+	for c in crossings:
+		_build_crossing_lamps(c)
 	for g in gates:
 		_build_gate(g)
 	for tr in trains:

@@ -547,3 +547,112 @@ func test_offroad() -> void:
 	c.surface = "ice"
 	check(c.surface_handling().grip == Track.SURFACES.ice.grip, "off-road helps on ice")
 	_drop(r)
+
+
+# --- Crossings ------------------------------------------------------------------
+
+## The figure of eight crosses itself once; the other tracks never do.
+func test_crossings_found() -> void:
+	for id in Catalog.TRACKS:
+		var r := _race(id)
+		var want := 1 if id == "scissor_junction" else 0
+		check(r.track.crossings.size() == want, "%s has %d crossings" % [id, r.track.crossings.size()])
+		_drop(r)
+
+
+## No wall across either road of a crossing, but the walls are still there away from it.
+func test_crossing_roads_open() -> void:
+	var r := _race("scissor_junction")
+	var t := r.track
+	var c: Dictionary = t.crossings[0]
+	var segs := t.wall_segments
+	check(segs.size() > 400, "walls missing (%d points)" % segs.size())
+	for at in [c.a, c.b]:
+		var from := t.point_at(at - 150.0)
+		var to := t.point_at(at + 150.0)
+		for i in range(0, segs.size(), 2):
+			if Geometry2D.segment_intersects_segment(from, to, segs[i], segs[i + 1]) != null:
+				check(false, "wall across the road at offset %.0f: %s-%s" % [at, segs[i], segs[i + 1]])
+				break
+	_drop(r)
+
+
+## A car driving through the crossing stays on its own road (the global closest point would jump to the other).
+func test_car_keeps_its_road_in_crossing() -> void:
+	var r := _race("scissor_junction")
+	var t := r.track
+	var car: Car = r.cars[0]
+	var c: Dictionary = t.crossings[0]
+	for lane in [-24.0, 0.0, 24.0]:
+		var o: float = c.a - 60.0
+		car.place_at(t.point_at(o), t.heading_at(o), o)
+		car.race_distance = o
+		while o < c.a + 60.0:
+			o += 4.0
+			var tan := t.tangent_at(o)
+			car.global_position = t.point_at(o) + Vector2(-tan.y, tan.x) * lane
+			car._track_progress()
+			if absf(car.offset - o) > 2.0:
+				break
+		check(absf(car.offset - o) < 2.0, "lane %.0f: offset %.0f, expected %.0f (other road at %.0f)" % [lane, car.offset, o, c.b])
+		check(absf(car.race_distance - o) < 2.0, "lane %.0f: race distance %.0f, expected %.0f" % [lane, car.race_distance, o])
+	_drop(r)
+
+
+## A car that turns onto the other road follows it from there, and the switch adds no distance.
+func test_switch_road_adds_no_distance() -> void:
+	var r := _race("scissor_junction")
+	var t := r.track
+	var car: Car = r.cars[0]
+	var c: Dictionary = t.crossings[0]
+	car.place_at(t.point_at(c.a), t.heading_at(c.a), c.a)
+	car.race_distance = 1000.0
+	var o: float = c.b
+	while o < c.b + 120.0:
+		o += 4.0
+		car.global_position = t.point_at(o)
+		car._track_progress()
+	check(absf(car.offset - o) < 2.0, "not following the other road: offset %.0f, expected %.0f" % [car.offset, o])
+	check(car.race_distance < 1000.0 + 120.0, "switch gave distance: %.0f" % car.race_distance)
+	_drop(r)
+
+
+## The other road of a crossing is road, not grass, for a car on this one.
+func test_crossing_surface() -> void:
+	var r := _race("scissor_junction")
+	var t := r.track
+	var c: Dictionary = t.crossings[0]
+	var p := t.point_at(c.b + 50.0)
+	var lat := t.lateral_of(p, c.a)
+	check(absf(lat) > t.half_width, "test point is on road A anyway (lat %.0f)" % lat)
+	check(t.surface_at(p, c.a, lat) == t.road_surface, "other road is %s" % t.surface_at(p, c.a, lat))
+	_drop(r)
+
+
+## Wrecked and caught-up cars are never put back in a crossing, where the cross traffic would hit them.
+func test_no_respawn_in_crossing() -> void:
+	var r := _race("scissor_junction")
+	var t := r.track
+	var c: Dictionary = t.crossings[0]
+	for at in [c.a, c.b]:
+		check(not t.respawn_clear(at), "respawn allowed in the crossing at %.0f" % at)
+		var back := t.safe_respawn(at + 10.0)
+		check(t._signed_gap(back, at) < -t.crossing_clearance(), "respawn at %.0f is in the crossing at %.0f" % [back, at])
+	_drop(r)
+
+
+## The warning lamps flash for the road that has traffic coming on the other one, and careful drivers slow.
+func test_crossing_warning() -> void:
+	var r := _race("scissor_junction")
+	var t := r.track
+	var c: Dictionary = t.crossings[0]
+	for car in r.cars:
+		car.place_at(t.point_at(c.a - 1500.0), t.heading_at(c.a - 1500.0), c.a - 1500.0)
+	var other: Car = r.cars[1]
+	other.place_at(t.point_at(c.b - 120.0), t.heading_at(c.b - 120.0), c.b - 120.0)
+	t._tick_crossings()
+	check(c.busy_b and not c.busy_a, "busy flags a=%s b=%s" % [c.busy_a, c.busy_b])
+	check(t.busy_crossing_ahead(c.a - 100.0, 200.0) > 0.0, "no warning for road A")
+	check(t.busy_crossing_ahead(c.b - 100.0, 200.0) < 0.0, "warning for the road that has the traffic")
+	check(c.lamps.size() == 2, "%d warning lamps" % c.lamps.size())
+	_drop(r)
