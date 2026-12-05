@@ -1,6 +1,11 @@
 # RRSR: Radical Ramming Speed Racing
 
+> [!IMPORTANT]
+> LLM disclosure: This codebase was written with substantial help from large language models: AI coding agents working from the [`AGENTS.md`](AGENTS.md) brief in this repo.
+
 <p align="center"><img src="art/raw/logo/logo_a.png" alt="RRSR: Radical Ramming Speed Racing" width="640"></p>
+
+**Latest release:** v<!-- version -->0.1.0<!-- /version --> · [Download](https://github.com/L-K-M/RRSR/releases/latest)
 
 An original top-down combat racer for one to four players on one screen, in the style of early-1990s
 home-computer racers: race a season, win prize money, buy weapons, parts and faster cars between races, and
