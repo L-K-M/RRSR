@@ -33,7 +33,9 @@ Android. See [DESIGN.md](DESIGN.md).
 
 ## Running and building
 
-Requires Godot 4.7.2 with export templates.
+Requires Godot 4.7.2 with export templates. `scripts/build.sh` runs the checks and builds; it finds Godot on
+PATH, in `/Applications/Godot*.app`, or at `GODOT_BIN`. `scripts/build.sh --install` installs the macOS app;
+`--install android` installs the debug APK on a phone with adb, and `--install` with `ANDROID_SERIAL` set does both.
 
 ```sh
 godot --path .                                   # play from source
