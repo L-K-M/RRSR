@@ -50,7 +50,8 @@ and notarisation, or right-click > Open.
 
 - **Art:** generated with Codex image generation from original descriptions (prompts kept next to the raw
   images in `art/raw/*/prompts.json`; no prompt names an existing game), then scaled and colour-reduced by
-  `tools/process_art.py` using `tools/art_manifest.json`. Raw images are in `art/` (ignored by Godot).
+  `tools/process_art.py` using `tools/art_manifest.json`. Raw images are in `art/` (ignored by Godot). The app
+  icons in `assets/icon/` come from `art/raw/icon/` through `tools/make_icons.py`.
 - **Sound effects:** CC0, from Juhani Junkala's "The Essential Retro Video Game Sound Effects Collection"; see
   `assets/sfx/CREDITS.md`.
 - **Music:** CC0, Juhani Junkala's "5 Chiptunes (Action)"; see `assets/music/CREDITS.md`.
