@@ -37,6 +37,10 @@ godot --headless --export-release "Windows" build/windows/RRSR.exe
 godot --headless --export-debug "Android" build/android/rrsr-debug.apk  # release needs a keystore
 ```
 
+CI (`.github/workflows/ci.yml`) runs the compile check, the sim and the flow test on every push and pull
+request, and exports every platform; the builds are the run's `builds` artifact. Pushing a `v*` tag publishes
+them as a GitHub release.
+
 Android export needs the Android SDK and a JDK set in Godot's editor settings. A release APK/AAB needs a
 release keystore (not included). The macOS build is ad-hoc signed; downloaded copies need Developer ID signing
 and notarisation, or right-click > Open.

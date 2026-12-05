@@ -34,6 +34,14 @@ Done and verified:
     "SIM DONE failures=0".
   - `godot --fixed-fps 60 res://tests/flow.tscn -- /tmp/flow`: a full season through the real menus, with screenshots.
   - `tests/shot.tscn` takes race screenshots.
+- **CI (`.github/workflows/ci.yml`, GitHub Actions on Linux):**
+  - Every push to main and every pull request: import, compile check, sim, and the flow test under xvfb
+    (its screenshots are the `flow-screenshots` artifact).
+  - Then exports for macOS, Windows, Linux x86_64/arm64 and a debug Android APK (throwaway CI debug keystore),
+    uploaded as the `builds` artifact with SHA256SUMS.
+  - A `v*` tag publishes the same files as a GitHub release.
+  - `.github/actions/setup-godot` installs Godot 4.7.2, checks it against the release's SHA512-SUMS.txt, and
+    caches the editor and the export templates the presets need.
 - **Builds (local, from this Mac):** `build/macos/RRSR.zip` (universal, ad-hoc signed; runs), `build/linux/rrsr.x86_64`,
   `build/linux-arm64/rrsr.arm64`, `build/windows/RRSR.exe` and `build/android/rrsr-debug.apk`. The APK runs on the
   Android emulator with touch and a virtual gamepad.
@@ -47,23 +55,17 @@ Done and verified:
    - Read each report, verify every finding against the code yourself (helpers can be wrong), and fix the real ones.
      Add a test where a test can show the bug.
    - If a report is missing or empty, rerun that brief with the runner.
-2. **CI.** Add `.github/workflows/` with:
-   - the compile check and the headless sim on Linux, using Godot 4.7.2 and its export templates (cache them);
-   - exports for macOS, Windows, Linux x86_64/arm64 and Android, uploaded as artifacts;
-   - a GitHub release with every file on `v*` tags.
-
-   The flow test renders screenshots, so run it under a virtual display (xvfb) or leave it local.
-3. **App icon.** `icon.svg` is a placeholder. Make an original icon in the game's art style (Codex image generation
+2. **App icon.** `icon.svg` is a placeholder. Make an original icon in the game's art style (Codex image generation
    like the other art) and set the export icons: macOS, Windows ICO, Android launcher and adaptive
    foreground/background.
-4. **Android release signing (owner's decision).** Release exports need a keystore. Generate one, keep a copy offline,
+3. **Android release signing (owner's decision).** Release exports need a keystore. Generate one, keep a copy offline,
    and pass it to CI through secrets (`keystore/release*` in the Android preset, or Godot's
    `GODOT_ANDROID_KEYSTORE_RELEASE_*` environment variables). For Google Play, export an AAB (Gradle build).
-5. **macOS signing (owner's decision).** Developer ID signing and notarisation (team 293A48LC7B per the machine
+4. **macOS signing (owner's decision).** Developer ID signing and notarisation (team 293A48LC7B per the machine
    notes). Until then the zip is ad-hoc signed and needs right-click → Open.
-6. **Real hardware.** Test gamepads on macOS, Windows and Linux desktop, run the Windows and Linux builds on real
+5. **Real hardware.** Test gamepads on macOS, Windows and Linux desktop, run the Windows and Linux builds on real
    machines, and play a four-player game on a real Android tablet with controllers.
-7. **More game (from DESIGN.md, after the above):**
+6. **More game (from DESIGN.md, after the above):**
    - more tracks per series (track JSON in `src/data/tracks/`);
    - balancing of prices, prizes and computer difficulty;
    - more press-room questions;
