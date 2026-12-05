@@ -8,3 +8,7 @@ export_credentials.cfg
 tools/.venv/
 .scratch/
 __pycache__/
+/dist/
+.idea/
+.vscode/
+.DS_Store

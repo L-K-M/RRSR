@@ -1,0 +1,14 @@
+# Changelog
+
+## Unreleased
+
+## 0.1.0
+
+- Initial playable RRSR implementation with season racing, shops, weapons,
+  press interviews and one-screen multiplayer for up to four players.
+- 108 original cars in five classes, a persistent garage collection, trading
+  and prize cars.
+- Title logo, app icons, original pixel-art assets, tracker-style music,
+  sound effects and a licensed pixel font.
+- CI compile checks, unit tests, headless race simulation, menu-flow testing,
+  multi-platform exports and tag-triggered GitHub releases.
