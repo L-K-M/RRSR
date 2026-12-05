@@ -35,6 +35,9 @@ jobs:
       - name: Compile check
         run: tools/check.sh
 
+      - name: Unit tests
+        run: timeout 300 godot --headless res://tests/unit.tscn
+
       - name: Headless race simulation
         run: timeout 600 godot --headless --fixed-fps 60 res://tests/sim.tscn
 

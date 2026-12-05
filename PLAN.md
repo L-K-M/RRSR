@@ -30,12 +30,26 @@ Done and verified:
   - The code and art are under the Unlicense.
 - **Tests (all pass):**
   - `tools/check.sh`: compile check, prints "COMPILE OK".
+  - `godot --headless res://tests/unit.tscn`: regression tests for game rules, race, input and HUD (one per bug
+    fixed from the code reviews), ends with "UNIT DONE failures=0".
   - `godot --headless --fixed-fps 60 res://tests/sim.tscn`: two-lap all-computer race on every track, ends with
     "SIM DONE failures=0".
   - `godot --fixed-fps 60 res://tests/flow.tscn -- /tmp/flow`: a full season through the real menus, with screenshots.
   - `tests/shot.tscn` takes race screenshots.
+- **Code review (2026-12-05):** three helper reviews (race simulation; game flow and economy; input, HUD and
+  platforms) were verified against the code and every real finding was fixed, each with a unit test:
+  - race: catch-up teleport no longer times skipped laps (fake fastest laps), never moves a car backwards and waits
+    for a spot clear of the gap, gates and trains; oil can't bridge the water gap; cars in the air don't block cars
+    on the ground; rockets stop at closed gates and trains;
+  - flow: the press-room cache is per season and interviews only drivers who raced; the licence buy-back is
+    reachable for a lone player and limited to once per season; fastest-lap and most-hits bonuses are paid; a pad
+    that reconnects with a new id takes over for the lost one; desktop clicks don't join a touch player; options
+    wrap so touch can lower values; wrong-typed settings are ignored;
+  - input: touch positions were transformed twice (the right-hand buttons were unreachable on scaled screens);
+    the pause menu works for everyone when a pad is lost, takes taps, and silences engines; the Android Back
+    gesture no longer sells in the shop; a pad lost in the countdown pauses; grid places show before the start.
 - **CI (`.github/workflows/ci.yml`, GitHub Actions on Linux):**
-  - Every push to main and every pull request: import, compile check, sim, and the flow test under xvfb
+  - Every push to main and every pull request: import, compile check, unit tests, sim, and the flow test under xvfb
     (its screenshots are the `flow-screenshots` artifact).
   - Then exports for macOS, Windows, Linux x86_64/arm64 and a debug Android APK (throwaway CI debug keystore),
     uploaded as the `builds` artifact with SHA256SUMS.
@@ -48,24 +62,18 @@ Done and verified:
 
 ## Next steps
 
-1. **Code review findings.** At hand-off, three read-only reviews by helper models (GLM-5.3) were running on the first
-   commit. They cover the race simulation, the game flow and economy, and input/HUD/platforms. Their reports land in
-   `../supercars2-research/jobs/cr-review-{race,flow,input}.out`, with briefs `cr-review-*.md` and the runner
-   `../supercars2-research/scripts/job.sh`.
-   - Read each report, verify every finding against the code yourself (helpers can be wrong), and fix the real ones.
-     Add a test where a test can show the bug.
-   - If a report is missing or empty, rerun that brief with the runner.
-2. **App icon.** `icon.svg` is a placeholder. Make an original icon in the game's art style (Codex image generation
+1. **App icon.** `icon.svg` is a placeholder. Make an original icon in the game's art style (Codex image generation
    like the other art) and set the export icons: macOS, Windows ICO, Android launcher and adaptive
    foreground/background.
-3. **Android release signing (owner's decision).** Release exports need a keystore. Generate one, keep a copy offline,
+2. **Android release signing (owner's decision).** Release exports need a keystore. Generate one, keep a copy offline,
    and pass it to CI through secrets (`keystore/release*` in the Android preset, or Godot's
    `GODOT_ANDROID_KEYSTORE_RELEASE_*` environment variables). For Google Play, export an AAB (Gradle build).
-4. **macOS signing (owner's decision).** Developer ID signing and notarisation (team 293A48LC7B per the machine
+3. **macOS signing (owner's decision).** Developer ID signing and notarisation (team 293A48LC7B per the machine
    notes). Until then the zip is ad-hoc signed and needs right-click → Open.
-5. **Real hardware.** Test gamepads on macOS, Windows and Linux desktop, run the Windows and Linux builds on real
-   machines, and play a four-player game on a real Android tablet with controllers.
-6. **More game (from DESIGN.md, after the above):**
+4. **Real hardware.** Test gamepads on macOS, Windows and Linux desktop, run the Windows and Linux builds on real
+   machines, and play a four-player game on a real Android tablet with controllers. Check the touch buttons on a
+   phone: the double coordinate transform that made them unreachable is fixed and unit-tested, but not yet played.
+5. **More game (from DESIGN.md, after the above):**
    - more tracks per series (track JSON in `src/data/tracks/`);
    - balancing of prices, prizes and computer difficulty;
    - more press-room questions;
