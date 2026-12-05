@@ -27,6 +27,10 @@ Done and verified:
     by `tools/process_art.py` with `tools/art_manifest.json`.
   - SFX and music are CC0 (Juhani Junkala). The font is Departure Mono (OFL). Sources and checksums are in each
     `CREDITS.md` / `FONTS.txt`.
+  - The app icon (a red hatchback drifting on a kerbed corner) was generated the same way (`art/raw/icon/`) and is
+    built by `tools/make_icons.py` into `assets/icon/`: the project and macOS icon, a Windows ICO (embedded with the
+    product name and version: the Windows preset now has `modify_resources` on), and the Android launcher icon with
+    adaptive foreground, background and monochrome layers.
   - The code and art are under the Unlicense.
 - **Tests (all pass):**
   - `tools/check.sh`: compile check, prints "COMPILE OK".
@@ -62,18 +66,15 @@ Done and verified:
 
 ## Next steps
 
-1. **App icon.** `icon.svg` is a placeholder. Make an original icon in the game's art style (Codex image generation
-   like the other art) and set the export icons: macOS, Windows ICO, Android launcher and adaptive
-   foreground/background.
-2. **Android release signing (owner's decision).** Release exports need a keystore. Generate one, keep a copy offline,
+1. **Android release signing (owner's decision).** Release exports need a keystore. Generate one, keep a copy offline,
    and pass it to CI through secrets (`keystore/release*` in the Android preset, or Godot's
    `GODOT_ANDROID_KEYSTORE_RELEASE_*` environment variables). For Google Play, export an AAB (Gradle build).
-3. **macOS signing (owner's decision).** Developer ID signing and notarisation (team 293A48LC7B per the machine
+2. **macOS signing (owner's decision).** Developer ID signing and notarisation (team 293A48LC7B per the machine
    notes). Until then the zip is ad-hoc signed and needs right-click → Open.
-4. **Real hardware.** Test gamepads on macOS, Windows and Linux desktop, run the Windows and Linux builds on real
+3. **Real hardware.** Test gamepads on macOS, Windows and Linux desktop, run the Windows and Linux builds on real
    machines, and play a four-player game on a real Android tablet with controllers. Check the touch buttons on a
    phone: the double coordinate transform that made them unreachable is fixed and unit-tested, but not yet played.
-5. **More game (from DESIGN.md, after the above):**
+4. **More game (from DESIGN.md, after the above):**
    - more tracks per series (track JSON in `src/data/tracks/`);
    - balancing of prices, prizes and computer difficulty;
    - more press-room questions;

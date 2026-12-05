@@ -7,3 +7,4 @@ export_credentials.cfg
 /art/raw/**/*.log
 tools/.venv/
 .scratch/
+__pycache__/
