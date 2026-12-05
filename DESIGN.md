@@ -1,4 +1,4 @@
-# Design (working title pending)
+# RRSR: Radical Ramming Speed Racing — design
 
 An original top-down 2D combat racer for one to four players on one screen, in the style of early-1990s
 home-computer racers. It follows the classic loop of the genre (race a season, win prize money, arm and upgrade the
@@ -67,7 +67,7 @@ the surface lookup from that file, so a track editor can come later without chan
 ## Platforms
 
 Godot 4.7 (GDScript). Exports: macOS (universal), Linux (x86_64, arm64), Windows (x86_64), Android (arm64,
-landscape, controllers and touch). Local builds from this Mac; CI later.
+landscape, controllers and touch). Local builds from this Mac; CI is next (see PLAN.md).
 
 ## Out of scope for now
 
