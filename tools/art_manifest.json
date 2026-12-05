@@ -346,5 +346,173 @@
   "height": 48,
   "colours": 12,
   "out": "assets/ui/trophy.png"
+ },
+ "car_mini": {
+  "src": "art/raw/cars1/car_mini.png",
+  "kind": "sprite",
+  "height": 22,
+  "colours": 16,
+  "out": "assets/sprites/car_mini.png"
+ },
+ "car_sedan": {
+  "src": "art/raw/cars1/car_sedan.png",
+  "kind": "sprite",
+  "height": 30,
+  "colours": 16,
+  "out": "assets/sprites/car_sedan.png"
+ },
+ "car_wagon": {
+  "src": "art/raw/cars1/car_wagon.png",
+  "kind": "sprite",
+  "height": 32,
+  "colours": 16,
+  "out": "assets/sprites/car_wagon.png"
+ },
+ "car_pickup": {
+  "src": "art/raw/cars1/car_pickup.png",
+  "kind": "sprite",
+  "height": 32,
+  "colours": 16,
+  "out": "assets/sprites/car_pickup.png"
+ },
+ "car_van": {
+  "src": "art/raw/cars1/car_van.png",
+  "kind": "sprite",
+  "height": 30,
+  "colours": 16,
+  "out": "assets/sprites/car_van.png"
+ },
+ "car_muscle": {
+  "src": "art/raw/cars1/car_muscle.png",
+  "kind": "sprite",
+  "height": 34,
+  "colours": 16,
+  "out": "assets/sprites/car_muscle.png"
+ },
+ "car_roadster": {
+  "src": "art/raw/cars1/car_roadster.png",
+  "kind": "sprite",
+  "height": 28,
+  "colours": 16,
+  "out": "assets/sprites/car_roadster.png"
+ },
+ "car_buggy": {
+  "src": "art/raw/cars1/car_buggy.png",
+  "kind": "sprite",
+  "height": 24,
+  "colours": 16,
+  "out": "assets/sprites/car_buggy.png"
+ },
+ "car_rally": {
+  "src": "art/raw/cars1/car_rally.png",
+  "kind": "sprite",
+  "height": 28,
+  "colours": 16,
+  "out": "assets/sprites/car_rally.png"
+ },
+ "car_wedge": {
+  "src": "art/raw/cars1/car_wedge.png",
+  "kind": "sprite",
+  "height": 30,
+  "colours": 16,
+  "out": "assets/sprites/car_wedge.png"
+ },
+ "car_proto": {
+  "src": "art/raw/cars1/car_proto.png",
+  "kind": "sprite",
+  "height": 36,
+  "colours": 16,
+  "out": "assets/sprites/car_proto.png"
+ },
+ "car_openwheel": {
+  "src": "art/raw/cars1/car_openwheel.png",
+  "kind": "sprite",
+  "height": 32,
+  "colours": 16,
+  "out": "assets/sprites/car_openwheel.png"
+ },
+ "car_monster": {
+  "src": "art/raw/cars2/car_monster.png",
+  "kind": "sprite",
+  "height": 26,
+  "colours": 16,
+  "out": "assets/sprites/car_monster.png"
+ },
+ "car_jeep": {
+  "src": "art/raw/cars2/car_jeep.png",
+  "kind": "sprite",
+  "height": 28,
+  "colours": 16,
+  "out": "assets/sprites/car_jeep.png"
+ },
+ "car_limo": {
+  "src": "art/raw/cars2/car_limo.png",
+  "kind": "sprite",
+  "height": 40,
+  "colours": 16,
+  "out": "assets/sprites/car_limo.png"
+ },
+ "car_interceptor": {
+  "src": "art/raw/cars2/car_interceptor.png",
+  "kind": "sprite",
+  "height": 32,
+  "colours": 16,
+  "out": "assets/sprites/car_interceptor.png"
+ },
+ "car_hotrod": {
+  "src": "art/raw/cars2/car_hotrod.png",
+  "kind": "sprite",
+  "height": 28,
+  "colours": 16,
+  "out": "assets/sprites/car_hotrod.png"
+ },
+ "car_microcar": {
+  "src": "art/raw/cars2/car_microcar.png",
+  "kind": "sprite",
+  "height": 20,
+  "colours": 16,
+  "out": "assets/sprites/car_microcar.png"
+ },
+ "car_banger": {
+  "src": "art/raw/cars2/car_banger.png",
+  "kind": "sprite",
+  "height": 30,
+  "colours": 16,
+  "out": "assets/sprites/car_banger.png"
+ },
+ "car_drift": {
+  "src": "art/raw/cars2/car_drift.png",
+  "kind": "sprite",
+  "height": 30,
+  "colours": 16,
+  "out": "assets/sprites/car_drift.png"
+ },
+ "car_hyper": {
+  "src": "art/raw/cars2/car_hyper.png",
+  "kind": "sprite",
+  "height": 32,
+  "colours": 16,
+  "out": "assets/sprites/car_hyper.png"
+ },
+ "car_classic": {
+  "src": "art/raw/cars2/car_classic.png",
+  "kind": "sprite",
+  "height": 32,
+  "colours": 16,
+  "out": "assets/sprites/car_classic.png"
+ },
+ "car_streamliner": {
+  "src": "art/raw/cars2/car_streamliner.png",
+  "kind": "sprite",
+  "height": 40,
+  "colours": 16,
+  "out": "assets/sprites/car_streamliner.png"
+ },
+ "car_cabover": {
+  "src": "art/raw/cars2/car_cabover.png",
+  "kind": "sprite",
+  "height": 32,
+  "colours": 16,
+  "out": "assets/sprites/car_cabover.png"
  }
 }
