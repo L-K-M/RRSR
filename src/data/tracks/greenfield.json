@@ -75,6 +75,16 @@
    "open": 3.5,
    "closed": 2.0,
    "phase": 0.0
+  },
+  {
+   "type": "boost",
+   "at": 0.51,
+   "lat": -22
+  },
+  {
+   "type": "boost",
+   "at": 0.915,
+   "lat": 22
   }
  ],
  "patches": [

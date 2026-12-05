@@ -14,8 +14,8 @@ Done and verified:
   - Five tracks (greenfield, scissor_junction, red_mesa, frostbite, pretzel_flyover) in three series (Rookie
     four, Pro and Ace five): ramps and water gaps, a timed gate, train crossings, sand, ice and dirt. Scissor
     Junction is a lopsided figure of eight whose road crosses itself at road level, with warning lamps; Pretzel
-    Flyover is a three-lobed knot with a bridge over itself and two crossings (docs/TRACK_DESIGN.md has the
-    research behind them).
+    Flyover is a three-lobed knot with a bridge over itself and two crossings. Every track has two boost pads
+    on its riskier lines (docs/TRACK_DESIGN.md has the research behind all this).
   - 108 original cars (27 body styles × 4 models, classes D–S) with speed, acceleration, handling, armour, weight
     and off-road stats; a garage collection (20 to start, more won on the podium of season races, a prize car
     for the series champion) saved in `user://garage.cfg`; a car pick before each season or quick race; the
@@ -88,8 +88,8 @@ Done and verified:
    machines, and play a four-player game on a real Android tablet with controllers. Check the touch buttons on a
    phone: the double coordinate transform that made them unreachable is fixed and unit-tested, but not yet played.
 4. **More game (from DESIGN.md, after the above):**
-   - track features from docs/TRACK_DESIGN.md, in order: boost pads, shortcuts and split routes with a price,
-     pickups on risky lines;
+   - track features from docs/TRACK_DESIGN.md, in order: shortcuts and split routes with a price, pickups on
+     risky lines;
    - more tracks per series (track JSON in `src/data/tracks/`, listed in `Catalog.TRACKS`);
    - balancing of prices, prizes and computer difficulty, now also across 108 cars (the stat tables in
      `src/data/cars.gd`) and the pace of unlocking;

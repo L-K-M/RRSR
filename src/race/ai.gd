@@ -31,6 +31,11 @@ func think(car: Car, cars: Array, dt: float) -> void:
 	var bend := tan_now.angle_to(tan_far)
 	# Racing line: drift to the inside of bends, back to the preferred lane on straights.
 	var want := clampf(lane - signf(bend) * clampf(absf(bend) * 0.9, 0.0, 0.55), -0.6, 0.6) + swerve
+	# Boost pad ahead: bolder drivers take its line.
+	if car.driver.aggression > 0.5:
+		var pad := t.pad_ahead(car.offset, look + 160.0, car.level)
+		if not pad.is_empty():
+			want = clampf(pad.lat / t.half_width, -0.7, 0.7)
 	var n := Vector2(-tan_now.y, tan_now.x)
 	var target := t.point_at(ahead) + Vector2(-t.tangent_at(ahead).y, t.tangent_at(ahead).x) * want * t.half_width
 	var to := target - car.global_position
