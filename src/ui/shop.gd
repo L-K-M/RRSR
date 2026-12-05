@@ -1,8 +1,9 @@
 extends Screen
 ## The shop: every player shops at the same time in their own panel with their own controller.
 ## A buys the highlighted line; B sells one of an item back at half price; READY when done.
+## CHANGE CAR opens a browser over the garage: any unlocked car, with the old one traded in.
 
-var panels: Array[Dictionary] = []   ## {driver, sel, ready, msg, msg_t}
+var panels: Array[Dictionary] = []   ## {driver, sel, ready, msg, msg_t, browse, bsel}
 
 
 func _enter() -> void:
@@ -10,7 +11,7 @@ func _enter() -> void:
 	for h in Game.humans:
 		if h.out and not Game.can_buy_licence(h):
 			continue
-		panels.append({"driver": h, "sel": 0, "ready": false, "msg": "", "msg_t": 0.0})
+		panels.append({"driver": h, "sel": 0, "ready": false, "msg": "", "msg_t": 0.0, "browse": false, "bsel": 0})
 	if panels.is_empty():
 		_done()
 
@@ -31,13 +32,19 @@ func _rows_for(d: Driver) -> Array[Dictionary]:
 		var lvl: int = d.parts[k]
 		r.append({"id": "part:" + k, "label": "%s %s" % [p.name, "*".repeat(lvl) + ".".repeat(3 - lvl)], "price": p.prices[lvl] if lvl < 3 else -1})
 	r.append({"id": "ram", "label": "RAM PLATES", "price": -1 if d.ram else Catalog.RAM_PRICE})
-	var idx := Catalog.CHASSIS_ORDER.find(d.chassis)
-	if idx < Catalog.CHASSIS_ORDER.size() - 1:
-		var next: String = Catalog.CHASSIS_ORDER[idx + 1]
-		var trade := int(Catalog.CHASSIS[d.chassis].price * 0.6)
-		r.append({"id": "car:" + next, "label": "NEW %s" % Catalog.CHASSIS[next].name, "price": Catalog.CHASSIS[next].price - trade})
+	r.append({"id": "car", "label": "CHANGE CAR (%d)" % for_sale(d).size(), "price": 0})
 	r.append({"id": "ready", "label": "READY", "price": 0})
 	return r
+
+
+## Cars this player could switch to: the garage without their current car, by class and price.
+static func for_sale(d: Driver) -> Array[String]:
+	return Cars.sorted(Garage.unlocked().filter(func(id): return id != d.model))
+
+
+## What the switch costs: the new car's price less the trade-in for the old one (never below zero).
+static func car_price(d: Driver, id: String) -> int:
+	return maxi(0, Cars.get_car(id).price - int(Cars.get_car(d.model).price * Catalog.TRADE_IN))
 
 
 func _input_screen() -> void:
@@ -45,6 +52,9 @@ func _input_screen() -> void:
 		p.msg_t = maxf(0.0, p.msg_t - get_process_delta_time())
 		var d: Driver = p.driver
 		var rows := _rows_for(d)
+		if p.browse:
+			_browse_input(p)
+			continue
 		if p.ready:
 			if Devices.just_pressed(d.device, "back"):
 				p.ready = false
@@ -67,6 +77,36 @@ func _input_screen() -> void:
 		_done()
 
 
+func _browse_input(p: Dictionary) -> void:
+	var d: Driver = p.driver
+	var list := for_sale(d)
+	if list.is_empty() or Devices.just_pressed(d.device, "back"):
+		p.browse = false
+		return
+	if Devices.just_pressed(d.device, "left") or Devices.just_pressed(d.device, "up"):
+		p.bsel = posmod(p.bsel - 1, list.size())
+		Sfx.play("move", -6.0)
+	elif Devices.just_pressed(d.device, "right") or Devices.just_pressed(d.device, "down"):
+		p.bsel = posmod(p.bsel + 1, list.size())
+		Sfx.play("move", -6.0)
+	elif Devices.just_pressed(d.device, "accept"):
+		_buy_car(p, list[mini(p.bsel, list.size() - 1)])
+
+
+func _buy_car(p: Dictionary, id: String) -> void:
+	var d: Driver = p.driver
+	var price := car_price(d, id)
+	if d.money < price:
+		_say(p, "NOT ENOUGH MONEY")
+		return
+	d.money -= price
+	d.model = id
+	d.damage = 0.0
+	p.browse = false
+	Devices.rumble(d.device, 0.2, 0.0, 0.08)
+	_say(p, "BOUGHT")
+
+
 func _on_tap(pos: Vector2) -> void:
 	for i in panels.size():
 		var p: Dictionary = panels[i]
@@ -75,6 +115,18 @@ func _on_tap(pos: Vector2) -> void:
 		var r := _panel_rect(i)
 		if not r.has_point(pos):
 			continue
+		if p.browse:
+			# Top of the panel: back to the list; left and right thirds: browse; middle: buy.
+			var list := for_sale(p.driver)
+			if pos.y < r.position.y + 36 or list.is_empty():
+				p.browse = false
+			elif pos.x < r.position.x + r.size.x / 3.0:
+				p.bsel = posmod(p.bsel - 1, list.size())
+			elif pos.x > r.end.x - r.size.x / 3.0:
+				p.bsel = posmod(p.bsel + 1, list.size())
+			else:
+				_buy_car(p, list[mini(p.bsel, list.size() - 1)])
+			return
 		var row := int((pos.y - r.position.y - 40) / 15.0)
 		var rows := _rows_for(p.driver)
 		if row < 0 or row >= rows.size():
@@ -92,6 +144,13 @@ func _buy(p: Dictionary, row: Dictionary) -> void:
 	var id: String = row.id
 	if id == "ready":
 		p.ready = true
+		return
+	if id == "car":
+		if for_sale(d).is_empty():
+			_say(p, "NO OTHER CARS YET")
+		else:
+			p.browse = true
+			p.bsel = 0
 		return
 	var price: int = row.price
 	if price < 0:
@@ -116,9 +175,6 @@ func _buy(p: Dictionary, row: Dictionary) -> void:
 		d.ammo[id.substr(5)] += 1
 	elif id.begins_with("part:"):
 		d.parts[id.substr(5)] += 1
-	elif id.begins_with("car:"):
-		d.chassis = id.substr(4)
-		d.damage = 0.0
 	Devices.rumble(d.device, 0.2, 0.0, 0.08)
 	_say(p, "BOUGHT")
 
@@ -163,9 +219,12 @@ func _draw_screen(size: Vector2) -> void:
 		var d: Driver = p.driver
 		var r := _panel_rect(i)
 		panel(r, d.color)
-		UI.text(self, r.position + Vector2(8, 14), "%s  %s" % [d.label(), Catalog.CHASSIS[d.chassis].name], UI.S, d.color)
+		UI.text(self, r.position + Vector2(8, 14), "%s  %s" % [d.label(), Cars.get_car(d.model).name], UI.S, d.color)
 		UI.text(self, r.position + Vector2(0, 14), UI.money(d.money) + "  ", UI.S, UI.GOLD, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x)
 		UI.text(self, r.position + Vector2(8, 28), Devices.label(d.device), UI.S, UI.DIM)
+		if p.browse:
+			_draw_browse(p, r)
+			continue
 		var rows := _rows_for(d)
 		var y := r.position.y + 40
 		for j in rows.size():
@@ -193,13 +252,35 @@ func _draw_screen(size: Vector2) -> void:
 	centre("A / SPACE / ENTER: BUY   B / Q / BACKSPACE: SELL ONE   START / TAB / P: READY", size.y - 10, UI.DIM)
 
 
+func _draw_browse(p: Dictionary, r: Rect2) -> void:
+	var d: Driver = p.driver
+	var list := for_sale(d)
+	if list.is_empty():
+		return
+	var id: String = list[mini(p.bsel, list.size() - 1)]
+	var c := Cars.get_car(id)
+	var box := Vector2(r.size.x - 40, 70)
+	CarCard.sprite(self, id, d.color, r.position + Vector2(r.size.x / 2.0, 40 + box.y / 2.0), CarCard.fit(id, box, 3))
+	UI.text(self, r.position + Vector2(6, 80), "<", UI.M, UI.GOLD)
+	UI.text(self, r.position + Vector2(0, 80), "> ", UI.M, UI.GOLD, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x)
+	UI.text(self, Vector2(r.position.x, r.position.y + 124), c.name, UI.S, UI.INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	UI.text(self, Vector2(r.position.x, r.position.y + 137), CarCard.kind(id), UI.S, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	var price := car_price(d, id)
+	UI.text(self, Vector2(r.position.x, r.position.y + 150), "%s WITH TRADE-IN" % UI.money(price), UI.S, UI.GOLD if d.money >= price else UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	CarCard.stats(self, r.position + Vector2(8, 158), r.size.x - 16, id, d.model)
+	if p.msg_t > 0.0:
+		UI.text(self, Vector2(r.position.x, r.end.y - 22), p.msg, UI.S, UI.INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	else:
+		UI.text(self, Vector2(r.position.x, r.end.y - 22), "%d/%d  A: BUY  B: BACK" % [mini(p.bsel, list.size() - 1) + 1, list.size()], UI.S, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+
+
 func _icon(id: String, d: Driver) -> Texture2D:
 	if id.begins_with("item:"):
 		return Art.tex("icon_" + id.substr(5))
 	if id.begins_with("part:"):
 		return Art.tex("icon_" + id.substr(5))
-	if id.begins_with("car:"):
-		return Art.painted_car(id.substr(4), d.color)
+	if id == "car":
+		return Art.painted_car(d.model, d.color)
 	match id:
 		"ram": return Art.tex("icon_ram")
 		"repair": return Art.tex("icon_repair")
@@ -212,8 +293,8 @@ func _info(row: Dictionary) -> String:
 		return Catalog.ITEMS[id.substr(5)].info
 	if id.begins_with("part:"):
 		return Catalog.PARTS[id.substr(5)].info
-	if id.begins_with("car:"):
-		return "TRADE-IN INCLUDED"
+	if id == "car":
+		return "ANY CAR IN THE GARAGE"
 	match id:
 		"ram": return "DOUBLE CRASH DAMAGE DEALT"
 		"repair": return "FIX ALL DAMAGE"

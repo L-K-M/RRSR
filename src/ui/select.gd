@@ -30,7 +30,7 @@ func _input_screen() -> void:
 			Game.start_quick(_tracks[sel])
 		else:
 			Game.start_season(sel)
-		Game.goto("race/race")
+		Game.goto("ui/cars")
 
 
 func _draw_screen(size: Vector2) -> void:

@@ -1,12 +1,8 @@
 class_name Catalog
 ## Prices, car models, parts, items, prizes and series. All original numbers, tuned by play.
 
-const CHASSIS := {
-	"hatch": {"name": "HATCH", "price": 0, "speed": 300.0, "accel": 250.0, "grip": 7.0, "steer": 3.3, "armour": 1.0, "size": Vector2(16, 26)},
-	"coupe": {"name": "COUPE", "price": 6000, "speed": 335.0, "accel": 285.0, "grip": 7.6, "steer": 3.4, "armour": 1.15, "size": Vector2(16, 30)},
-	"gt": {"name": "GT", "price": 15000, "speed": 372.0, "accel": 325.0, "grip": 8.2, "steer": 3.5, "armour": 1.3, "size": Vector2(18, 34)},
-}
-const CHASSIS_ORDER := ["hatch", "coupe", "gt"]
+## The cars themselves are in Cars (src/data/cars.gd); which ones a player has is in Garage.
+const TRADE_IN := 0.6   ## share of the old car's price paid back when buying another
 
 ## Upgrades: price of each level (level 0 is stock). Effects in Car.apply_setup().
 const PARTS := {
@@ -36,11 +32,14 @@ const POINTS := [10, 8, 6, 5, 4, 3, 2, 1]
 const FASTEST_LAP_BONUS := 400   ## times the series prize factor
 const MOST_HITS_BONUS := 300     ## most rivals wrecked, no bonus on a tie
 
+## start: the best class a player may start the season in; ai: classes the computer drivers race in (repeats
+## weight the pick); prize_car: class of the car the series champion wins.
 const SERIES := [
-	{"name": "ROOKIE", "tracks": ["greenfield", "red_mesa", "frostbite"], "prize": 1.0, "skill": 0.86},
-	{"name": "PRO", "tracks": ["red_mesa", "frostbite", "greenfield"], "prize": 1.7, "skill": 0.93},
-	{"name": "ACE", "tracks": ["frostbite", "greenfield", "red_mesa"], "prize": 2.5, "skill": 1.0},
+	{"name": "ROOKIE", "tracks": ["greenfield", "red_mesa", "frostbite"], "prize": 1.0, "skill": 0.86, "start": "D", "ai": ["D", "D", "C"], "prize_car": "B"},
+	{"name": "PRO", "tracks": ["red_mesa", "frostbite", "greenfield"], "prize": 1.7, "skill": 0.93, "start": "C", "ai": ["C", "C", "B"], "prize_car": "A"},
+	{"name": "ACE", "tracks": ["frostbite", "greenfield", "red_mesa"], "prize": 2.5, "skill": 1.0, "start": "B", "ai": ["B", "A", "A"], "prize_car": "S"},
 ]
+const DEFAULT_CAR := "doorstop"
 
 const PLAYER_COLORS := [Color("d8323c"), Color("2f6fe0"), Color("f2c230"), Color("3cb34a")]
 const AI_COLORS := [Color("f08a24"), Color("8e44c8"), Color("2ec4c4"), Color("e8e8e8"), Color("e85aa8"), Color("6b6b6b"), Color("8a5a2b"), Color("b0e040")]

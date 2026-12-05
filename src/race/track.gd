@@ -5,16 +5,17 @@ extends Node2D
 ## Also answers questions for cars and AI: where is offset X, how far along is this point, what surface is here.
 
 const STEP := 8.0
+## rough: off-road cars (Car.offroad) lose less speed and grip there.
 const SURFACES := {
 	"asphalt": {"grip": 1.0, "drag": 40.0, "speed": 1.0},
 	"concrete": {"grip": 1.0, "drag": 40.0, "speed": 1.0},
-	"dirt": {"grip": 0.8, "drag": 80.0, "speed": 0.86},
-	"grass": {"grip": 0.7, "drag": 150.0, "speed": 0.68},
-	"sand": {"grip": 0.6, "drag": 180.0, "speed": 0.6},
-	"snow": {"grip": 0.55, "drag": 90.0, "speed": 0.8},
-	"packed_snow": {"grip": 0.72, "drag": 50.0, "speed": 0.95},
+	"dirt": {"grip": 0.8, "drag": 80.0, "speed": 0.86, "rough": true},
+	"grass": {"grip": 0.7, "drag": 150.0, "speed": 0.68, "rough": true},
+	"sand": {"grip": 0.6, "drag": 180.0, "speed": 0.6, "rough": true},
+	"snow": {"grip": 0.55, "drag": 90.0, "speed": 0.8, "rough": true},
+	"packed_snow": {"grip": 0.72, "drag": 50.0, "speed": 0.95, "rough": true},
 	"ice": {"grip": 0.16, "drag": 18.0, "speed": 0.97},
-	"water": {"grip": 0.5, "drag": 280.0, "speed": 0.45},
+	"water": {"grip": 0.5, "drag": 280.0, "speed": 0.45, "rough": true},
 	"oil": {"grip": 0.1, "drag": 18.0, "speed": 1.0},
 	"gap": {"grip": 0.0, "drag": 0.0, "speed": 0.0},
 }

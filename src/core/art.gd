@@ -26,24 +26,69 @@ static func tex(name: String) -> Texture2D:
 	return t
 
 
-static func car(chassis: String) -> Texture2D:
-	return tex("car_" + chassis)
-
-
-## A car texture repainted on the CPU (menus draw textures directly, without the paint shader).
-static func painted_car(chassis: String, c: Color) -> Texture2D:
-	var key := "_paint_%s_%s" % [chassis, c.to_html()]
+## The texture of a car model: its body sprite with the model's livery painted over the red body panels.
+## Still red where the paint shader (or painted_car) puts the driver's colour.
+static func car(model: String) -> Texture2D:
+	var key := "_car_" + model
 	if _cache.has(key):
 		return _cache[key]
-	var img := car(chassis).get_image()
+	var c := Cars.get_car(model)
+	var img := _rgba(tex("car_" + c.body))
+	_livery(img, c.livery, c.livery_color)
+	var t := ImageTexture.create_from_image(img)
+	_cache[key] = t
+	return t
+
+
+static func _rgba(t: Texture2D) -> Image:
+	var img := t.get_image()
 	if img.is_compressed():
 		img.decompress()
 	img.convert(Image.FORMAT_RGBA8)
+	return img
+
+
+static func _is_paint(p: Color) -> bool:
+	return p.a > 0.0 and minf(p.h, 1.0 - p.h) < 0.05 and p.s > 0.45
+
+
+## Patterns over the paint only (glass, tyres and lights stay), sized to the sprite.
+static func _livery(img: Image, kind: String, col: Color) -> void:
+	if kind == "plain":
+		return
+	var w := img.get_width()
+	var h := img.get_height()
+	var cx := (w - 1) / 2.0
+	for y in h:
+		for x in w:
+			var p := img.get_pixel(x, y)
+			if not _is_paint(p):
+				continue
+			var on := false
+			var dx := absf(x - cx)
+			match kind:
+				"centre": on = dx < 1.0
+				"twin": on = dx >= 1.5 and dx < 2.5
+				"sides": on = dx >= w * 0.5 - 4.0 and dx < w * 0.5 - 3.0
+				"nose": on = y >= h * 0.12 and y < h * 0.12 + 2
+				"chequer": on = y >= int(h * 0.62) and y < int(h * 0.62) + 2 and (x + y) % 2 == 0
+				"sash": on = absf((x - cx) - (y - h * 0.5) * 0.5) < 1.0
+				"roundel": on = Vector2(x - cx, y - h * 0.45).length() < minf(w * 0.18, 3.2)
+			if on:
+				# Keep the sprite's shading on the stripe.
+				img.set_pixel(x, y, Color(col.r * (0.55 + 0.45 * p.v), col.g * (0.55 + 0.45 * p.v), col.b * (0.55 + 0.45 * p.v), p.a))
+
+
+## A car texture repainted on the CPU (menus draw textures directly, without the paint shader).
+static func painted_car(model: String, c: Color) -> Texture2D:
+	var key := "_paint_%s_%s" % [model, c.to_html()]
+	if _cache.has(key):
+		return _cache[key]
+	var img := _rgba(car(model))
 	for y in img.get_height():
 		for x in img.get_width():
 			var p := img.get_pixel(x, y)
-			var red := minf(p.h, 1.0 - p.h)
-			if p.a > 0.0 and red < 0.05 and p.s > 0.45:
+			if _is_paint(p):
 				var v := clampf(p.v * (0.55 + 0.6 * c.v) + (1.0 - c.s) * 0.25, 0.0, 1.0)
 				img.set_pixel(x, y, Color.from_hsv(c.h, clampf(p.s * c.s / 0.8, 0.0, 1.0), v, p.a))
 	var t := ImageTexture.create_from_image(img)
@@ -164,9 +209,11 @@ static func _blob(w: int, h: int, outer: Color, inner: Color) -> Image:
 	return img
 
 
+## Placeholder body: a red box of the body's size with tyres and a windscreen.
 static func _car_img(name: String) -> Image:
-	var long := 30 if name == "car_coupe" else (34 if name == "car_gt" else 26)
-	var w := 18 if name == "car_gt" else 16
+	var body: Dictionary = Cars.BODIES.get(name.substr(4), Cars.BODIES.hatch)
+	var long := int(body.size.y)
+	var w := int(body.size.x)
 	var img := Image.create(w, long, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 	var red := Color("d8323c")

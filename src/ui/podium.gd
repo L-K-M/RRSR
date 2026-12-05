@@ -30,7 +30,7 @@ func _draw_screen(size: Vector2) -> void:
 		var block := Rect2(top.x - 45, top.y, 90, base.y + 40 - top.y)
 		draw_rect(block, Color(0.2, 0.22, 0.35))
 		UI.text(self, Vector2(block.position.x, block.position.y + 24), str(s[0] + 1), UI.M, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, 90)
-		var tex := Art.painted_car(d.chassis, d.color)
+		var tex := Art.painted_car(d.model, d.color)
 		draw_set_transform(top + Vector2(0, -22), 0.0, Vector2(2, 2))
 		draw_texture(tex, -tex.get_size() / 2.0)
 		draw_set_transform(Vector2.ZERO)

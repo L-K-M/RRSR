@@ -9,8 +9,8 @@ everybody in view. No names, characters, tracks, graphics, sounds or music from 
 
 1. **Title → join.** Each player presses A/Start on a controller, a key on one of two keyboard layouts, or taps the
    screen (Android) to join. One to four humans; the field is filled with computer drivers up to eight cars.
-2. **Pick a series.** Rookie, Pro or Ace. Each series is a run of circuits with higher prizes, faster rivals and
-   harder tracks.
+2. **Pick a series** (Rookie, Pro or Ace; each a run of circuits with higher prizes, faster rivals and harder
+   tracks), then **pick a car** from the garage, everyone at once in their own panel. The series caps the class.
 3. **Race.** Standing start, four laps (setting). Weapons, damage, jumps, gates, trains, tunnels, surfaces.
 4. **Results.** Prize money by finishing position, bonuses (fastest lap, most hits), repair bill.
    **Qualifying:** a human must finish in the top half. Missing it costs one of three licence points; at zero the
@@ -20,15 +20,27 @@ everybody in view. No names, characters, tracks, graphics, sounds or music from 
    answers; the answer earns a bonus or a fine. Original characters and writing; questions react to what happened
    (wrecks caused, wins, last place).
 6. **Shop.** All humans shop at the same time, each in their own panel with their own controller: repair, ammunition,
-   parts, a new car (trade-in value for the old one). Then the next circuit.
+   parts, another car from the garage (trade-in value for the old one). Then the next circuit.
 7. **Season standings** after each race; a podium at the end of the series.
 
 ## Cars and handling
 
 - Arcade physics with a fixed 60 Hz step: throttle, brake/reverse, speed-dependent steering, lateral grip that
   depends on the surface (asphalt, dirt, grass, snow, ice, shallow water, oil).
-- Three chassis: Hatch (starter), Coupe, GT. Parts in three tiers: engine (top speed), gearbox/turbo
-  (acceleration), tyres (grip), armour (damage taken).
+- **108 cars** (`src/data/cars.gd`): 27 original body styles (hatchback, saloon, pickup, van, muscle car, buggy,
+  rally car, wedge, prototype, open wheeler, monster truck, limousine, microcar, banger, streamliner and more),
+  four models each, in five classes D, C, B, A, S. Stats come from the class (base speed, acceleration, grip,
+  armour, price band), the body (multipliers, steering, weight, off-road) and a small fixed per-model variation.
+  Weight shares collision impulses and damage (the lighter car is pushed further and hurt more); off-road
+  ability reduces the slowdown and grip loss on dirt, grass, sand, snow and shallow water (not on ice or oil).
+  Each model has a livery (stripes, bands, chequers, a roundel) over the body; the driver's colour paints the
+  rest.
+- **Garage:** the collection, shared by everyone on the device and saved between sessions. 20 cars to start;
+  each player on the podium of a season race wins a locked car (one a computer driver they beat was racing,
+  else one of the series' classes), and the series champion wins a prize car from the class above (Rookie B,
+  Pro A, Ace S). Computer drivers race cars of the series' classes, locked ones included. Quick races win
+  nothing; their rivals are matched to the best car the players picked.
+- Parts in three tiers: engine (top speed), gearbox/turbo (acceleration), tyres (grip), armour (damage taken).
 - Damage 0–100 %. Heavy damage costs top speed. At 100 % the car is wrecked, sits out three seconds and comes back
   on the road behind where it died.
 

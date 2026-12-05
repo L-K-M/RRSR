@@ -16,12 +16,14 @@ var last_order: Array[Driver] = []  ## finishing order of the last race
 var last_track := ""
 var autopilot := false              ## tests and demos: computer drives the human cars
 var season_id := 0                  ## counts started seasons and quick races (keys per-race caches)
+var new_unlocks: Array[Dictionary] = []  ## cars won in the last race: {driver, id, why}
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_window().title = TITLE
 	_load_settings()
+	Garage.load_file()
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 
 
@@ -111,7 +113,7 @@ func _make_field() -> void:
 		h.last_hits = 0
 		h.last_wrecks = 0
 		h.best_lap = 0.0
-		h.chassis = "hatch"
+		h.model = Catalog.DEFAULT_CAR   # the car screen picks the real one
 		h.parts = {"engine": 0, "turbo": 0, "tyres": 0, "armour": 0}
 		h.ram = false
 		h.ammo = Catalog.START_AMMO.duplicate()
@@ -131,12 +133,37 @@ func _make_field() -> void:
 		d.aggression = rng.randf_range(0.3, 1.0)
 		d.lane = rng.randf_range(-0.35, 0.35)
 		d.ammo = {"rocket": 6, "mine": 4, "homing": 1 if series > 0 else 0, "oil": 1, "boost": 1}
-		if series >= 1:
-			d.chassis = "coupe"
-		if series >= 2:
-			d.chassis = "gt" if i % 2 == 0 else "coupe"
+		d.model = _ai_car(rng, field)
 		field.append(d)
 		i += 1
+
+
+## A car for a computer driver from the series' classes, different from the cars already in the field when
+## there are enough to go round. Computer drivers race locked cars too: beat one and it may become yours.
+func _ai_car(rng: RandomNumberGenerator, taken: Array) -> String:
+	var classes: Array = Catalog.SERIES[series].ai
+	var cls: String = classes[rng.randi() % classes.size()]
+	var pool := Cars.of_classes([cls])
+	var free := pool.filter(func(id): return not taken.any(func(d): return d.model == id))
+	var list: Array = free if not free.is_empty() else pool
+	return list[rng.randi() % list.size()]
+
+
+## Quick race: once the players have picked their cars, match the computer drivers (series difficulty and
+## car classes) to the best car among them.
+func fit_quick_field() -> void:
+	if not quick:
+		return
+	var best := 0
+	for h in humans:
+		best = maxi(best, Cars.CLASS_ORDER.find(Cars.get_car(h.model).class))
+	var picks := {}
+	for h in humans:
+		picks[h] = h.model
+	series = 0 if best <= 1 else (1 if best == 2 else 2)
+	_make_field()
+	for h in humans:
+		h.model = picks[h]
 
 
 func track_id() -> String:
@@ -170,6 +197,7 @@ func grid_order() -> Array[Driver]:
 func finish_race(order: Array[Driver]) -> void:
 	last_order = order
 	last_track = track_id()
+	new_unlocks = []
 	var mult: float = Catalog.SERIES[series].prize
 	var qualify := ceili(order.size() / 2.0)
 	var fastest := fastest_lap(order)
@@ -194,6 +222,49 @@ func finish_race(order: Array[Driver]) -> void:
 			d.damage = 0.0
 			d.ammo.rocket = maxi(d.ammo.rocket, 5)
 			d.ammo.mine = maxi(d.ammo.mine, 3)
+	if not quick:
+		_award_cars(order)
+
+
+## Season races win cars for the garage: one for each player on the podium (a locked car that a computer
+## driver they beat was racing, if any), and a prize car from the class above the series for the champion.
+func _award_cars(order: Array[Driver]) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([season_id, series, round_index])
+	for i in mini(3, order.size()):
+		var d := order[i]
+		if not d.human:
+			continue
+		var beaten: Array = []
+		for j in range(i + 1, order.size()):
+			var o := order[j]
+			if not o.human and not Garage.is_unlocked(o.model) and not (o.model in beaten):
+				beaten.append(o.model)
+		var why := "BEATEN ON THE TRACK"
+		var pool: Array = beaten
+		if pool.is_empty():
+			why = "%s PLACE" % UI.ordinal(i + 1)
+			pool = _locked_in(Catalog.SERIES[series].ai + [Catalog.SERIES[series].start])
+		_give_car(d, pool, rng, why)
+	if round_index + 1 >= series_length():
+		var champ: Driver = standings()[0]
+		if champ.human:
+			_give_car(champ, _locked_in([Catalog.SERIES[series].prize_car]), rng, "%s CHAMPION" % Catalog.SERIES[series].name)
+
+
+func _locked_in(classes: Array) -> Array:
+	return Cars.of_classes(classes).filter(func(id): return not Garage.is_unlocked(id))
+
+
+func _give_car(d: Driver, pool: Array, rng: RandomNumberGenerator, why: String) -> void:
+	if pool.is_empty():
+		# Everything in those classes is collected: any locked car, lowest class first.
+		pool = Cars.sorted(Garage.locked()).slice(0, 4)
+	if pool.is_empty():
+		return
+	var id: String = pool[rng.randi() % pool.size()]
+	if Garage.unlock(id):
+		new_unlocks.append({"driver": d, "id": id, "why": why})
 
 
 ## The driver with the best lap of the race (null if nobody completed a lap).

@@ -35,7 +35,10 @@ func _input_screen() -> void:
 	if t < 0.8:
 		return
 	if Devices.any_just_pressed("accept") != "" or Devices.any_just_pressed("start") != "" or take_tap() >= 0:
-		Game.goto("ui/title" if Game.quick else "ui/standings")
+		if Game.quick:
+			Game.goto("ui/title")
+		else:
+			Game.goto("ui/standings" if Game.new_unlocks.is_empty() else "ui/unlock")
 
 
 func _on_tap(_p: Vector2) -> void:

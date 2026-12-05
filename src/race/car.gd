@@ -20,13 +20,15 @@ var track: Track
 var controls := Controls.new()
 var _prev := Controls.new()
 
-# Tuned values for this car (chassis + parts)
+# Tuned values for this car (model + parts)
 var max_speed := 300.0
 var accel := 250.0
 var grip := 7.0
 var steer_rate := 3.3
 var armour := 1.0
 var size := Vector2(16, 26)
+var mass := 1.0           ## collisions: heavier cars push lighter ones and take less damage from them
+var offroad := 0.0        ## 0 … 1: how much less rough ground (dirt, grass, sand, snow, water) slows the car
 
 # State
 var heading := 0.0        ## radians, 0 = nose up (-y)
@@ -64,13 +66,15 @@ func setup(d: Driver, t: Track, r: Node) -> void:
 	track = t
 	race = r
 	damage = d.damage
-	var c: Dictionary = Catalog.CHASSIS[d.chassis]
+	var c: Dictionary = Cars.get_car(d.model)
 	max_speed = c.speed * (1.0 + 0.06 * d.parts.engine)
 	accel = c.accel * (1.0 + 0.11 * d.parts.turbo)
 	grip = c.grip * (1.0 + 0.08 * d.parts.tyres)
 	steer_rate = c.steer
 	armour = c.armour * (1.0 + 0.15 * d.parts.armour)
 	size = c.size
+	mass = c.mass
+	offroad = c.offroad
 	if not d.human:
 		max_speed *= d.skill
 		accel *= lerpf(0.9, 1.0, d.skill)
@@ -83,7 +87,7 @@ func setup(d: Driver, t: Track, r: Node) -> void:
 	shape.shape = rect
 	add_child(shape)
 	shadow = Sprite2D.new()
-	shadow.texture = Art.car(d.chassis)
+	shadow.texture = Art.car(d.model)
 	shadow.modulate = Color(0, 0, 0, 0.35)
 	shadow.position = Vector2(2, 3)
 	add_child(shadow)
@@ -144,7 +148,7 @@ func step(dt: float) -> void:
 
 func _drive(dt: float) -> void:
 	var c := controls
-	var s: Dictionary = Track.SURFACES.get(surface, Track.SURFACES.asphalt)
+	var s := surface_handling()
 	var top: float = max_speed * s.speed * (1.0 - 0.3 * clampf((damage - 40.0) / 60.0, 0.0, 1.0))
 	if boost_timer > 0.0:
 		top *= 1.35
@@ -193,6 +197,19 @@ func _drive(dt: float) -> void:
 	velocity = fwd * vf + right * vl
 
 
+## The surface under the car as this car feels it: off-road cars lose less on rough ground.
+func surface_handling() -> Dictionary:
+	var s: Dictionary = Track.SURFACES.get(surface, Track.SURFACES.asphalt)
+	if offroad <= 0.0 or not s.get("rough", false):
+		return s
+	var asphalt: Dictionary = Track.SURFACES.asphalt
+	return {
+		"speed": lerpf(s.speed, asphalt.speed, offroad * 0.6),
+		"grip": lerpf(s.grip, asphalt.grip, offroad * 0.45),
+		"drag": lerpf(s.drag, asphalt.drag, offroad * 0.6),
+	}
+
+
 func _move(dt: float) -> void:
 	var motion := velocity * dt
 	for i in 3:
@@ -234,15 +251,19 @@ func _hit_car(o: Car, n: Vector2) -> void:
 	var rel := (velocity - o.velocity).dot(n)
 	if rel >= 0.0:
 		return
-	var j := -1.4 * rel / 2.0
-	velocity += j * n
-	o.velocity -= j * n
+	# Impulse shared by mass: the heavier car is pushed less (equal masses: half each, as before).
+	var j := -1.4 * rel / (1.0 / mass + 1.0 / o.mass)
+	velocity += j / mass * n
+	o.velocity -= j / o.mass * n
 	var impact := -rel
 	if impact > 60.0:
 		var base := (impact - 60.0) * 0.06
 		# The car that drove into the other one hurts it more (ram plates double that).
 		var mine := base * (0.6 if velocity.dot(-n) > o.velocity.dot(n) else 1.0)
 		var theirs := base * (1.0 if velocity.dot(-n) > o.velocity.dot(n) else 0.6)
+		# The lighter car suffers more.
+		mine *= sqrt(o.mass / mass)
+		theirs *= sqrt(mass / o.mass)
 		if driver.ram:
 			theirs *= 2.0
 		if o.driver.ram:
