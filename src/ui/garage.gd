@@ -1,0 +1,71 @@
+extends Screen
+## The collection: every car in a grid (locked ones as dark shapes) and a card for the highlighted one.
+
+const COLS := 12
+const CELL := Vector2(24, 32)
+const GRID_POS := Vector2(14, 44)
+
+var sel := 0
+var _ids: Array[String] = []
+
+
+func _enter() -> void:
+	Sfx.music("title")
+	_ids = Cars.sorted(Cars.ids())
+
+
+func _input_screen() -> void:
+	var n := _ids.size()
+	var dir := 0
+	if Devices.any_just_pressed("left") != "":
+		dir = -1
+	elif Devices.any_just_pressed("right") != "":
+		dir = 1
+	elif Devices.any_just_pressed("up") != "":
+		dir = -COLS
+	elif Devices.any_just_pressed("down") != "":
+		dir = COLS
+	if dir != 0:
+		sel = posmod(sel + dir, n)
+		Sfx.play("move", -6.0)
+	if Devices.any_just_pressed("back") != "" and t > 0.3:
+		Game.goto("ui/title")
+
+
+func _on_tap(pos: Vector2) -> void:
+	var cell := ((pos - GRID_POS) / CELL).floor()
+	var i := int(cell.y) * COLS + int(cell.x)
+	if cell.x < 0 or cell.x >= COLS or cell.y < 0 or i >= _ids.size():
+		# Outside the grid: back to the title.
+		Game.goto("ui/title")
+		return
+	sel = i
+
+
+func _draw_screen(size: Vector2) -> void:
+	title("GARAGE - %d OF %d CARS" % [Garage.count(), _ids.size()], 24)
+	for i in _ids.size():
+		var id: String = _ids[i]
+		var cell := Rect2(GRID_POS + Vector2(i % COLS, i / COLS) * CELL, CELL - Vector2(2, 2))
+		var c := Cars.get_car(id)
+		var on := i == sel
+		draw_rect(cell, Color(1, 0.85, 0.3, 0.3) if on else Color(0, 0, 0, 0.35))
+		var tex := Art.painted_car(id, c.show_color)
+		var sc := minf(1.0, minf((cell.size.x - 4) / tex.get_width(), (cell.size.y - 4) / tex.get_height()))
+		draw_set_transform(cell.get_center(), 0.0, Vector2(sc, sc))
+		draw_texture(tex, -tex.get_size() / 2.0, Color.WHITE if Garage.is_unlocked(id) else Color(0, 0, 0, 0.7))
+		draw_set_transform(Vector2.ZERO)
+	var r := Rect2(GRID_POS.x + COLS * CELL.x + 8, 40, size.x - (GRID_POS.x + COLS * CELL.x + 8) - 10, size.y - 62)
+	panel(r)
+	var id: String = _ids[sel]
+	var c := Cars.get_car(id)
+	var have := Garage.is_unlocked(id)
+	CarCard.sprite(self, id, c.show_color, r.position + Vector2(r.size.x / 2.0, 60), CarCard.fit(id, Vector2(r.size.x - 30, 96), 3), not have)
+	UI.text(self, Vector2(r.position.x, r.position.y + 128), c.name if have else "? ? ?", UI.S, UI.INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	UI.text(self, Vector2(r.position.x, r.position.y + 141), CarCard.kind(id), UI.S, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	UI.text(self, Vector2(r.position.x, r.position.y + 154), UI.money(c.price) if have else "LOCKED", UI.S, UI.GOLD if have else UI.BAD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	CarCard.stats(self, r.position + Vector2(10, 162), r.size.x - 20, id, "", not have)
+	if not have:
+		UI.text(self, Vector2(r.position.x, r.end.y - 22), "WIN IT: FINISH IN THE TOP 3", UI.S, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		UI.text(self, Vector2(r.position.x, r.end.y - 10), "OF A SEASON RACE", UI.S, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	centre("ARROWS / STICK: BROWSE   B / ESC: BACK", size.y - 10, UI.DIM)

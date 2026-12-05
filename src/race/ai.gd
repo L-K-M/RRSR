@@ -43,7 +43,7 @@ func think(car: Car, cars: Array, dt: float) -> void:
 		return
 	c.steer = clampf(diff * 2.8, -1.0, 1.0)
 	# Speed for the bend ahead; slippery surfaces want more care. Full speed for jumps.
-	var grip_k: float = Track.SURFACES.get(car.surface, Track.SURFACES.asphalt).grip
+	var grip_k: float = car.surface_handling().grip
 	var corner := lerpf(car.max_speed * 1.05, 105.0, clampf(absf(bend) / 1.25, 0.0, 1.0))
 	corner *= lerpf(0.75, 1.0, clampf(grip_k, 0.0, 1.0))
 	if t.gap_ahead(car.offset, 260.0):

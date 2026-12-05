@@ -13,6 +13,10 @@ Done and verified:
   simultaneous shop → next race → podium) and quick race.
   - Three series with three tracks (greenfield, red_mesa, frostbite): ramps and water gaps, a timed gate, train
     crossings, sand, ice and dirt.
+  - 108 original cars (27 body styles × 4 models, classes D–S) with speed, acceleration, handling, armour, weight
+    and off-road stats; a garage collection (20 to start, more won on the podium of season races, a prize car
+    for the series champion) saved in `user://garage.cfg`; a car pick before each season or quick race; the
+    shop sells any garage car with a trade-in; GARAGE on the title screen.
   - Computer drivers, rockets, homing missiles, mines and oil. Up to four humans on keyboards (two layouts),
     gamepads or touch.
   - A shared camera that zooms to fit everyone; laggards off screen for 3 s respawn next to the pack.
@@ -27,6 +31,8 @@ Done and verified:
     by `tools/process_art.py` with `tools/art_manifest.json`.
   - SFX and music are CC0 (Juhani Junkala). The font is Departure Mono (OFL). Sources and checksums are in each
     `CREDITS.md` / `FONTS.txt`.
+  - The 24 new car bodies came from the same pipeline (`art/raw/cars1`, `art/raw/cars2`); liveries are painted
+    over them in code (`Art.car`).
   - The app icon (a red hatchback drifting on a kerbed corner) was generated the same way (`art/raw/icon/`) and is
     built by `tools/make_icons.py` into `assets/icon/`: the project and macOS icon, a Windows ICO (embedded with the
     product name and version: the Windows preset now has `modify_resources` on), and the Android launcher icon with
@@ -34,11 +40,12 @@ Done and verified:
   - The code and art are under the Unlicense.
 - **Tests (all pass):**
   - `tools/check.sh`: compile check, prints "COMPILE OK".
-  - `godot --headless res://tests/unit.tscn`: regression tests for game rules, race, input and HUD (one per bug
+  - `godot --headless res://tests/unit.tscn`: regression tests for game rules, race, input, HUD, the car roster and the garage (one per bug
     fixed from the code reviews), ends with "UNIT DONE failures=0".
   - `godot --headless --fixed-fps 60 res://tests/sim.tscn`: two-lap all-computer race on every track, ends with
     "SIM DONE failures=0".
-  - `godot --fixed-fps 60 res://tests/flow.tscn -- /tmp/flow`: a full season through the real menus, with screenshots.
+  - `godot --fixed-fps 60 res://tests/flow.tscn -- /tmp/flow`: a full season through the real menus (garage, car
+    pick, new-car screens included), with screenshots. Unit and flow tests use their own garage files.
   - `tests/shot.tscn` takes race screenshots.
 - **Code review (2026-12-05):** three helper reviews (race simulation; game flow and economy; input, HUD and
   platforms) were verified against the code and every real finding was fixed, each with a unit test:
@@ -76,7 +83,8 @@ Done and verified:
    phone: the double coordinate transform that made them unreachable is fixed and unit-tested, but not yet played.
 4. **More game (from DESIGN.md, after the above):**
    - more tracks per series (track JSON in `src/data/tracks/`);
-   - balancing of prices, prizes and computer difficulty;
+   - balancing of prices, prizes and computer difficulty, now also across 108 cars (the stat tables in
+     `src/data/cars.gd`) and the pace of unlocking;
    - more press-room questions;
    - an optional split screen.
 

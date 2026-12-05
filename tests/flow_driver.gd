@@ -15,6 +15,9 @@ func _ready() -> void:
 	Engine.max_fps = 0
 	Game.settings.laps = 1
 	Game.autopilot = true
+	# A fresh garage of its own: never the player's.
+	DirAccess.remove_absolute("user://flow_garage.cfg")
+	Garage.reset("user://flow_garage.cfg")
 
 
 func _process(dt: float) -> void:
@@ -40,7 +43,20 @@ func _process(dt: float) -> void:
 		get_tree().quit(1)
 	match name:
 		"title":
-			at(1.2, func(): shot("title"); tap(KEY_SPACE))
+			if count[name] == 1:
+				# First visit: look at the garage, then come back and start a season.
+				at(1.2, func(): shot("title"); tap(KEY_S))
+				at(1.4, func(): tap(KEY_S))
+				at(1.6, func(): tap(KEY_SPACE))
+			else:
+				at(1.0, func(): tap(KEY_SPACE))
+		"garage":
+			at(0.6, func(): tap(KEY_RIGHT))
+			at(0.8, func(): tap(KEY_DOWN))
+			at(1.0, func(): shot("garage"); tap(KEY_ESCAPE))
+		"cars":
+			at(0.6, func(): tap(KEY_D); tap(KEY_RIGHT))
+			at(0.9, func(): shot("cars"); tap(KEY_SPACE); tap(KEY_ENTER))
 		"join":
 			at(0.5, func(): tap(KEY_SPACE); tap(KEY_ENTER))
 			at(1.0, func(): shot("join"); tap(KEY_SPACE))
@@ -51,6 +67,10 @@ func _process(dt: float) -> void:
 			at(14.0, func(): shot("race%d_b" % count[name]))
 		"results":
 			at(1.3, func(): shot("results%d" % count[name]); tap(KEY_SPACE))
+		"unlock":
+			at(1.0, func(): shot("unlock%d" % count[name]); tap(KEY_SPACE))
+			for k in 6:
+				at(1.5 + k * 0.5, func(): tap(KEY_SPACE))
 		"standings":
 			at(1.0, func(): shot("standings%d" % count[name]); tap(KEY_SPACE))
 		"press":

@@ -16,7 +16,7 @@ var points := 0
 var licence := 3
 var out := false
 var licence_bought := false ## a new licence can be bought once per season
-var chassis := "hatch"
+var model := Catalog.DEFAULT_CAR  ## car id (Cars)
 var parts := {"engine": 0, "turbo": 0, "tyres": 0, "armour": 0}
 var ram := false
 var ammo := Catalog.START_AMMO.duplicate()
@@ -36,7 +36,7 @@ func label() -> String:
 
 
 func car_value() -> int:
-	var v: int = Catalog.CHASSIS[chassis].price
+	var v: int = Cars.get_car(model).price
 	for p in parts:
 		for i in parts[p]:
 			v += Catalog.PARTS[p].prices[i] / 2

@@ -24,7 +24,14 @@ func check(ok: bool, what: String) -> void:
 		print("FAIL %s: %s" % [_name, what])
 
 
+const TEST_GARAGE := "user://test_garage.cfg"
+
+
 func _reset() -> void:
+	# Never touch the player's real garage.
+	DirAccess.remove_absolute(TEST_GARAGE)
+	Garage.reset(TEST_GARAGE)
+	Game.new_unlocks = []
 	Game.humans.clear()
 	Game.field.clear()
 	Game.last_order = []
@@ -365,4 +372,178 @@ func test_back_gesture_does_not_sell() -> void:
 func test_grid_places() -> void:
 	var r := _race("greenfield")
 	check(r.cars.all(func(c): return c.place == r.cars.find(c) + 1), "place not set on the grid")
+	_drop(r)
+
+
+# --- Cars and the garage ----------------------------------------------------------
+
+## Over a hundred original cars, unique names, every class, 20 to start with, prices rising by class, and a
+## sprite for every body.
+func test_roster() -> void:
+	var ids := Cars.ids()
+	check(ids.size() >= 100, "only %d cars" % ids.size())
+	var names := {}
+	for id in ids:
+		names[Cars.get_car(id).name] = true
+	check(names.size() == ids.size(), "duplicate names")
+	check(Cars.starters().size() == 20, "%d starter cars" % Cars.starters().size())
+	for i in Cars.CLASS_ORDER.size() - 1:
+		var lo := Cars.of_classes([Cars.CLASS_ORDER[i]]).map(func(id): return Cars.get_car(id).price)
+		var hi := Cars.of_classes([Cars.CLASS_ORDER[i + 1]]).map(func(id): return Cars.get_car(id).price)
+		check(not lo.is_empty() and not hi.is_empty(), "empty class")
+		check(lo.max() < hi.min(), "class %s overlaps the next in price" % Cars.CLASS_ORDER[i])
+	for b in Cars.BODIES:
+		check(ResourceLoader.exists("res://assets/sprites/car_%s.png" % b), "no sprite for " + b)
+	check(Cars.has(Catalog.DEFAULT_CAR) and Cars.get_car(Catalog.DEFAULT_CAR).start, "default car not a starter")
+
+
+## The garage starts with the starters, keeps what is won across loads and ignores a damaged file.
+func test_garage_save_and_load() -> void:
+	check(Garage.count() == 20, "fresh garage has %d cars" % Garage.count())
+	var id: String = Garage.locked()[0]
+	check(Garage.unlock(id), "unlock failed")
+	check(not Garage.unlock(id), "unlocked twice")
+	Garage.set_last_pick(1, id)
+	Garage.reset(TEST_GARAGE)
+	check(Garage.is_unlocked(id) and Garage.count() == 21, "unlock lost on reload")
+	check(Garage.last_pick(1) == id, "last pick lost")
+	var cfg := ConfigFile.new()
+	cfg.set_value("garage", "unlocked", 5)
+	cfg.set_value("garage", "last", "nope")
+	cfg.save(TEST_GARAGE)
+	Garage.reset(TEST_GARAGE)
+	check(Garage.count() == 20 and Garage.last_pick(1) == "", "damaged garage file not ignored")
+
+
+func _finish(order: Array[Driver]) -> void:
+	Game.last_order = order
+	Game.finish_race(order)
+
+
+## A player on the podium wins a car a computer driver they beat was racing.
+func test_podium_wins_a_beaten_car() -> void:
+	var h := _human("kb_a")
+	Game.start_season(0)
+	var order := Game.grid_order()
+	order.erase(h)
+	order.push_front(h)
+	var behind := order.slice(1).map(func(d): return d.model).filter(func(id): return not Garage.is_unlocked(id))
+	check(not behind.is_empty(), "test needs a locked car in the field")
+	_finish(order)
+	check(Game.new_unlocks.size() == 1, "%d cars won" % Game.new_unlocks.size())
+	if Game.new_unlocks.size() == 1:
+		var u: Dictionary = Game.new_unlocks[0]
+		check(u.driver == h and u.id in behind and Garage.is_unlocked(u.id), "wrong car won: %s" % u)
+
+
+## No car off the podium, and none in a quick race.
+func test_no_car_off_podium_or_in_quick_race() -> void:
+	var h := _human("kb_a")
+	Game.start_season(0)
+	var order := Game.grid_order()
+	order.erase(h)
+	order.insert(3, h)
+	_finish(order)
+	check(Game.new_unlocks.is_empty(), "4th place won a car")
+	Game.start_quick("greenfield")
+	order = Game.grid_order()
+	order.erase(h)
+	order.push_front(h)
+	_finish(order)
+	check(Game.new_unlocks.is_empty() and Garage.count() == 20, "quick race won a car")
+
+
+## The series champion also wins a prize car from the class above the series.
+func test_champion_wins_prize_car() -> void:
+	var h := _human("kb_a")
+	Game.start_season(0)
+	Game.round_index = Game.series_length() - 1
+	h.points = 100
+	var order := Game.grid_order()
+	order.erase(h)
+	order.push_front(h)
+	_finish(order)
+	var prize := Game.new_unlocks.filter(func(u): return u.why.ends_with("CHAMPION"))
+	check(prize.size() == 1 and Cars.get_car(prize[0].id).class == Catalog.SERIES[0].prize_car, "no prize car: %s" % [Game.new_unlocks])
+
+
+## A season limits the starting car to the series' class; a quick race offers the whole garage.
+func test_car_choices() -> void:
+	_human("kb_a")
+	var screen := load("res://src/ui/cars.gd")
+	Game.start_season(0)
+	var list: Array = screen.choices()
+	check(not list.is_empty() and list.all(func(id): return Cars.get_car(id).class == "D" and Garage.is_unlocked(id)), "rookie choices: %s" % [list])
+	Game.start_season(2)
+	check(screen.choices().any(func(id): return Cars.get_car(id).class == "B"), "ace offers no class B car")
+	Game.start_quick("greenfield")
+	check(screen.choices().size() == Garage.count(), "quick race does not offer the whole garage")
+
+
+## Computer drivers race cars of the series' classes; a quick race matches the best car the players picked.
+func test_ai_car_classes() -> void:
+	var h := _human("kb_a")
+	Game.start_season(2)
+	for d in Game.field:
+		if not d.human:
+			check(Cars.get_car(d.model).class in Catalog.SERIES[2].ai, "ace rival in class %s" % Cars.get_car(d.model).class)
+	Game.start_quick("greenfield")
+	h.model = Cars.of_classes(["S"])[0]
+	Game.fit_quick_field()
+	check(h.model == Cars.of_classes(["S"])[0], "player's pick lost")
+	check(Game.series == 2 and Game.field.all(func(d): return d.human or Cars.get_car(d.model).class in Catalog.SERIES[2].ai), "quick field not matched to an S car")
+
+
+## Changing car in the shop costs the new price less 60 % of the old car's, and only garage cars are offered.
+func test_shop_changes_car() -> void:
+	var d := _human("kb_a")
+	Game.start_season(0)
+	var shop = load("res://src/ui/shop.gd")
+	var list: Array = shop.for_sale(d)
+	check(not (d.model in list) and list.all(func(id): return Garage.is_unlocked(id)), "shop offers a car not in the garage")
+	var target: String = list.filter(func(id): return Cars.get_car(id).class == "C")[0]
+	var want: int = Cars.get_car(target).price - int(Cars.get_car(d.model).price * Catalog.TRADE_IN)
+	check(shop.car_price(d, target) == want, "trade-in price %d, want %d" % [shop.car_price(d, target), want])
+	var s: Control = shop.new()
+	add_child(s)
+	d.money = want
+	d.damage = 30.0
+	s._buy_car(s.panels[0], target)
+	check(d.model == target and d.money == 0 and d.damage == 0.0, "car not bought")
+	s.free()
+
+
+## In a collision the heavier car is pushed less, and the lighter one takes more damage.
+func test_mass_in_collisions() -> void:
+	var r := _race("greenfield")
+	var a: Car = r.cars[0]
+	var b: Car = r.cars[1]
+	var results := []
+	for masses in [[1.5, 0.65], [0.65, 1.5]]:
+		a.mass = masses[0]
+		b.mass = masses[1]
+		a.damage = 0.0
+		b.damage = 0.0
+		a.velocity = Vector2(0, -260)
+		b.velocity = Vector2.ZERO
+		a._hit_car(b, Vector2(0, 1))
+		results.append({"a_lost": 260.0 + a.velocity.y, "b_got": -b.velocity.y, "a_dmg": a.damage, "b_dmg": b.damage})
+	check(results[0].b_got > results[1].b_got, "light car not pushed further by a heavy one")
+	check(results[0].a_lost < results[1].a_lost, "heavy rammer slowed as much as a light one")
+	check(results[0].b_dmg > results[1].b_dmg and results[0].a_dmg < results[1].a_dmg, "damage not shared by mass: %s" % [results])
+	_drop(r)
+
+
+## Off-road cars lose less on rough ground, but nothing on ice.
+func test_offroad() -> void:
+	var r := _race("greenfield")
+	var c: Car = r.cars[0]
+	c.surface = "sand"
+	c.offroad = 0.0
+	var road := c.surface_handling()
+	c.offroad = 1.0
+	var rough := c.surface_handling()
+	check(rough.speed > road.speed and rough.grip > road.grip and rough.drag < road.drag, "off-road no help on sand")
+	c.surface = "ice"
+	check(c.surface_handling().grip == Track.SURFACES.ice.grip, "off-road helps on ice")
 	_drop(r)

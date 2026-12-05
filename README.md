@@ -15,6 +15,12 @@ Android. See [DESIGN.md](DESIGN.md).
 - **Keyboard 2:** arrow keys, L fire, K mine, J item, P pause.
 - **Touch:** slide the left thumb sideways to steer, buttons on the right for FIRE, MINE, ITEM and BRAKE; the car
   accelerates by itself (OPTIONS > TOUCH AUTO GAS). Android's Back gesture pauses.
+- **Cars:** 108 original cars in five classes (D to S), each with its own speed, acceleration, handling, armour,
+  weight (heavier cars win shoving matches) and off-road ability. Twenty are in the garage at the start; finish
+  in the top three of a season race to win another (often one a computer driver you beat was racing), and win
+  the series for a prize car from the class above. Everyone picks a car before the first race (a season limits
+  the class: Rookie D, Pro C, Ace B); the shop sells any car in the garage, less a trade-in for the old one.
+  GARAGE on the title screen shows the collection. It is saved per device in `user://garage.cfg`.
 - **Camera:** one shared screen. It zooms out as the players spread; anyone left off screen for three seconds
   is put back on the road behind the pack.
 
