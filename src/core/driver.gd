@@ -15,6 +15,7 @@ var money := Catalog.START_MONEY
 var points := 0
 var licence := 3
 var out := false
+var licence_bought := false ## a new licence can be bought once per season
 var chassis := "hatch"
 var parts := {"engine": 0, "turbo": 0, "tyres": 0, "armour": 0}
 var ram := false
@@ -24,6 +25,7 @@ var damage := 0.0           ## carried between races until repaired
 ## Last race
 var last_pos := 0
 var last_prize := 0
+var last_bonus := 0         ## fastest lap and most hits
 var last_hits := 0
 var last_wrecks := 0
 var best_lap := 0.0

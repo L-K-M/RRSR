@@ -39,43 +39,67 @@ func _pause_input() -> void:
 	if race.state == "done":
 		return
 	var lost := _lost_controller()
-	if lost != "" and not _paused and race.state == "racing":
-		_paused = true
-		_pause_device = ""
-		get_tree().paused = true
+	if lost != "" and not _paused:
+		_pause("")
 	if not _paused:
 		for c in race.humans:
 			if Devices.just_pressed(c.driver.device, "pause"):
-				_paused = true
-				_pause_device = c.driver.device
-				_pause_index = 0
-				get_tree().paused = true
+				_pause(c.driver.device)
 				return
 		if race.humans.is_empty() and Devices.any_just_pressed("pause") != "":
-			_paused = true
-			_pause_device = Devices.any_just_pressed("pause")
-			get_tree().paused = true
+			_pause(Devices.any_just_pressed("pause"))
 		return
+	# The menu belongs to whoever paused. Anyone may use it when nobody owns it: paused for a lost controller,
+	# or the owner's own pad went away. RESUME waits until every joined controller is back.
+	if _pause_device != "" and not Devices.is_connected_device(_pause_device):
+		_pause_device = ""
 	var d := _pause_device
-	if d == "":
-		# Paused for a lost controller: any joined player can take over the menu once it is back.
-		if lost != "":
-			return
-		for c in race.humans:
-			if Devices.just_pressed(c.driver.device, "accept") or Devices.just_pressed(c.driver.device, "pause"):
-				_resume()
-		return
-	if Devices.just_pressed(d, "down"):
+	if _menu_pressed(d, "down"):
 		_pause_index = (_pause_index + 1) % PAUSE_ITEMS.size()
-	elif Devices.just_pressed(d, "up"):
+	elif _menu_pressed(d, "up"):
 		_pause_index = (_pause_index + PAUSE_ITEMS.size() - 1) % PAUSE_ITEMS.size()
-	elif Devices.just_pressed(d, "back") or Devices.just_pressed(d, "pause"):
-		_resume()
-	elif Devices.just_pressed(d, "accept"):
-		match _pause_index:
-			0: _resume()
-			1: Game.goto("race/race")
-			2: Game.goto("ui/title")
+	elif _menu_pressed(d, "back") or _menu_pressed(d, "pause"):
+		_choose(0)
+	elif _menu_pressed(d, "accept"):
+		_choose(_pause_index)
+
+
+func _menu_pressed(device: String, action: String) -> bool:
+	return Devices.just_pressed(device, action) if device != "" else Devices.any_just_pressed(action) != ""
+
+
+func _pause(device: String) -> void:
+	_paused = true
+	_pause_device = device
+	_pause_index = 0
+	get_tree().paused = true
+
+
+func _choose(i: int) -> void:
+	match i:
+		0:
+			if _lost_controller() == "":
+				_resume()
+		1: Game.goto("race/race")
+		2: Game.goto("ui/title")
+
+
+## Taps (and mouse clicks) on the pause menu rows: the touch player has no up/down/accept.
+func _input(event: InputEvent) -> void:
+	if not _paused or race.state == "done":
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		var size := _draw_node.get_viewport_rect().size
+		for i in PAUSE_ITEMS.size():
+			if _row_rect(i, size).has_point(event.position):
+				_pause_index = i
+				_choose(i)
+				get_viewport().set_input_as_handled()
+				return
+
+
+func _row_rect(i: int, size: Vector2) -> Rect2:
+	return Rect2(size.x / 2.0 - 90.0, size.y / 2.0 - 8.0 + i * 14.0 - 11.0, 180.0, 14.0)
 
 
 func _lost_controller() -> String:
@@ -94,12 +118,9 @@ func _resume() -> void:
 
 func toggle_pause_from_touch() -> void:
 	if _paused:
-		_resume()
+		_choose(0)
 	else:
-		_paused = true
-		_pause_device = "touch"
-		_pause_index = 0
-		get_tree().paused = true
+		_pause("touch")
 
 
 func _on_draw() -> void:
@@ -120,7 +141,7 @@ func _on_draw() -> void:
 			ci.draw_colored_polygon(pts, car.driver.color)
 			UI.text(ci, edge - dir * 14 + Vector2(-6, 3), tag, UI.S, car.driver.color)
 			if car.offscreen_time > 0.0:
-				UI.text(ci, edge - dir * 26 + Vector2(-2, 3), str(ceili(Race.OFFSCREEN_LIMIT - car.offscreen_time)), UI.S, UI.GOLD)
+				UI.text(ci, edge - dir * 26 + Vector2(-2, 3), str(maxi(ceili(Race.OFFSCREEN_LIMIT - car.offscreen_time), 0)), UI.S, UI.GOLD)
 	# Player panels in the corners.
 	var corners := [Vector2(4, 4), Vector2(size.x - 124, 4), Vector2(4, size.y - 44), Vector2(size.x - 124, size.y - 44)]
 	for car in race.humans:
@@ -141,13 +162,13 @@ func _on_draw() -> void:
 	if _paused:
 		ci.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.6))
 		UI.text(ci, Vector2(0, size.y / 2.0 - 40), "PAUSED", UI.M, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
-		if _pause_device == "":
-			var lost := _lost_controller()
-			var msg := ("%s: CONTROLLER DISCONNECTED - RECONNECT IT" % lost) if lost != "" else "CONTROLLER BACK - PRESS A TO GO ON"
-			UI.text(ci, Vector2(0, size.y / 2.0), msg, UI.S, UI.BAD if lost != "" else UI.INK, HORIZONTAL_ALIGNMENT_CENTER, size.x)
-			return
+		var lost := _lost_controller()
+		if lost != "":
+			UI.text(ci, Vector2(0, size.y / 2.0 - 24), "%s: CONTROLLER DISCONNECTED - CONNECT A PAD" % lost, UI.S, UI.BAD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 		for i in PAUSE_ITEMS.size():
 			var col := UI.INK if i == _pause_index else UI.DIM
+			if i == 0 and lost != "":
+				col = Color(UI.DIM, 0.4)
 			var label: String = ("> %s <" if i == _pause_index else "%s") % PAUSE_ITEMS[i]
 			UI.text(ci, Vector2(0, size.y / 2.0 - 8 + i * 14), label, UI.S, col, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 

@@ -36,6 +36,7 @@ var lateral := 0.0        ## signed distance from the centre line
 var race_distance := 0.0  ## total distance driven along the track (laps * length + offset)
 var lap := 0
 var lap_start := 0.0
+var lap_timed := true     ## false after a catch-up move: the lap was not all driven, so it is not timed
 var best_lap := 0.0
 var finished := false
 var finish_time := 0.0
@@ -50,6 +51,7 @@ var surface := "asphalt"
 var last_hit_by: Car = null
 var hits := 0
 var wrecks_caused := 0
+var wrecks := 0           ## times this car was wrecked
 var offscreen_time := 0.0
 
 var body: Sprite2D
@@ -263,6 +265,7 @@ func take_damage(amount: float, by: Car) -> void:
 
 
 func _wreck() -> void:
+	wrecks += 1
 	wreck_timer = WRECK_TIME
 	airborne = 0.0
 	velocity = Vector2.ZERO
@@ -287,14 +290,23 @@ func _respawn() -> void:
 	body.scale = shadow.scale
 
 
-## Put an off-screen laggard back on the road just behind `target` (the last car the camera keeps).
-func respawn_behind(target: Car, gap: float) -> void:
+## Put an off-screen laggard back on the road just behind `target` (a car the camera keeps). Returns false,
+## and leaves the car where it is, when that spot is in or before a gap, under a gate or on a busy crossing.
+func respawn_behind(target: Car, gap: float) -> bool:
 	var o := fposmod(target.offset - gap, track.length)
+	if not track.respawn_clear(o):
+		return false
 	place_at(track.point_at(o), track.heading_at(o))
 	race_distance = target.race_distance - gap
+	# Laps skipped this way count as done but are not timed (no fake fastest lap).
+	lap = maxi(lap, floori(race_distance / track.length))
+	lap_timed = false
 	airborne = 0.0
 	body.scale = shadow.scale
-	collision_mask = (1 << (WALL_LAYER - 1)) | (1 << (CAR_LAYER - 1))
+	if active():
+		collision_layer = 1 << (CAR_LAYER - 1)
+		collision_mask = (1 << (WALL_LAYER - 1)) | (1 << (CAR_LAYER - 1))
+	return true
 
 
 func _unwrap(delta: float) -> float:
@@ -310,11 +322,14 @@ func launch(strength: float) -> void:
 		return
 	air_total = clampf(strength / 420.0, 0.35, AIR_TIME_MAX)
 	airborne = air_total
+	# In the air: off the car layer both ways, so cars on the ground pass under it.
+	collision_layer = 0
 	collision_mask = 1 << (WALL_LAYER - 1)
 
 
 func _land() -> void:
 	airborne = 0.0
+	collision_layer = 1 << (CAR_LAYER - 1)
 	collision_mask = (1 << (WALL_LAYER - 1)) | (1 << (CAR_LAYER - 1))
 	body.scale = shadow.scale
 	if track.is_gap(offset, lateral):

@@ -15,12 +15,32 @@ var quick_track := "greenfield"
 var last_order: Array[Driver] = []  ## finishing order of the last race
 var last_track := ""
 var autopilot := false              ## tests and demos: computer drives the human cars
+var season_id := 0                  ## counts started seasons and quick races (keys per-race caches)
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_window().title = TITLE
 	_load_settings()
+	Input.joy_connection_changed.connect(_on_joy_connection_changed)
+
+
+func _on_joy_connection_changed(id: int, connected: bool) -> void:
+	if connected:
+		rebind_joypad("joy:%d" % id, Input.get_connected_joypads())
+
+
+## A controller connected with an id no player uses (a pad that came back with a new id, or a spare one):
+## give it to the first player whose controller is gone, so a race, the shop or the press room never waits
+## for a device that cannot come back.
+func rebind_joypad(device: String, connected: Array) -> bool:
+	if humans.any(func(h): return h.device == device):
+		return false
+	for h in humans:
+		if h.device.begins_with("joy:") and not (int(h.device.substr(4)) in connected):
+			h.device = device
+			return true
+	return false
 
 
 func _notification(what: int) -> void:
@@ -78,12 +98,19 @@ func start_quick(track_id: String) -> void:
 
 
 func _make_field() -> void:
+	season_id += 1
+	last_order = []
 	field.clear()
 	for h in humans:
 		h.money = Catalog.START_MONEY
 		h.points = 0
 		h.licence = 3
+		h.licence_bought = false
 		h.out = false
+		h.last_pos = 0
+		h.last_hits = 0
+		h.last_wrecks = 0
+		h.best_lap = 0.0
 		h.chassis = "hatch"
 		h.parts = {"engine": 0, "turbo": 0, "tyres": 0, "armour": 0}
 		h.ram = false
@@ -145,11 +172,18 @@ func finish_race(order: Array[Driver]) -> void:
 	last_track = track_id()
 	var mult: float = Catalog.SERIES[series].prize
 	var qualify := ceili(order.size() / 2.0)
+	var fastest := fastest_lap(order)
+	var hitter := most_hits(order)
 	for i in order.size():
 		var d := order[i]
 		d.last_pos = i + 1
 		d.last_prize = int(Catalog.PRIZES[mini(i, Catalog.PRIZES.size() - 1)] * mult)
-		d.money += d.last_prize
+		d.last_bonus = 0
+		if d == fastest:
+			d.last_bonus += int(Catalog.FASTEST_LAP_BONUS * mult)
+		if d == hitter:
+			d.last_bonus += int(Catalog.MOST_HITS_BONUS * mult)
+		d.money += d.last_prize + d.last_bonus
 		d.points += Catalog.POINTS[mini(i, Catalog.POINTS.size() - 1)]
 		if d.human and not quick and i >= qualify:
 			d.licence -= 1
@@ -162,6 +196,30 @@ func finish_race(order: Array[Driver]) -> void:
 			d.ammo.mine = maxi(d.ammo.mine, 3)
 
 
+## The driver with the best lap of the race (null if nobody completed a lap).
+static func fastest_lap(order: Array[Driver]) -> Driver:
+	var best: Driver = null
+	for d in order:
+		if d.best_lap > 0.0 and (best == null or d.best_lap < best.best_lap):
+			best = d
+	return best
+
+
+## The driver who wrecked the most rivals (null if nobody wrecked anyone, or on a tie for the most).
+static func most_hits(order: Array[Driver]) -> Driver:
+	var best: Driver = null
+	var tie := false
+	for d in order:
+		if d.last_hits <= 0:
+			continue
+		if best == null or d.last_hits > best.last_hits:
+			best = d
+			tie = false
+		elif d.last_hits == best.last_hits:
+			tie = true
+	return null if tie else best
+
+
 func qualify_count() -> int:
 	return ceili(field.filter(func(d): return not d.out).size() / 2.0)
 
@@ -170,6 +228,18 @@ func next_round() -> bool:
 	## Returns false when the season is over.
 	round_index += 1
 	return not quick and round_index < series_length() and humans.any(func(h): return not h.out)
+
+
+## After a race: is the season over? It goes on while a human is still in, or while one who is out can buy
+## their licence back in the shop.
+func season_over() -> bool:
+	if quick or round_index + 1 >= series_length():
+		return true
+	return not humans.any(func(h): return not h.out or can_buy_licence(h))
+
+
+func can_buy_licence(d: Driver) -> bool:
+	return d.out and not d.licence_bought and d.money >= Catalog.LICENCE_PRICE
 
 
 func standings() -> Array[Driver]:
@@ -190,9 +260,15 @@ func save_settings() -> void:
 	cfg.save(SAVE_PATH)
 
 
-func _load_settings() -> void:
+func _load_settings(path := SAVE_PATH) -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load(SAVE_PATH) != OK:
+	if cfg.load(path) != OK:
 		return
 	for k in settings:
-		settings[k] = cfg.get_value("settings", k, settings[k])
+		var v = cfg.get_value("settings", k, settings[k])
+		# Ignore values of the wrong type (hand-edited or damaged file); numbers may be int or float.
+		var want := typeof(settings[k])
+		if typeof(v) == want:
+			settings[k] = v
+		elif want in [TYPE_INT, TYPE_FLOAT] and typeof(v) in [TYPE_INT, TYPE_FLOAT]:
+			settings[k] = int(v) if want == TYPE_INT else float(v)

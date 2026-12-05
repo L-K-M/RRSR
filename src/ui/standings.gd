@@ -2,7 +2,7 @@ extends Screen
 ## Season standings after each race; then the press room and shop, or the podium when the season is over.
 
 func season_over() -> bool:
-	return Game.round_index + 1 >= Game.series_length() or Game.humans.all(func(h): return h.out)
+	return Game.season_over()
 
 
 func _enter() -> void:

@@ -8,6 +8,7 @@ signal race_over(order: Array)
 const COUNTDOWN := 3.0
 const FINISH_WAIT := 6.0
 const OFFSCREEN_LIMIT := 3.0
+const CATCH_UP_GAP := 46.0      ## a laggard comes back this far behind a car on screen
 
 var track: Track
 var world: Node2D
@@ -58,6 +59,7 @@ func setup(track_id: String, order: Array[Driver], lap_count: int) -> void:
 		_car_layer.add_child(car)
 		car.setup(d, track, self)
 		car.place_at(track.grid_slot(i), track.heading_at(0.0))
+		car.place = i + 1     # grid position until the race starts
 		car.race_distance = car.offset - track.length if car.offset > track.length * 0.5 else car.offset
 		car.wrecked.connect(_on_wrecked)
 		car.bumped.connect(_on_bumped)
@@ -142,8 +144,9 @@ func _laps_and_places() -> void:
 		var lap_now := int(floor(car.race_distance / track.length))
 		if lap_now > car.lap:
 			var t := clock - car.lap_start
-			if car.best_lap == 0.0 or t < car.best_lap:
+			if car.lap_timed and lap_now == car.lap + 1 and (car.best_lap == 0.0 or t < car.best_lap):
 				car.best_lap = t
+			car.lap_timed = true
 			car.lap = lap_now
 			car.lap_start = clock
 		if car.race_distance >= laps * track.length:
@@ -185,6 +188,7 @@ func _end() -> void:
 	for c in ranking():
 		c.driver.best_lap = c.best_lap
 		c.driver.last_hits = c.wrecks_caused
+		c.driver.last_wrecks = c.wrecks
 		if c.driver.human:
 			c.driver.damage = c.damage
 		order.append(c.driver)
@@ -211,13 +215,23 @@ func _camera(dt: float) -> void:
 		if car in dropped and not car.finished:
 			car.offscreen_time += dt
 			if car.offscreen_time > OFFSCREEN_LIMIT:
-				car.offscreen_time = 0.0
-				var kept: Array = camera.targets.filter(func(c): return not (c in dropped))
-				kept.sort_custom(func(a, b): return a.race_distance < b.race_distance)
-				if not kept.is_empty():
-					car.respawn_behind(kept[0], 46.0)
+				# Tries again next tick if there is no fair spot yet (gap, gate or train there).
+				var target := catch_up_target(car, camera.targets.filter(func(c): return not (c in dropped)))
+				if target != null and car.respawn_behind(target, CATCH_UP_GAP):
+					car.offscreen_time = 0.0
 		else:
 			car.offscreen_time = 0.0
+
+
+## The car a laggard is put behind: the last kept car that is far enough ahead of it, so the move never takes
+## it backwards (the leading group can include a car behind a dropped one).
+static func catch_up_target(car: Car, kept: Array) -> Car:
+	var best: Car = null
+	for c in kept:
+		if c != car and c.race_distance - CATCH_UP_GAP > car.race_distance:
+			if best == null or c.race_distance < best.race_distance:
+				best = c
+	return best
 
 
 # --- Weapons and effects ------------------------------------------------------

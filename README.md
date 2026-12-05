@@ -26,6 +26,7 @@ Requires Godot 4.7.2 with export templates.
 godot --path .                                   # play from source
 godot --headless --import                        # import assets (first run, CI)
 tools/check.sh                                   # compile every script and scene
+godot --headless res://tests/unit.tscn                        # rule and regression tests
 godot --headless --fixed-fps 60 res://tests/sim.tscn          # all-computer race on every track
 godot --fixed-fps 60 res://tests/flow.tscn -- /tmp/flow       # full season through the real menus, screenshots
 godot --fixed-fps 60 res://tests/shot.tscn -- red_mesa 4 /tmp/shot 4,12   # screenshots of a 4-player race
@@ -37,7 +38,7 @@ godot --headless --export-release "Windows" build/windows/RRSR.exe
 godot --headless --export-debug "Android" build/android/rrsr-debug.apk  # release needs a keystore
 ```
 
-CI (`.github/workflows/ci.yml`) runs the compile check, the sim and the flow test on every push and pull
+CI (`.github/workflows/ci.yml`) runs the compile check, the unit tests, the sim and the flow test on every push and pull
 request, and exports every platform; the builds are the run's `builds` artifact. Pushing a `v*` tag publishes
 them as a GitHub release.
 
@@ -61,7 +62,7 @@ and notarisation, or right-click > Open.
 - `src/race/` race, car physics, track builder, AI, weapons, camera, HUD, touch controls
 - `src/ui/` title, join, series/circuit select, results, standings, press room, shop, podium, options
 - `src/data/` catalogue (prices, cars, parts, prizes) and track files
-- `tests/` headless race simulation, full-season flow, screenshot tool, compile check
+- `tests/` unit tests, headless race simulation, full-season flow, screenshot tool, compile check
 
 ## License
 

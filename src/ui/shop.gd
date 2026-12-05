@@ -8,7 +8,7 @@ var panels: Array[Dictionary] = []   ## {driver, sel, ready, msg, msg_t}
 func _enter() -> void:
 	Sfx.music("title")
 	for h in Game.humans:
-		if h.out and h.money < Catalog.LICENCE_PRICE:
+		if h.out and not Game.can_buy_licence(h):
 			continue
 		panels.append({"driver": h, "sel": 0, "ready": false, "msg": "", "msg_t": 0.0})
 	if panels.is_empty():
@@ -58,7 +58,8 @@ func _input_screen() -> void:
 		p.sel = mini(p.sel, rows.size() - 1)
 		if Devices.just_pressed(d.device, "accept") and t > 0.4:
 			_buy(p, rows[p.sel])
-		elif Devices.just_pressed(d.device, "back"):
+		elif Devices.just_pressed(d.device, "back") and d.device != "touch":
+			# Not for touch: its "back" is the Android Back gesture, which must not sell anything.
 			_sell(p, rows[p.sel])
 		elif Devices.just_pressed(d.device, "start"):
 			p.ready = true
@@ -108,6 +109,7 @@ func _buy(p: Dictionary, row: Dictionary) -> void:
 	elif id == "licence":
 		d.out = false
 		d.licence = 1
+		d.licence_bought = true
 	elif id == "ram":
 		d.ram = true
 	elif id.begins_with("item:"):
@@ -179,7 +181,9 @@ func _draw_screen(size: Vector2) -> void:
 			UI.text(self, Vector2(r.position.x + 21, y + 11), row.label, UI.S, UI.INK if can or row.id == "ready" else UI.DIM)
 			UI.text(self, Vector2(r.position.x, y + 11), price_s + "  ", UI.S, UI.GOLD if can else UI.DIM, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x)
 			y += 15
-		if p.ready:
+		if not Devices.is_connected_device(d.device):
+			UI.text(self, Vector2(r.position.x, r.end.y - 22), "CONNECT A CONTROLLER", UI.S, UI.BAD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		elif p.ready:
 			UI.text(self, Vector2(r.position.x, r.end.y - 22), "READY (B: BACK)", UI.S, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 		elif p.msg_t > 0.0:
 			UI.text(self, Vector2(r.position.x, r.end.y - 22), p.msg, UI.S, UI.INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)

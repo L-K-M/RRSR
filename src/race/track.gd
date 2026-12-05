@@ -155,13 +155,12 @@ func lateral_of(pos: Vector2, o: float) -> float:
 
 
 func surface_at(pos: Vector2, o: float, lat: float) -> String:
+	# Gaps first: an oil slick dropped over the water must not bridge it.
+	if is_gap(o, lat):
+		return "gap"
 	for p in patches:
 		if pos.distance_squared_to(p.pos) < p.radius * p.radius:
 			return p.surface
-	if absf(lat) <= half_width + verge + 4.0:
-		for g in gaps:
-			if _in_span(o, g.from, g.to):
-				return "gap"
 	if absf(lat) <= half_width:
 		return road_surface
 	if absf(lat) <= half_width + verge:
@@ -230,6 +229,46 @@ func safe_respawn(o: float) -> float:
 		if _in_span(o, g.from - 320.0, g.to):
 			return fposmod(g.to + 36.0, length)
 	return o
+
+
+## Is offset `o` a fair place to put a car back on the road: not in or just before a gap (see safe_respawn),
+## not under a closed gate, not on a level crossing with a train coming.
+func respawn_clear(o: float) -> bool:
+	if safe_respawn(o) != o:
+		return false
+	for g in gates:
+		if absf(_signed_gap(o, g.at)) < 40.0 and (g.shut or _gate_closes_in(g) < 1.0):
+			return false
+	for tr in trains:
+		if absf(_signed_gap(o, tr.at)) < 60.0 and _train_near(tr):
+			return false
+	return true
+
+
+## Does a shot moving from `a` to `b` hit a closed gate or a train?
+func blocks_shot(a: Vector2, b: Vector2) -> bool:
+	for g in gates:
+		if not g.shut or not g.has("centre"):
+			continue
+		var along: Vector2 = g.across.orthogonal()
+		var d0: float = (a - g.centre).dot(along)
+		var d1: float = (b - g.centre).dot(along)
+		if (signf(d0) != signf(d1) or minf(absf(d0), absf(d1)) < 6.0) and absf((b - g.centre).dot(g.across)) < g.half:
+			return true
+	for tr in trains:
+		if tr.head == -INF or not tr.has("centre"):
+			continue
+		var rel: Vector2 = b - tr.centre
+		var along_track: float = rel.dot(tr.dir)
+		var length_px := float(tr.cars + 1) * 44.0
+		if absf(rel.dot(tr.along)) < 14.0 and along_track < tr.head + 27.0 and along_track > tr.head - length_px - 20.0:
+			return true
+	return false
+
+
+## Signed distance along the track from `b` to `a`, in -length/2 … length/2.
+func _signed_gap(a: float, b: float) -> float:
+	return wrapf(a - b, -length / 2.0, length / 2.0)
 
 
 func _in_span(o: float, a: float, b: float) -> bool:

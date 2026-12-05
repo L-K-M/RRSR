@@ -47,13 +47,14 @@ var answered := -1
 
 ## Chooses (once per race) a player and a question, or {} for no interview this time.
 static func pick() -> Dictionary:
-	var key := "%d:%d" % [Game.series, Game.round_index]
+	var key := "%d:%d:%d" % [Game.season_id, Game.series, Game.round_index]
 	if _picked.has("key") and _picked.key == key:
 		return _picked.data
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(key) + Game.humans.size()
 	var data := {}
-	var cands: Array = Game.humans.filter(func(h): return not h.out or h.last_pos > 0)
+	# Only players who drove in this race (not those knocked out in an earlier round).
+	var cands: Array = Game.humans.filter(func(h): return h in Game.last_order)
 	if not cands.is_empty() and rng.randf() < 0.7:
 		var p: Driver = cands[rng.randi() % cands.size()]
 		var sit := "any"
@@ -63,6 +64,8 @@ static func pick() -> Dictionary:
 			sit = "podium"
 		elif p.last_pos == Game.last_order.size():
 			sit = "last"
+		elif p.last_wrecks > 0 and rng.randf() < 0.5:
+			sit = "wrecked"
 		if p.last_hits >= 2 and rng.randf() < 0.6:
 			sit = "rough"
 		var list: Array = QUESTIONS[sit]

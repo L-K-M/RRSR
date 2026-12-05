@@ -33,6 +33,8 @@ const START_AMMO := {"rocket": 4, "mine": 3, "homing": 0, "oil": 0, "boost": 1}
 
 const PRIZES := [2200, 1500, 1050, 750, 520, 360, 240, 150]
 const POINTS := [10, 8, 6, 5, 4, 3, 2, 1]
+const FASTEST_LAP_BONUS := 400   ## times the series prize factor
+const MOST_HITS_BONUS := 300     ## most rivals wrecked, no bonus on a tie
 
 const SERIES := [
 	{"name": "ROOKIE", "tracks": ["greenfield", "red_mesa", "frostbite"], "prize": 1.0, "skill": 0.86},

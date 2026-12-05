@@ -6,6 +6,12 @@ var _notes: Array[Dictionary] = []
 
 func _enter() -> void:
 	Sfx.music("title")
+	var fastest := Game.fastest_lap(Game.last_order)
+	if fastest != null:
+		_notes.append({"text": "FASTEST LAP %.2f: %s  +%s" % [fastest.best_lap, _who(fastest), UI.money(int(Catalog.FASTEST_LAP_BONUS * _mult()))], "c": UI.GOLD})
+	var hitter := Game.most_hits(Game.last_order)
+	if hitter != null:
+		_notes.append({"text": "MOST WRECKS CAUSED (%d): %s  +%s" % [hitter.last_hits, _who(hitter), UI.money(int(Catalog.MOST_HITS_BONUS * _mult()))], "c": UI.GOLD})
 	var q := ceili(Game.last_order.size() / 2.0)
 	for d in Game.last_order:
 		if not d.human or Game.quick:
@@ -15,6 +21,14 @@ func _enter() -> void:
 				_notes.append({"text": "%s FAILED TO QUALIFY - NO LICENCE POINTS LEFT" % d.label(), "c": UI.BAD})
 			else:
 				_notes.append({"text": "%s FAILED TO QUALIFY - %d LICENCE POINT%s LEFT" % [d.label(), d.licence, "" if d.licence == 1 else "S"], "c": UI.BAD})
+
+
+func _mult() -> float:
+	return Catalog.SERIES[Game.series].prize
+
+
+func _who(d: Driver) -> String:
+	return d.label() if d.human else d.name
 
 
 func _input_screen() -> void:
@@ -46,7 +60,7 @@ func _draw_screen(size: Vector2) -> void:
 		draw_rect(Rect2(x0 + 30, y - 9, 8, 10), d.color)
 		var lap := "%.2f" % d.best_lap if d.best_lap > 0.0 else "-"
 		var nm: String = (d.name if not d.human else "%s (%s)" % [d.name, d.label()]).substr(0, 18)
-		var line := "%-4s     %-18s  %8s  %7s  %4d" % [UI.ordinal(d.last_pos), nm, lap, UI.money(d.last_prize), Catalog.POINTS[mini(d.last_pos - 1, 7)]]
+		var line := "%-4s     %-18s  %8s  %7s  %4d" % [UI.ordinal(d.last_pos), nm, lap, UI.money(d.last_prize + d.last_bonus), Catalog.POINTS[mini(d.last_pos - 1, 7)]]
 		UI.text(self, Vector2(x0, y), line, UI.S, UI.INK if d.human else Color(0.8, 0.82, 0.9))
 	y += 20
 	if not Game.quick:

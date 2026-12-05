@@ -58,7 +58,11 @@ func step(dt: float) -> void:
 			var turn := clampf(wrapf(want - now, -PI, PI), -3.2 * dt, 3.2 * dt)
 			vel = vel.rotated(turn)
 	if kind != "mine":
+		var from := position
 		position += vel * dt
+		if race.track.blocks_shot(from, position):
+			explode()
+			return
 		rotation = vel.angle() + PI / 2.0
 		if race.frame % 3 == 0:
 			race.puff(position - vel.normalized() * 6.0, Color(0.85, 0.85, 0.85, 0.7))
