@@ -5,8 +5,8 @@
 - Drifting with a charged boost: hold drift (RB, left or right SHIFT, or the DRIFT
   touch button) through a bend, watch the sparks heat up, and let go for a boost.
 - Dense dust: cars on dirt, sand, grass and snow throw up thick, light clouds
-  that hang behind the pack; jumps, wall hits and wrecks burst dust, debris
-  and smoke.
+  that hang behind the pack; landings on loose ground, wall hits and wrecks
+  burst dust, debris and smoke.
 
 - `scripts/build.sh` finds Godot outside PATH (`GODOT_BIN`, `/Applications/Godot*.app`)
   and `--install android` (or `--install` with `ANDROID_SERIAL` set) installs the

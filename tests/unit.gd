@@ -366,6 +366,21 @@ func test_effects_do_not_change_race() -> void:
 	check(runs[0] == runs[1], "effects changed car positions or velocities")
 
 
+## A hard wall hit puts its dust under the cars with the other dust; only the fragments fly over them.
+func test_wall_hit_dust_stays_under_the_cars() -> void:
+	var r := _race("greenfield")
+	r.effects_enabled = true
+	r.particles.clear()
+	r.particles_air.clear()
+	r.impact(Vector2(100, 100), Vector2.UP, 200.0, "dirt")
+	var air_dust := r.particles_air.particles.filter(func(p): return p.kind == ParticleFx.Kind.PUFF).size()
+	var air_debris := r.particles_air.particles.filter(func(p): return p.kind == ParticleFx.Kind.DEBRIS).size()
+	check(r.particles.particles.size() >= 10, "wall hit threw no dust under the cars")
+	check(air_dust == 0, "wall-hit dust drawn over the cars")
+	check(air_debris >= 3, "wall hit threw no fragments over the cars")
+	r.free()
+
+
 # --- Input and HUD ----------------------------------------------------------------
 
 ## Touch events reach _input in viewport coordinates; the overlay used to apply the stretch transform again,

@@ -145,7 +145,7 @@ func landing(pos: Vector2, velocity: Vector2, surface: String) -> void:
 		burst_dust(pos, velocity, surface, 1.25)
 
 
-## A hard wall hit: surface-coloured dust plus a few chunky fragments.
+## A hard wall hit: surface-coloured dust. The fragments come from impact_debris, drawn over the cars.
 func impact(pos: Vector2, normal: Vector2, strength: float, surface: String) -> void:
 	var color := dust_color(surface) if loose(surface) else CONCRETE_DUST
 	color.a = 0.7
@@ -157,6 +157,11 @@ func impact(pos: Vector2, normal: Vector2, strength: float, surface: String) -> 
 		var life := rng.randf_range(0.8, 1.7)
 		var size0 := rng.randf_range(4.0, 8.0)
 		spawn(Kind.PUFF, pos + dir * rng.randf_range(1.0, 7.0), vel, life, size0, size0 * rng.randf_range(2.0, 3.0), color, 1.7)
+
+
+## A few chunky fragments thrown off a hard wall hit.
+func impact_debris(pos: Vector2, normal: Vector2, strength: float) -> void:
+	var tangent := normal.orthogonal()
 	for i in int(clampf(strength / 45.0, 3.0, 7.0)):
 		var dir := (normal + tangent * rng.randf_range(-0.7, 0.7)).normalized()
 		var vel := dir * rng.randf_range(60.0, 150.0)

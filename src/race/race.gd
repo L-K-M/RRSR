@@ -305,8 +305,10 @@ func landing(pos: Vector2, velocity: Vector2, surface: String) -> void:
 	particles.landing(pos, velocity, surface)
 
 
+## Wall-hit dust stays under the cars like all dust; the fragments fly over them.
 func impact(pos: Vector2, normal: Vector2, strength: float, surface: String) -> void:
-	particles_air.impact(pos, normal, strength, surface)
+	particles.impact(pos, normal, strength, surface)
+	particles_air.impact_debris(pos, normal, strength)
 
 
 func _step_fx(dt: float) -> void:
