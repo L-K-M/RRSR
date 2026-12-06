@@ -157,11 +157,7 @@ func active() -> bool:
 
 
 func step(dt: float) -> void:
-	fire_cooldown = maxf(0.0, fire_cooldown - dt)
-	boost_timer = maxf(0.0, boost_timer - dt)
-	drift_boost = maxf(0.0, drift_boost - dt)
-	hop = maxf(0.0, hop - dt)
-	spin_timer = maxf(0.0, spin_timer - dt)
+	_count_down(dt)
 	if wreck_timer > 0.0:
 		wreck_timer -= dt
 		if wreck_timer <= 0.0:
@@ -176,6 +172,17 @@ func step(dt: float) -> void:
 	_track_progress()
 	_update_visuals(dt)
 	_prev.copy_from(controls)
+
+
+## Per-step timers. A drift boost earned during a turbo waits for the turbo to run out: the turbo's speed wins
+## while both are on, so counting both down together would waste the drift boost.
+func _count_down(dt: float) -> void:
+	fire_cooldown = maxf(0.0, fire_cooldown - dt)
+	boost_timer = maxf(0.0, boost_timer - dt)
+	if boost_timer <= 0.0:
+		drift_boost = maxf(0.0, drift_boost - dt)
+	hop = maxf(0.0, hop - dt)
+	spin_timer = maxf(0.0, spin_timer - dt)
 
 
 func _drive(dt: float) -> void:
@@ -255,11 +262,16 @@ func _update_drift(dt: float, vf: float) -> void:
 			hop = DRIFT_HOP
 			fired.emit(self, "drift")
 		return
-	if c.brake >= 0.05 or vf < DRIFT_KEEP_SPEED or spin_timer > 0.0 or finished:
+	if spin_timer > 0.0 or finished:
 		end_drift(false)
 		return
+	# A release counts before the brake: a drift let go in the air is settled on landing, and braking for the
+	# landing must not cancel it.
 	if not c.drift:
 		end_drift(true)
+		return
+	if c.brake >= 0.05 or vf < DRIFT_KEEP_SPEED:
+		end_drift(false)
 		return
 	# Steering into the slide charges faster; loose ground charges slower.
 	var into := (c.steer * drift_dir + 1.0) * 0.5

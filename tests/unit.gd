@@ -786,6 +786,43 @@ func test_drift_charges_and_pays_a_boost() -> void:
 	c.free()
 
 
+## A drift released in mid-air still pays on landing, even if the brake goes on before the wheels touch.
+func test_drift_released_in_the_air_pays_on_landing() -> void:
+	var r := _race("greenfield")   # landing needs a car with a track and sprites
+	var c: Car = r.cars[0]
+	c.place_at(c.global_position, 0.0)
+	c.velocity = Vector2(0, -220.0)
+	c.controls.throttle = 1.0
+	c.controls.drift = true
+	c.controls.steer = 1.0
+	_drive_for(c, 1.6)
+	check(c.drift_tier() >= 1, "no spark tier before the jump")
+	c.airborne = 0.2
+	c.controls.drift = false
+	c._drive(1.0 / 60.0)
+	c.controls.brake = 1.0
+	c.controls.throttle = 0.0
+	c.airborne = 1.0 / 60.0
+	c._drive(1.0 / 60.0)
+	c._drive(1.0 / 60.0)
+	check(c.drift_dir == 0 and c.drift_boost > 0.0, "a drift let go in the air paid nothing on landing")
+	_drop(r)
+
+
+## A drift boost earned while a turbo runs waits for the turbo instead of running out under it.
+func test_drift_boost_waits_for_a_turbo() -> void:
+	var c := Car.new()
+	c.boost_timer = 0.5
+	c.drift_boost = 0.45
+	for i in 30:
+		c._count_down(1.0 / 60.0)
+	check(is_equal_approx(c.drift_boost, 0.45), "drift boost ran out under the turbo: %.2f left" % c.drift_boost)
+	for i in 12:
+		c._count_down(1.0 / 60.0)
+	check(c.boost_timer == 0.0 and c.drift_boost < 0.45 and c.drift_boost > 0.0, "drift boost did not follow the turbo")
+	c.free()
+
+
 ## Braking, a hard wall hit or a short drift give nothing.
 func test_drift_without_reward() -> void:
 	var c := _drifter(220.0)
