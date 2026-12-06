@@ -196,6 +196,10 @@ func _drive(dt: float) -> void:
 	# Sideways grip: low grip (ice, oil) lets the car slide.
 	vl *= exp(-grip_now * dt)
 	velocity = fwd * vf + right * vl
+	if track != null:
+		var wind := float(track.data.get("crosswind", 0.0))
+		if wind != 0.0:
+			velocity += track.tangent_at(offset).orthogonal() * sin(track.time * 1.3) * wind * dt
 
 
 ## The surface under the car as this car feels it: off-road cars lose less on rough ground.
@@ -348,7 +352,8 @@ func _unwrap(delta: float) -> float:
 func launch(strength: float) -> void:
 	if airborne > 0.0:
 		return
-	air_total = clampf(strength / 420.0, 0.35, AIR_TIME_MAX)
+	var jump_scale := clampf(float(track.data.get("jump_scale", 1.0)), 0.5, 1.5) if track != null else 1.0
+	air_total = clampf(strength / 420.0, 0.35, AIR_TIME_MAX) * jump_scale
 	airborne = air_total
 	# In the air: off the car layer both ways, so cars on the ground pass under it.
 	collision_layer = 0

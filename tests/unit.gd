@@ -116,6 +116,51 @@ func test_season_over_at_last_round() -> void:
 	check(not Game.season_over(), "season over after round 1")
 
 
+func test_four_complete_cups() -> void:
+	check(Catalog.SERIES.size() == 4, "expected four cups")
+	var tracks := Catalog.all_tracks()
+	check(tracks.size() == 16, "expected sixteen races")
+	var seen := {}
+	for cup in Catalog.SERIES:
+		check(cup.tracks.size() == 4, "%s does not have four races" % cup.name)
+		for id in cup.tracks:
+			check(not seen.has(id), "duplicate cup track %s" % id)
+			seen[id] = true
+			var track_data := Track.load_file(id)
+			check(not track_data.is_empty(), "missing track %s" % id)
+			var profile: Array = track_data.get("width_profile", [])
+			if not profile.is_empty():
+				check(profile[0][0] == 0 and profile[-1][0] == 1 and profile[0][1] == profile[-1][1], "%s width profile does not loop" % id)
+				for i in range(1, profile.size()):
+					check(profile[i][0] > profile[i - 1][0] and profile[i][1] >= 0.6 and profile[i][1] <= 1.5, "%s has invalid width profile" % id)
+	var player := _human("kb_a")
+	Game.start_season(0)
+	for round in 3:
+		var order := Game.grid_order()
+		order.erase(player)
+		order.append(player)
+		Game.finish_race(order)
+		check(not player.out and not Game.season_over(), "poor finish ended cup in round %d" % (round + 1))
+		check(Game.next_round(), "cup ended before fourth race")
+	check(Game.round_index == 3 and Game.season_over(), "fourth race is not the last")
+
+
+func test_quick_race_pages_reach_all_circuits() -> void:
+	Game.quick = true
+	Devices._now = {}
+	Devices._prev = {}
+	var screen = load("res://src/ui/select.tscn").instantiate()
+	add_child(screen)
+	check(screen._labels().size() == 16, "quick race does not list all tracks")
+	screen._tapped = 9
+	screen._input_screen()
+	check(screen.sel == 8, "next page did not select the ninth track")
+	screen._tapped = 8
+	screen._input_screen()
+	check(screen.sel == 0, "previous page did not return to first track")
+	screen.free()
+
+
 ## Results pay bonuses for the fastest lap and the most wrecks caused (DESIGN.md "Results").
 func test_bonuses() -> void:
 	var a := _human("kb_a")
@@ -350,12 +395,44 @@ func test_dirt_sections_cover_the_road() -> void:
 			var side := t.tangent_at(offset).orthogonal() * float(lateral)
 			check(t.surface_at(t.point_at(offset) + side, offset, float(lateral)) == "dirt", "%s dirt section misses the road" % spec[0])
 		var section: Dictionary = t.sections[0]
-		var edge := t._section_edges(section, t.half_width)
-		var before: Vector2 = t.point_at(edge.x - 1) + t.tangent_at(edge.x - 1).orthogonal() * t.half_width
-		var after: Vector2 = t.point_at(edge.x + 1) + t.tangent_at(edge.x + 1).orthogonal() * t.half_width
-		check(t.surface_at(before, edge.x - 1, t.half_width) == t.road_surface, "section starts outside its visible edge")
-		check(t.surface_at(after, edge.x + 1, t.half_width) == "dirt", "section starts after its visible edge")
+		var edge := t._section_edges(section, 0.5, 1.0)
+		var before_lat := (t.half_width_at(edge.x - 1) + t.verge) * 0.5
+		var after_lat := (t.half_width_at(edge.x + 1) + t.verge) * 0.5
+		var before: Vector2 = t.point_at(edge.x - 1) + t.tangent_at(edge.x - 1).orthogonal() * before_lat
+		var after: Vector2 = t.point_at(edge.x + 1) + t.tangent_at(edge.x + 1).orthogonal() * after_lat
+		check(t.surface_at(before, edge.x - 1, before_lat) == t.road_surface, "section starts outside its visible edge")
+		check(t.surface_at(after, edge.x + 1, after_lat) == "dirt", "section starts after its visible edge")
 		t.free()
+
+
+func test_variable_width_controls_surface_and_joins_smoothly() -> void:
+	var t := Track.new()
+	var data := Track.load_file("greenfield")
+	data.sections = []
+	t.build(data)
+	var narrow := t.length * 0.32
+	var wide := t.length * 0.5
+	check(t.half_width_at(narrow) < t.half_width_at(wide) * 0.8, "road does not narrow")
+	check(absf(t.half_width_at(0.0) - t.half_width_at(t.length - 0.1)) < 0.1, "width jumps at start line")
+	var lat := (t.half_width_at(narrow) + t.half_width_at(wide)) * 0.5
+	check(t.surface_at(t.point_at(narrow) + t.tangent_at(narrow).orthogonal() * lat, narrow, lat) != t.road_surface, "narrow verge still treated as road")
+	check(t.surface_at(t.point_at(wide) + t.tangent_at(wide).orthogonal() * lat, wide, lat) == t.road_surface, "wide road treated as verge")
+	var walls: Array = []
+	for node in t.get_children():
+		if node is StaticBody2D:
+			for shape in node.get_children():
+				if shape is CollisionPolygon2D:
+					walls.append(shape)
+	check(walls.size() == 2, "track is missing side walls")
+	for offset in [narrow, wide]:
+		for side in [-1.0, 1.0]:
+			var expected: Vector2 = t.point_at(offset) + t.tangent_at(offset).orthogonal() * side * (t.half_width_at(offset) + t.verge + 3.0)
+			var nearest := INF
+			for wall in walls:
+				for p in wall.polygon:
+					nearest = minf(nearest, p.distance_to(expected))
+			check(nearest < 12.0, "wall does not follow variable road width")
+	t.free()
 
 
 func test_dirt_slides_then_pavement_grips() -> void:
@@ -371,6 +448,31 @@ func test_dirt_slides_then_pavement_grips() -> void:
 	c._drive(0.1)
 	check(dirt_slide > absf(c.velocity.x) * 1.25, "dirt and pavement have too little grip difference")
 	c.free()
+
+
+func test_world_physics_changes_are_track_specific() -> void:
+	var t := Track.new()
+	t.build(Track.load_file("storm_spire"))
+	var c := Car.new()
+	c.track = t
+	c.offset = t.length * 0.2
+	t.time = PI / 2.6
+	c.surface = "asphalt"
+	c.velocity = Vector2.ZERO
+	c._drive(0.1)
+	check(c.velocity.length() > 3.0, "storm crosswind did not move the car")
+	t.data.crosswind = 0.0
+	c.velocity = Vector2.ZERO
+	c._drive(0.1)
+	check(c.velocity.length() < 0.01, "still air moved the car")
+	c.launch(210.0)
+	var normal := c.air_total
+	c.airborne = 0.0
+	t.data.jump_scale = 1.4
+	c.launch(210.0)
+	check(c.air_total > normal * 1.3, "low gravity did not extend jumps")
+	c.free()
+	t.free()
 
 
 func test_tall_scenery_parallax_is_bounded() -> void:
@@ -608,7 +710,7 @@ func test_ai_car_classes() -> void:
 	h.model = Cars.of_classes(["S"])[0]
 	Game.fit_quick_field()
 	check(h.model == Cars.of_classes(["S"])[0], "player's pick lost")
-	check(Game.series == 2 and Game.field.all(func(d): return d.human or Cars.get_car(d.model).class in Catalog.SERIES[2].ai), "quick field not matched to an S car")
+	check(Game.series == 3 and Game.field.all(func(d): return d.human or Cars.get_car(d.model).class in Catalog.SERIES[3].ai), "quick field not matched to an S car")
 
 
 ## Changing car in the shop costs the new price less 60 % of the old car's, and only garage cars are offered.

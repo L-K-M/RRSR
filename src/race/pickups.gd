@@ -16,7 +16,7 @@ func setup(track: Track) -> void:
 		var offset: float = track.length * fraction
 		var side := track.tangent_at(offset).orthogonal()
 		for lane in [-0.6, 0.0, 0.6]:
-			boxes.append({"pos": track.point_at(offset) + side * track.half_width * lane, "cooldown": 0.0, "inside": {}})
+			boxes.append({"pos": track.point_at(offset) + side * track.half_width_at(offset) * lane, "cooldown": 0.0, "inside": {}})
 
 
 func tick(dt: float, cars: Array) -> void:

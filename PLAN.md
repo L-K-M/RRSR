@@ -5,6 +5,14 @@ zooming screen. It is inspired by the gameplay loop of early-1990s home-computer
 from an existing game: no names, characters, tracks, graphics, sounds or music. Keep it that way. DESIGN.md is the
 specification, README.md covers controls and builds, and this file tracks the work.
 
+## Current work (2026-12-06)
+
+- Four cups of four distinct races replace the three qualifying series. Every racer remains in the cup through
+  all four rounds. Quick Race exposes all 16 tracks in pages.
+- Tracks now have smooth width profiles used by the road, walls, surfaces, hazards and AI. The new worlds use
+  original code-drawn scenery; some have crosswinds, longer jumps, oversized props or miniature scenery.
+- The 2026-12-05 notes below are historical and describe the earlier three-track build.
+
 ## Status (2026-12-05)
 
 Done and verified:

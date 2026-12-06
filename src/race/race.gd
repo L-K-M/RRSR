@@ -80,7 +80,7 @@ func setup(track_id: String, order: Array[Driver], lap_count: int) -> void:
 	if not attract:
 		for c in humans:
 			Sfx.engine_start(c)
-		Sfx.music("race%d" % (["greenfield", "red_mesa", "frostbite"].find(track_id) % 3 + 1))
+		Sfx.music("race%d" % (maxi(Catalog.all_tracks().find(track_id), 0) % 3 + 1))
 	camera = RaceCamera.new()
 	add_child(camera)
 	camera.targets = humans.duplicate() if not humans.is_empty() else [cars[0]]
@@ -205,7 +205,8 @@ func _end() -> void:
 	if attract:
 		var again := Race.new()
 		again.attract = true
-		Game.start_quick(["greenfield", "red_mesa", "frostbite"][randi() % 3])
+		var tracks := Catalog.all_tracks()
+		Game.start_quick(tracks[randi() % tracks.size()])
 		get_parent().add_child(again)
 		queue_free()
 		return

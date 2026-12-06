@@ -1,0 +1,46 @@
+{
+ "id": "castle_keep",
+ "name": "Dragonkeep",
+ "theme": "castle",
+ "ground": "grass",
+ "road": "concrete",
+ "wall": "barrier",
+ "width": 82,
+ "verge": 26,
+ "points": [
+  [550, 550],
+  [1000, 480],
+  [1500, 500],
+  [1900, 620],
+  [2100, 950],
+  [1950, 1300],
+  [1600, 1450],
+  [1650, 1750],
+  [1250, 1900],
+  [850, 1800],
+  [500, 1550],
+  [420, 1150],
+  [480, 820]
+ ],
+ "features": [
+  {"type": "gate", "at": 0.25, "open": 4.5, "closed": 2.0, "phase": 2.0}
+ ],
+ "patches": [
+  {"surface": "dirt", "at": 0.5, "lat": -16, "radius": 34},
+  {"surface": "grass", "at": 0.82, "lat": 12, "radius": 30}
+ ],
+ "decor": {
+  "seed": 44,
+  "count": 160,
+  "props": ["tree", "pine", "rock", "house", "house", "stand", "tyres", "cones"]
+ },
+ "width_profile": [
+  [0, 1],
+  [0.2, 0.82],
+  [0.38, 1.22],
+  [0.6, 1],
+  [0.78, 1.26],
+  [0.92, 0.85],
+  [1, 1]
+ ]
+}

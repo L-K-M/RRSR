@@ -1,0 +1,49 @@
+{
+ "id": "cloud_causeway",
+ "name": "Cloud Palace",
+ "theme": "heaven",
+ "crosswind": 18.0,
+ "tagline": "A breeze above the clouds",
+ "ground": "snow",
+ "road": "concrete",
+ "wall": "barrier",
+ "width": 80,
+ "verge": 22,
+ "points": [
+  [600, 600],
+  [1000, 450],
+  [1450, 500],
+  [1800, 420],
+  [2100, 650],
+  [2000, 1000],
+  [2150, 1350],
+  [1800, 1600],
+  [1400, 1500],
+  [1100, 1750],
+  [700, 1650],
+  [450, 1350],
+  [550, 1000],
+  [380, 780]
+ ],
+ "features": [
+  {"type": "gate", "at": 0.5, "open": 3.0, "closed": 3.0, "phase": 0.5}
+ ],
+ "patches": [
+  {"surface": "packed_snow", "at": 0.35, "lat": 0, "radius": 44},
+  {"surface": "packed_snow", "at": 0.78, "lat": -10, "radius": 36}
+ ],
+ "decor": {
+  "seed": 33,
+  "count": 120,
+  "props": ["rock", "bush", "stand", "cones", "tyres"]
+ },
+ "width_profile": [
+  [0, 1],
+  [0.15, 0.78],
+  [0.35, 1.28],
+  [0.55, 1],
+  [0.75, 0.8],
+  [0.9, 1.15],
+  [1, 1]
+ ]
+}

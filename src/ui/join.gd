@@ -38,7 +38,7 @@ func _on_tap(pos: Vector2) -> void:
 
 
 func _draw_screen(size: Vector2) -> void:
-	title("SEASON - JOIN IN" if not Game.quick else "QUICK RACE - JOIN IN")
+	title("CUP - JOIN IN" if not Game.quick else "QUICK RACE - JOIN IN")
 	var w := (size.x - 50) / 4.0
 	for i in 4:
 		var r := Rect2(10 + i * (w + 10), 70, w, 170)

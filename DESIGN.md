@@ -1,27 +1,25 @@
 # RRSR: Radical Ramming Speed Racing — design
 
 An original top-down 2D combat racer for one to four players on one screen, in the style of early-1990s
-home-computer racers. It follows the classic loop of the genre (race a season, win prize money, arm and upgrade the
-car between races, qualify to stay in), with new content, rules for four humans, and a camera that zooms to keep
+home-computer racers. It follows the classic loop of the genre (race a cup, win prize money, arm and upgrade the
+car between races), with new content, rules for four humans, and a camera that zooms to keep
 everybody in view. No names, characters, tracks, graphics, sounds or music from any existing game.
 
 ## Loop
 
 1. **Title → join.** Each player presses A/Start on a controller, a key on one of two keyboard layouts, or taps the
    screen (Android) to join. One to four humans; the field is filled with computer drivers up to eight cars.
-2. **Pick a series** (Rookie, Pro or Ace; each a run of circuits with higher prizes, faster rivals and harder
-   tracks), then **pick a car** from the garage, everyone at once in their own panel. The series caps the class.
+2. **Pick a cup** (Horizon, Mythic, Wild Scale or Hyperspace; four distinct races each), then **pick a car** from
+   the garage, everyone at once in their own panel. The cup caps the class.
 3. **Race.** Standing start, four laps (setting). Weapons, damage, jumps, gates, trains, tunnels, surfaces.
-4. **Results.** Prize money by finishing position, bonuses (fastest lap, most hits), repair bill.
-   **Qualifying:** a human must finish in the top half. Missing it costs one of three licence points; at zero the
-   player is out of the season (and can buy a new licence for money in the shop, once). The season ends when every
-   human is out or the series is complete.
+4. **Results.** Prize money by finishing position and bonuses for fastest lap and most hits. Every racer continues
+   through all four rounds; the accumulated points decide the cup.
 5. **Press room.** Sometimes a reporter, a sponsor or the race steward stops a player with a question and three
    answers; the answer earns a bonus or a fine. Original characters and writing; questions react to what happened
    (wrecks caused, wins, last place).
 6. **Shop.** All humans shop at the same time, each in their own panel with their own controller: repair, ammunition,
    parts, another car from the garage (trade-in value for the old one). Then the next circuit.
-7. **Season standings** after each race; a podium at the end of the series.
+7. **Cup standings** after each race; a podium after the fourth round.
 
 ## Cars and handling
 
@@ -38,8 +36,8 @@ everybody in view. No names, characters, tracks, graphics, sounds or music from 
   rest.
 - **Garage:** the collection, shared by everyone on the device and saved between sessions. 20 cars to start;
   each player on the podium of a season race wins a locked car (one a computer driver they beat was racing,
-  else one of the series' classes), and the series champion wins a prize car from the class above (Rookie B,
-  Pro A, Ace S). Computer drivers race cars of the series' classes, locked ones included. Quick races win
+  else one of the cup's classes), and the cup champion wins a prize car (B, A, S and S respectively).
+  Computer drivers race cars of the cup's classes, locked ones included. Quick races win
   nothing; their rivals are matched to the best car the players picked.
 - Parts in three tiers: engine (top speed), gearbox/turbo (acceleration), tyres (grip), armour (damage taken).
 - Damage 0–100 %. Heavy damage costs top speed. At 100 % the car is wrecked, sits out three seconds and comes back
@@ -49,14 +47,16 @@ everybody in view. No names, characters, tracks, graphics, sounds or music from 
 
 Front rockets (straight), rear mines, homing rockets (shop), oil slicks, turbo boosts, ram plates (permanent, more
 damage dealt by collisions). Each car starts a season with a few rockets and mines; the rest is bought or found
-in the rotating supply pickups on the circuit.
+in the supply beacons on the circuit.
 
 ## Tracks
 
-Data files: a closed centre line (control points), road width, verge width, base ground (grass, sand, snow, concrete),
+Data files: a closed centre line (control points), a smoothly varying width profile, verge width, base ground (grass, sand, snow, concrete),
 surface patches and unpaved sections, features (ramps and gaps, gates that open and close, level crossings with trains, tunnels, bridges),
 decoration rules. The builder generates road mesh, kerbs, walls, collision, the AI racing line, lap checkpoints and
 the surface lookup from that file, so a track editor can come later without changing the game.
+Worlds include the beach, Alps, heaven, hell, fantasy, oversized and miniaturized scenery, and a neon skyway.
+Some circuits add crosswinds or longer low-gravity jumps.
 
 ## Four players and the camera
 

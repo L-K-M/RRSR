@@ -26,6 +26,7 @@ var display_name := ""
 var curve := Curve2D.new()
 var length := 0.0
 var half_width := 36.0
+var width_profile: Array = []
 var verge := 22.0
 var road_surface := "asphalt"
 var verge_surface := "grass"
@@ -61,6 +62,7 @@ func build(d: Dictionary) -> void:
 	id = d.get("id", "")
 	display_name = d.get("name", id)
 	half_width = float(d.get("width", 72)) / 2.0
+	width_profile = d.get("width_profile", [[0.0, 1.0], [0.16, 1.18], [0.32, 0.8], [0.5, 1.18], [0.68, 0.82], [0.84, 1.12], [1.0, 1.0]])
 	verge = float(d.get("verge", 22))
 	road_surface = d.get("road", "asphalt")
 	verge_surface = d.get("verge_surface", d.get("ground", "grass"))
@@ -92,6 +94,9 @@ func build(d: Dictionary) -> void:
 				trains.append({"at": o, "period": float(f.get("period", 9.0)), "phase": float(f.get("phase", 0.0)),
 					"speed": float(f.get("speed", 260.0)), "cars": int(f.get("cars", 3)), "head": -INF, "hit": {}})
 	_build_ground()
+	var scenery := preload("res://src/race/themed_scenery.gd").new()
+	scenery.setup(self)
+	add_child(scenery)
 	_build_road()
 	_build_features()
 	_patch_layer = Node2D.new()
@@ -129,7 +134,7 @@ func _sample() -> void:
 		normals[i] = Vector2(-t.y, t.x)
 		lo = lo.min(p)
 		hi = hi.max(p)
-	bounds = Rect2(lo, hi - lo).grow(half_width + verge + 260.0)
+	bounds = Rect2(lo, hi - lo).grow(half_width * 1.5 + verge + 260.0)
 
 
 # --- Queries --------------------------------------------------------------
@@ -145,6 +150,21 @@ func heading_at(o: float) -> float:
 
 func tangent_at(o: float) -> Vector2:
 	return (point_at(o + 3.0) - point_at(o - 3.0)).normalized()
+
+
+## Smooth width variation; profile fractions describe one complete closed lap.
+func half_width_at(o: float) -> float:
+	if width_profile.size() < 2 or length <= 0.0:
+		return half_width
+	var fraction := fposmod(o, length) / length
+	for i in range(1, width_profile.size()):
+		var a: Array = width_profile[i - 1]
+		var b: Array = width_profile[i]
+		if fraction <= float(b[0]):
+			var blend := clampf((fraction - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.0001), 0.0, 1.0)
+			blend = blend * blend * (3.0 - 2.0 * blend)
+			return half_width * lerpf(float(a[1]), float(b[1]), blend)
+	return half_width * float(width_profile[-1][1])
 
 
 func offset_of(pos: Vector2) -> float:
@@ -166,27 +186,29 @@ func surface_at(pos: Vector2, o: float, lat: float) -> String:
 	for p in patches:
 		if pos.distance_squared_to(p.pos) < p.radius * p.radius:
 			return p.surface
-	if absf(lat) <= half_width + verge:
+	var width := half_width_at(o)
+	if absf(lat) <= width + verge:
 		for section in sections:
-			var edge := _section_edges(section, lat)
+			var edge := _section_edges(section, lat, width + verge)
 			if _in_span(o, edge.x, edge.y):
 				return section.surface
-	if absf(lat) <= half_width:
+	if absf(lat) <= width:
 		return road_surface
-	if absf(lat) <= half_width + verge:
+	if absf(lat) <= width + verge:
 		return verge_surface
 	return ground_surface
 
 
-func _section_edges(section: Dictionary, lateral: float) -> Vector2:
+func _section_edges(section: Dictionary, lateral: float, corridor_width := -1.0) -> Vector2:
 	# A skewed, uneven boundary lets the unpaved surface spill into the verge.
-	var across := clampf(lateral / (half_width + verge), -1.0, 1.0)
+	var width := corridor_width if corridor_width > 0.0 else half_width + verge
+	var across := clampf(lateral / width, -1.0, 1.0)
 	var stagger := 22.0 * across + 10.0 * sin(across * PI * 2.5)
 	return Vector2(section.from + stagger, section.to + stagger * 0.8)
 
 
 func ramp_at(o: float, lat: float) -> bool:
-	if absf(lat) > half_width:
+	if absf(lat) > half_width_at(o):
 		return false
 	for r in ramps:
 		if _in_span(o, r.from, r.to):
@@ -195,7 +217,7 @@ func ramp_at(o: float, lat: float) -> bool:
 
 
 func is_gap(o: float, lat: float) -> bool:
-	if absf(lat) > half_width + verge + 4.0:
+	if absf(lat) > half_width_at(o) + verge + 4.0:
 		return false
 	for g in gaps:
 		if _in_span(o, g.from, g.to):
@@ -331,7 +353,7 @@ func grid_slot(i: int) -> Vector2:
 	var c := point_at(o)
 	var t := tangent_at(o)
 	var right := Vector2(-t.y, t.x)
-	return c + right * (half_width * 0.45) * (1.0 if col == 0 else -1.0)
+	return c + right * (half_width_at(o) * 0.45) * (1.0 if col == 0 else -1.0)
 
 
 # --- Building -------------------------------------------------------------
@@ -360,12 +382,13 @@ func _textured_strip(left: PackedVector2Array, right: PackedVector2Array, tex: T
 	return mi
 
 
-func _offset_loop(dist: float, prune := true) -> PackedVector2Array:
+func _offset_loop(side: float, margin: float, prune := true) -> PackedVector2Array:
 	## Centre line pushed sideways by `dist`; drops points that fold back on tight inner corners.
 	var out := PackedVector2Array()
 	var n := centre.size()
 	for i in n:
-		var q := centre[i] + normals[i] * dist
+		var o := float(i) * length / n
+		var q := centre[i] + normals[i] * side * (half_width_at(o) + margin)
 		if prune and out.size() > 0:
 			var t := centre[(i + 1) % n] - centre[i]
 			if (q - out[out.size() - 1]).dot(t) <= 0.0:
@@ -380,7 +403,21 @@ func _build_ground() -> void:
 	var r := bounds.grow(1600.0)
 	g.polygon = PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
 	g.texture = Art.tex(ground_surface)
+	if data.get("theme", "") == "toys":
+		g.texture = Art.tex("concrete")
 	g.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	if data.get("theme", "") in ["tiny", "toys"]:
+		g.texture_scale = Vector2.ONE * 2.4
+	elif data.get("theme", "") == "giant":
+		g.texture_scale = Vector2.ONE * 0.4
+	var palettes := {"heaven": Color("a7d8f5"), "hell": Color("8e382b"), "fantasy": Color("af7bc9"),
+		"tiny": Color("dfbb8e"), "toys": Color("d9b788"), "clockwork": Color("b2916c"),
+		"sci_fi": Color("313b76"), "moon": Color("788399"), "storm": Color("6b6d9a"), "harbor": Color("e2aa7d")}
+	g.modulate = palettes.get(data.get("theme", ""), Color.WHITE)
+	if data.get("theme", "") in ["heaven", "sci_fi", "moon"]:
+		g.texture = null
+		g.modulate = Color.WHITE
+		g.color = Color("8fc5eb") if data.theme == "heaven" else (Color("697587") if data.theme == "moon" else Color("11152f"))
 	add_child(g)
 
 
@@ -388,30 +425,37 @@ func _build_road() -> void:
 	var outer := PackedVector2Array()
 	var inner := PackedVector2Array()
 	for i in centre.size():
-		outer.append(centre[i] + normals[i] * (half_width + verge))
-		inner.append(centre[i] - normals[i] * (half_width + verge))
+		var width := half_width_at(float(i) * length / centre.size())
+		outer.append(centre[i] + normals[i] * (width + verge))
+		inner.append(centre[i] - normals[i] * (width + verge))
 	if verge_surface != ground_surface:
 		var lo := PackedVector2Array()
 		var li := PackedVector2Array()
 		for i in centre.size():
-			lo.append(centre[i] + normals[i] * half_width)
-			li.append(centre[i] - normals[i] * half_width)
+			var width := half_width_at(float(i) * length / centre.size())
+			lo.append(centre[i] + normals[i] * width)
+			li.append(centre[i] - normals[i] * width)
 		add_child(_textured_strip(outer, lo, Art.tex(verge_surface)))
 		add_child(_textured_strip(li, inner, Art.tex(verge_surface)))
 	var l := PackedVector2Array()
 	var r := PackedVector2Array()
 	for i in centre.size():
-		l.append(centre[i] + normals[i] * half_width)
-		r.append(centre[i] - normals[i] * half_width)
-	add_child(_textured_strip(l, r, Art.tex(road_surface)))
+		var width := half_width_at(float(i) * length / centre.size())
+		l.append(centre[i] + normals[i] * width)
+		r.append(centre[i] - normals[i] * width)
+	var road := _textured_strip(l, r, Art.tex(road_surface))
+	if data.get("theme", "") in ["sci_fi", "moon", "storm"]:
+		road.modulate = Color("a0c5d8")
+	add_child(road)
 	for side in [1.0, -1.0]:
 		var pieces: Array[PackedVector2Array] = []
 		var points := PackedVector2Array()
 		for i in centre.size():
 			var o := float(i) * length / centre.size()
+			var width := half_width_at(o)
 			var unpaved := false
 			for section in sections:
-				var edge := _section_edges(section, side * half_width)
+				var edge := _section_edges(section, side * width, width + verge)
 				if _in_span(o, edge.x - STEP, edge.y + STEP):
 					unpaved = true
 					break
@@ -420,7 +464,7 @@ func _build_road() -> void:
 					pieces.append(points)
 				points = PackedVector2Array()
 			else:
-				points.append(centre[i] + normals[i] * side * (half_width - 2.0))
+				points.append(centre[i] + normals[i] * side * (width - 2.0))
 		if points.size() > 1:
 			pieces.append(points)
 		for piece in pieces:
@@ -432,6 +476,10 @@ func _build_road() -> void:
 			k.texture_mode = Line2D.LINE_TEXTURE_TILE
 			k.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 			k.joint_mode = Line2D.LINE_JOINT_ROUND
+			if data.get("theme", "") in ["sci_fi", "moon", "storm"]:
+				k.texture = null
+				k.default_color = Color("68efff")
+				k.width = 3.0
 			add_child(k)
 
 
@@ -442,7 +490,7 @@ func _build_walls() -> void:
 	add_child(body)
 	var wall_tex: Texture2D = Art.tex(data.get("wall", "tyrewall"))
 	for side in [1.0, -1.0]:
-		var loop := _offset_loop(side * (half_width + verge + 3.0))
+		var loop := _offset_loop(side, verge + 3.0)
 		var cp := CollisionPolygon2D.new()
 		cp.build_mode = CollisionPolygon2D.BUILD_SEGMENTS
 		cp.polygon = loop
@@ -455,6 +503,9 @@ func _build_walls() -> void:
 		w.texture_mode = Line2D.LINE_TEXTURE_TILE
 		w.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 		w.joint_mode = Line2D.LINE_JOINT_ROUND
+		if data.get("theme", "") in ["sci_fi", "moon", "storm"]:
+			w.texture = null
+			w.default_color = Color("4666a4")
 		add_child(w)
 
 
@@ -463,7 +514,7 @@ func _build_start() -> void:
 	s.texture = Art.checker()
 	s.position = point_at(0.0)
 	s.rotation = heading_at(0.0)
-	s.scale = Vector2(half_width * 2.0 / s.texture.get_size().x, 1.0)
+	s.scale = Vector2(half_width_at(0.0) * 2.0 / s.texture.get_size().x, 1.0)
 	add_child(s)
 
 
@@ -477,7 +528,7 @@ func _build_gate(g: Dictionary) -> void:
 	var f := _cross_frame(g.at)
 	var c: Vector2 = f[0]
 	var n: Vector2 = f[2]
-	var half := half_width + verge + 6.0
+	var half := half_width_at(g.at) + verge + 6.0
 	var body := StaticBody2D.new()
 	body.collision_layer = 1
 	body.collision_mask = 0
@@ -571,7 +622,7 @@ func _build_train(tr: Dictionary) -> void:
 	var lights: Array = []
 	for side in [-1.0, 1.0]:
 		var lamp := Polygon2D.new()
-		var p: Vector2 = c + n * (half_width + verge + 10.0) * side - t * 18.0
+		var p: Vector2 = c + n * (half_width_at(tr.at) + verge + 10.0) * side - t * 18.0
 		lamp.polygon = PackedVector2Array([p + Vector2(-3, -3), p + Vector2(3, -3), p + Vector2(3, 3), p + Vector2(-3, 3)])
 		lamp.color = Color("401010")
 		lamp.z_index = 2
@@ -656,14 +707,14 @@ func _build_features() -> void:
 		s.position = point_at(o)
 		s.rotation = heading_at(o)
 		var ts := s.texture.get_size()
-		s.scale = Vector2(half_width * 2.0 / ts.x, 22.0 / ts.y)
+		s.scale = Vector2(half_width_at(o) * 2.0 / ts.x, 22.0 / ts.y)
 		add_child(s)
 	for g in gaps:
 		var l := PackedVector2Array()
 		var r := PackedVector2Array()
-		var w := half_width + verge + 6.0
 		var o: float = g.from
 		while o <= g.to + 0.1:
+			var w := half_width_at(o) + verge + 6.0
 			var c := point_at(o)
 			var t := tangent_at(o)
 			var n := Vector2(-t.y, t.x)
@@ -677,20 +728,19 @@ func _build_patches() -> void:
 	for section in sections:
 		var span: float = section.to - section.from
 		var count := maxi(1, ceili(span / STEP))
-		var width := half_width + verge
 		for band in 12:
 			var left := PackedVector2Array()
 			var right := PackedVector2Array()
-			var a := lerpf(-width, width, float(band) / 12.0)
-			var b := lerpf(-width, width, float(band + 1) / 12.0)
-			var edge_a := _section_edges(section, a)
-			var edge_b := _section_edges(section, b)
+			var a := lerpf(-1.0, 1.0, float(band) / 12.0)
+			var b := lerpf(-1.0, 1.0, float(band + 1) / 12.0)
+			var edge_a := _section_edges(section, a, 1.0)
+			var edge_b := _section_edges(section, b, 1.0)
 			for i in count + 1:
 				var t := float(i) / count
 				var oa := lerpf(edge_a.x, edge_a.y, t)
 				var ob := lerpf(edge_b.x, edge_b.y, t)
-				left.append(point_at(oa) + tangent_at(oa).orthogonal() * a)
-				right.append(point_at(ob) + tangent_at(ob).orthogonal() * b)
+				left.append(point_at(oa) + tangent_at(oa).orthogonal() * a * (half_width_at(oa) + verge))
+				right.append(point_at(ob) + tangent_at(ob).orthogonal() * b * (half_width_at(ob) + verge))
 			_patch_layer.add_child(_textured_strip(left, right, Art.tex(section.surface), false))
 	for p in patches:
 		var poly := Polygon2D.new()
@@ -709,7 +759,12 @@ func _build_decor() -> void:
 	rng.seed = int(dec.get("seed", 1))
 	var kinds: Array = dec.get("props", ["tree"])
 	var count := int(dec.get("count", 120))
-	var clear := half_width + verge + 12.0
+	var theme: String = data.get("theme", "")
+	if theme in ["heaven", "sci_fi"]:
+		count = 0
+	elif theme in ["tiny", "toys"]:
+		count = mini(count, 30)
+		kinds = ["drums", "cones"]
 	var placed := 0
 	var tries := 0
 	var layer := Node2D.new()
@@ -718,9 +773,9 @@ func _build_decor() -> void:
 		tries += 1
 		var p := Vector2(rng.randf_range(bounds.position.x, bounds.end.x), rng.randf_range(bounds.position.y, bounds.end.y))
 		var kind: String = kinds[rng.randi() % kinds.size()]
-		var size := float(Art.PROP_SIZE.get(kind, 28)) * rng.randf_range(0.85, 1.2)
+		var size := float(Art.PROP_SIZE.get(kind, 28)) * rng.randf_range(0.85, 1.2) * float(dec.get("scale", 1.0))
 		var near := curve.get_closest_point(p)
-		if near.distance_to(p) < clear + size * 0.5:
+		if near.distance_to(p) < half_width_at(curve.get_closest_offset(p)) + verge + 12.0 + size * 0.5:
 			continue
 		var s := Sprite2D.new()
 		s.texture = Art.tex(kind)

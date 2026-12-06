@@ -32,7 +32,7 @@ func think(car: Car, cars: Array, dt: float) -> void:
 	# Racing line: drift to the inside of bends, back to the preferred lane on straights.
 	var want := clampf(lane - signf(bend) * clampf(absf(bend) * 0.9, 0.0, 0.55), -0.6, 0.6) + swerve
 	var n := Vector2(-tan_now.y, tan_now.x)
-	var target := t.point_at(ahead) + Vector2(-t.tangent_at(ahead).y, t.tangent_at(ahead).x) * want * t.half_width
+	var target := t.point_at(ahead) + Vector2(-t.tangent_at(ahead).y, t.tangent_at(ahead).x) * want * t.half_width_at(ahead)
 	var to := target - car.global_position
 	var desired := to.angle() + PI / 2.0
 	var diff := wrapf(desired - car.heading, -PI, PI)
