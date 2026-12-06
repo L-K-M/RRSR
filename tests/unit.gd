@@ -641,6 +641,16 @@ func test_landmarks_lean_from_their_base() -> void:
 	check((still * Vector2(7, -40)).is_equal_approx(pos + Vector2(7, -40)), "a landmark under the camera leans")
 
 
+## Big props need more room than one grid cell: two grandstands 64 px apart still overlap.
+func test_crowding_check_reaches_past_one_cell() -> void:
+	var t := Track.new()
+	var grid := {}
+	t._note_prop(grid, Vector2(63.9, 0), 90.0)
+	check(t._crowded(grid, Vector2(128, 0), 90.0), "a grandstand 64 px from another counts as clear")
+	check(not t._crowded(grid, Vector2(140, 0), 90.0), "a grandstand 76 px from another counts as crowded")
+	t.free()
+
+
 ## Most scenery stands near the track, outside the walls, without overlapping; buildings and trees stand up,
 ## and the start straight and sharp bends get grandstands and tyre stacks.
 func test_scenery_stands_near_the_track() -> void:

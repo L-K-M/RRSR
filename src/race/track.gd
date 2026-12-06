@@ -79,6 +79,7 @@ var gate_blocks := 0                 ## ticks a closed gate held somebody up (te
 var elevation: Elevation            ## scenery at a height, in perspective about the camera
 var scenery: Node2D                 ## the world's landmarks (themed_scenery.gd)
 var props: Array[Dictionary] = []   ## placed decoration: {kind, pos, size, height}
+var _largest_prop := 0.0            ## while placing decoration: the biggest prop so far
 
 var _patch_layer: Node2D
 
@@ -1059,10 +1060,13 @@ func _build_trackside(layer: Node2D, kinds: Array, rng: RandomNumberGenerator, g
 		i += int(TYRE_STACK_SPACING / step)
 
 
+## Too close to scenery already placed. The search reaches as many cells as the largest prop placed so far
+## needs: big props must stand further apart than one cell.
 func _crowded(grid: Dictionary, p: Vector2, size: float) -> bool:
 	var cell := Vector2i(floori(p.x / DECOR_CELL), floori(p.y / DECOR_CELL))
-	for dx in range(-1, 2):
-		for dy in range(-1, 2):
+	var reach := ceili((size + _largest_prop) * DECOR_SPACING / DECOR_CELL)
+	for dx in range(-reach, reach + 1):
+		for dy in range(-reach, reach + 1):
 			for other in grid.get(cell + Vector2i(dx, dy), []):
 				if p.distance_to(other.pos) < (size + float(other.size)) * DECOR_SPACING:
 					return true
@@ -1091,11 +1095,16 @@ func _place_prop(layer: Node2D, grid: Dictionary, kind: String, p: Vector2, size
 	layer.add_child(s)
 	if height > 0.0:
 		_raise(s, String(shape[0]), height, size)
+	_note_prop(grid, p, size)
+	props.append({"kind": kind, "pos": p, "size": size, "height": height})
+
+
+func _note_prop(grid: Dictionary, p: Vector2, size: float) -> void:
+	_largest_prop = maxf(_largest_prop, size)
 	var cell := Vector2i(floori(p.x / DECOR_CELL), floori(p.y / DECOR_CELL))
 	if not grid.has(cell):
 		grid[cell] = []
 	grid[cell].append({"pos": p, "size": size})
-	props.append({"kind": kind, "pos": p, "size": size, "height": height})
 
 
 ## Give a ground sprite height: copies of it at rising levels, shaded darker lower down, with the lit top at
