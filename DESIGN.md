@@ -25,6 +25,12 @@ everybody in view. No names, characters, tracks, graphics, sounds or music from 
 
 - Arcade physics with a fixed 60 Hz step: throttle, brake/reverse, speed-dependent steering, lateral grip that
   depends on the surface (asphalt, dirt, grass, snow, ice, shallow water, oil).
+- Drifting: hold the drift control while steering above a minimum speed. The car slides through the bend in
+  that direction, keeping most of its speed; steering into the slide tightens it and steering out widens it,
+  but it always turns its own way. Sparks from the rear wheels show the charge in three tiers (yellow, orange,
+  blue-white); charging is faster when steering into the slide and slower on loose ground. Letting go pays a
+  boost of 0.45, 0.85 or 1.3 s (20% over top speed); braking, slowing down, a hard wall hit or a wreck ends the
+  drift for nothing. Computer drivers in the later cups drift through long bends.
 - **108 cars** (`src/data/cars.gd`): 27 original body styles (hatchback, saloon, pickup, van, muscle car, buggy,
   rally car, wedge, prototype, open wheeler, monster truck, limousine, microcar, banger, streamliner and more),
   four models each, in five classes D, C, B, A, S. Stats come from the class (base speed, acceleration, grip,
@@ -67,7 +73,8 @@ Some circuits add crosswinds or longer low-gravity jumps.
 - Option: split screen (two halves, or four quarters) for players who prefer it.
 - Controllers: any number Godot sees (SDL on desktop, Android's own input on Android), hot-plug, a "press to join"
   screen, per-player device. Two keyboard layouts on desktop. On Android phones, on-screen touch controls for one
-  player (steer, gas, brake, fire front, fire rear), hidden when a controller is in use.
+  player (steer, gas, brake, fire front, fire rear, item, drift), hidden when a controller is in use. Drift is RB
+  on a controller and left or right SHIFT on the two keyboard layouts.
 
 ## Look
 

@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## On-screen controls for the touch player: the left thumb steers by sliding sideways from where it lands,
-## the right thumb has FIRE, MINE, ITEM and BRAKE. The car accelerates by itself unless braking
+## the right thumb has FIRE, MINE, ITEM, DRIFT (hold) and BRAKE. The car accelerates by itself unless braking
 ## (setting "touch_gas"); with that off, a GAS button appears. Hidden while a controller is in use.
 
 const STEER_RANGE := 36.0
@@ -30,6 +30,7 @@ func _layout() -> void:
 		{"role": "fire_front", "label": "FIRE", "pos": Vector2(s.x - 44, s.y - 70), "r": 22.0},
 		{"role": "fire_rear", "label": "MINE", "pos": Vector2(s.x - 96, s.y - 40), "r": 19.0},
 		{"role": "item", "label": "ITEM", "pos": Vector2(s.x - 92, s.y - 92), "r": 15.0},
+		{"role": "drift", "label": "DRIFT", "pos": Vector2(s.x - 148, s.y - 84), "r": 17.0},
 		{"role": "brake", "label": "BRAKE", "pos": Vector2(s.x - 40, s.y - 22), "r": 17.0},
 		{"role": "pause", "label": "II", "pos": Vector2(s.x / 2.0, 14), "r": 11.0},
 	]
@@ -94,6 +95,7 @@ func _apply() -> void:
 			"fire_rear": c.fire_rear = true
 			"item": c.item = true
 			"brake": c.brake = 1.0
+			"drift": c.drift = true
 			"throttle": c.throttle = 1.0
 	if Game.settings.get("touch_gas", true) and c.brake == 0.0:
 		c.throttle = 1.0

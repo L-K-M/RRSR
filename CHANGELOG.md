@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Drifting with a charged boost: hold drift (RB, left or right SHIFT, or the DRIFT
+  touch button) through a bend, watch the sparks heat up, and let go for a boost.
+
 - `scripts/build.sh` finds Godot outside PATH (`GODOT_BIN`, `/Applications/Godot*.app`)
   and `--install android` (or `--install` with `ANDROID_SERIAL` set) installs the
   debug APK on a phone with adb.

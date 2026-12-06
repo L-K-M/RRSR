@@ -16,11 +16,13 @@ Android. See [DESIGN.md](DESIGN.md).
 
 - **Join:** each player presses A/Start on a controller, SPACE (WASD keys) or ENTER (arrow keys), or taps the
   screen on a phone or tablet. Up to four players; computer drivers fill the field.
-- **Controllers:** left stick or D-pad steers, RT or A accelerates, LT or B brakes/reverses, X or RB fires a
-  rocket, LB drops a mine (or oil), Y uses the item (boost, seeker rocket), Start pauses.
-- **Keyboard 1:** W/S gas and brake, A/D steer, SPACE fire, C mine, V item, ESC pause.
-- **Keyboard 2:** arrow keys, L fire, K mine, J item, P pause.
-- **Touch:** slide the left thumb sideways to steer, buttons on the right for FIRE, MINE, ITEM and BRAKE; the car
+- **Controllers:** left stick or D-pad steers, RT or A accelerates, LT or B brakes/reverses, X fires a
+  rocket, LB drops a mine (or oil), Y uses the item (boost, seeker rocket), RB drifts, Start pauses.
+- **Keyboard 1:** W/S gas and brake, A/D steer, SPACE fire, C mine, V item, left SHIFT drift, ESC pause.
+- **Keyboard 2:** arrow keys, L fire, K mine, J item, right SHIFT drift, P pause.
+- **Drifting:** hold drift while steering at speed to slide through a bend. Sparks turn yellow, orange, then
+  blue-white the longer you hold the slide; let go for a short boost. Braking or hitting a wall loses it.
+- **Touch:** slide the left thumb sideways to steer, buttons on the right for FIRE, MINE, ITEM, DRIFT and BRAKE; the car
   accelerates by itself (OPTIONS > TOUCH AUTO GAS). Android's Back gesture pauses.
 - **Cups:** Horizon, Mythic, Wild Scale and Hyperspace each contain four different races. Every player races all
   four rounds; the most points wins. Quick Race lets you select any circuit.

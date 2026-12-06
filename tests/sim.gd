@@ -29,12 +29,25 @@ func _next() -> void:
 		return
 	Game.humans.clear()
 	Game.start_quick(tracks[current])
+	# Race each track against computer drivers as good as in the cup it belongs to (quick races use the first
+	# cup's), so the faster, drifting drivers of the later cups are covered too.
+	var lift := _cup_skill(tracks[current]) - float(Catalog.SERIES[0].skill)
+	for d in Game.field:
+		if not d.human:
+			d.skill += lift
 	race = Race.new()
 	race.headless = true
 	add_child(race)
 	race.setup(tracks[current], Game.grid_order(), LAPS)
 	stats = {"wrecks": 0, "splash": 0}
 	race.cars.map(func(c): c.wrecked.connect(func(_a, _b): stats.wrecks += 1))
+
+
+func _cup_skill(track_id: String) -> float:
+	for cup in Catalog.SERIES:
+		if track_id in cup.tracks:
+			return float(cup.skill)
+	return float(Catalog.SERIES[0].skill)
 
 
 func _physics_process(_dt: float) -> void:
@@ -57,7 +70,8 @@ func _report() -> void:
 	var times := race.finish_order.map(func(c): return "%.1f" % c.finish_time)
 	var best := race.cars.map(func(c): return c.best_lap).filter(func(x): return x > 0.0)
 	best.sort()
-	print("     %s: train_hits=%d gate_block_ticks=%d" % [t, race.track.train_hits, race.track.gate_blocks])
+	var drifts: int = race.cars.reduce(func(n, c): return n + c.drift_boosts, 0)
+	print("     %s: train_hits=%d gate_block_ticks=%d drift_boosts=%d" % [t, race.track.train_hits, race.track.gate_blocks, drifts])
 	print("%s %s: length=%d finished=%d/%d clock=%.1f best_lap=%s wrecks=%d times=%s" % [
 		"OK  " if ok else "FAIL", t, int(race.track.length), finished, race.cars.size(), race.clock,
 		"%.2f" % best[0] if not best.is_empty() else "-", stats.wrecks, ",".join(times)])
