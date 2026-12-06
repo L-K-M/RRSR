@@ -5,17 +5,19 @@ extends Node2D
 
 enum Kind { PUFF, BOOM, DEBRIS }
 
-const MAX_PARTICLES := 600
+const MAX_PARTICLES := 800
 const ALPHA_STEPS := 8.0
 const DUST_SPEED_REF := 260.0
 const DUST_SLIDE_REF := 130.0
 const LOOSE_SURFACES := ["dirt", "sand", "grass", "snow", "packed_snow"]
+## Tints over the mid-grey puff sprite, so they are brighter than the dust should look: sunlit clouds read
+## lighter than the ground they come from.
 const DUST_COLORS := {
-	"dirt": Color("c69a67"),
-	"sand": Color("e2c47e"),
-	"grass": Color("aaa06a"),
-	"snow": Color("eef4f6"),
-	"packed_snow": Color("d8e4ea"),
+	"dirt": Color(1.3, 1.08, 0.82),
+	"sand": Color(1.36, 1.24, 0.96),
+	"grass": Color(1.12, 1.08, 0.84),
+	"snow": Color(1.36, 1.38, 1.4),
+	"packed_snow": Color(1.28, 1.32, 1.36),
 }
 const CONCRETE_DUST := Color("a9a49a")
 const SMOKE := Color(0.16, 0.15, 0.15, 0.72)
@@ -115,11 +117,11 @@ func dust(pos: Vector2, forward: Vector2, velocity: Vector2, car_size: Vector2, 
 	if intensity <= 0.05:
 		return
 	var color: Color = dust_color(surface)
-	color.a = rng.randf_range(0.56, 0.72)
+	color.a = rng.randf_range(0.62, 0.8)
 	var side := forward.orthogonal()
 	var rear := pos - forward * car_size.y * 0.48
 	for sign_side in [-1.0, 1.0]:
-		var count: int = 1 + (1 if rng.randf() < intensity * 0.75 else 0)
+		var count: int = 1 + (1 if rng.randf() < intensity else 0) + (1 if rng.randf() < slide_k else 0)
 		for n in count:
 			var origin: Vector2 = rear + side * car_size.x * 0.32 * float(sign_side)
 			origin += forward * rng.randf_range(-2.0, 2.0) + side * rng.randf_range(-1.5, 1.5)
@@ -127,7 +129,7 @@ func dust(pos: Vector2, forward: Vector2, velocity: Vector2, car_size: Vector2, 
 			drift += -forward * rng.randf_range(6.0, 22.0) + side * rng.randf_range(-18.0, 18.0)
 			var life := rng.randf_range(1.5, 2.55) + intensity * 0.4
 			var size0 := rng.randf_range(4.5, 7.5) * (0.75 + intensity * 0.65)
-			var size1 := size0 * rng.randf_range(2.6, 3.6) + slide_k * 6.0
+			var size1 := size0 * rng.randf_range(3.2, 4.4) + slide_k * 8.0
 			spawn(Kind.PUFF, origin, drift, life, size0, size1, color, rng.randf_range(1.05, 1.6))
 
 

@@ -17,7 +17,8 @@ var humans: Array[Car] = []
 var ai := {}                     ## Car -> AIDriver
 var weapons: Array[Weapon] = []
 var pickups: Node2D
-var particles: ParticleFx
+var particles: ParticleFx        ## ground effects under the cars: dust
+var particles_air: ParticleFx    ## over the cars: explosions, smoke, debris
 var camera: RaceCamera
 var hud: Node
 var state := "countdown"         ## countdown, racing, done
@@ -33,6 +34,7 @@ var effects_enabled := true:
 		effects_enabled = value
 		if particles != null:
 			particles.active = value
+			particles_air.active = value
 
 var _car_layer: Node2D
 var _weapon_layer: Node2D
@@ -59,12 +61,16 @@ func setup(track_id: String, order: Array[Driver], lap_count: int) -> void:
 	_weapon_layer = Node2D.new()
 	_car_layer = Node2D.new()
 	particles = ParticleFx.new()
+	particles_air = ParticleFx.new()
+	particles_air.rng.seed = particles.rng.seed + 1
 	if headless:
 		effects_enabled = false
 	particles.active = effects_enabled
+	particles_air.active = effects_enabled
 	world.add_child(particles)     # after the road, before weapons and cars
 	world.add_child(_weapon_layer)
 	world.add_child(_car_layer)
+	world.add_child(particles_air)
 	for i in order.size():
 		var d := order[i]
 		var car := Car.new()
@@ -269,7 +275,7 @@ func spawn_weapon(car: Car, kind: String) -> void:
 
 
 func explode(pos: Vector2, radius: float, dmg: float, by: Car, spin: bool) -> void:
-	particles.explosion(pos)
+	particles_air.explosion(pos)
 	_sound("boom", pos)
 	for car in cars:
 		if not car.active() or car.airborne > 0.0:
@@ -288,7 +294,7 @@ func explode(pos: Vector2, radius: float, dmg: float, by: Car, spin: bool) -> vo
 
 
 func puff(pos: Vector2, c: Color) -> void:
-	particles.puff(pos, c)
+	particles_air.puff(pos, c)
 
 
 func dust(pos: Vector2, forward: Vector2, velocity: Vector2, size: Vector2, surface: String) -> void:
@@ -300,15 +306,16 @@ func landing(pos: Vector2, velocity: Vector2, surface: String) -> void:
 
 
 func impact(pos: Vector2, normal: Vector2, strength: float, surface: String) -> void:
-	particles.impact(pos, normal, strength, surface)
+	particles_air.impact(pos, normal, strength, surface)
 
 
 func _step_fx(dt: float) -> void:
 	particles.step(dt)
+	particles_air.step(dt)
 
 
 func _on_wrecked(car: Car, by: Car) -> void:
-	particles.wreck(car.global_position, car.velocity)
+	particles_air.wreck(car.global_position, car.velocity)
 	_sound("splash" if car.surface == "gap" else "wreck", car.global_position)
 	if car.driver.human:
 		Devices.rumble(car.driver.device, 0.8, 1.0, 0.6)
