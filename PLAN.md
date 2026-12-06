@@ -13,6 +13,8 @@ specification, README.md covers controls and builds, and this file tracks the wo
   original code-drawn scenery; some have crosswinds, longer jumps, oversized props or miniature scenery.
 - Drifting with a charged boost (hold drift through a bend, sparks show three tiers, let go to boost). Computer
   drivers in the later three cups drift too. Not yet tuned by hand on real controllers or touch.
+- Loose surfaces now raise dense batched dust clouds with surface colours, landing and impact bursts, wreck
+  debris and smoke, a 600-particle cap, and regression tests for replay determinism.
 - The 2026-12-05 notes below are historical and describe the earlier three-track build.
 
 ## Status (2026-12-05)

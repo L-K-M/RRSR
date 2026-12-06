@@ -81,8 +81,12 @@ Some circuits add crosswinds or longer low-gravity jumps.
 - Low internal resolution (640×360, width grows with wider screens), integer-friendly upscale, chunky pixels.
 - 16-bit pixel art: limited palettes per theme, 1-pixel dark outlines on sprites, light from the top-left,
   top-down orthographic view. Cars are drawn once facing up and rotated in the low-resolution view.
-- Tall scenery shifts subtly with the camera above a fixed ground shadow. Loose surfaces throw up expanding,
-  lingering clouds behind the cars.
+- Tall scenery shifts subtly with the camera above a fixed ground shadow. Loose surfaces throw up dense,
+  expanding clouds from both rear wheels, coloured by surface and scaled by speed and sideways sliding.
+  The clouds inherit the car's velocity, hang in the air for 1.5 to 3 seconds, and sit above the road but
+  below the cars, so a pack on dirt leaves a wall of dust. Landing a jump or hitting a wall hard bursts dust;
+  wrecks throw debris and smoke. Effects stay chunky and quantised, draw in one batch under a hard cap, and
+  use their own random stream so race replays stay identical.
 - Art comes from Codex image generation, then a script cuts out, scales down and quantises it to the palette so
   every sprite has the same pixel size. Prompts never name an existing game; they describe our own designs.
 - Sound effects from CC0 sources; music from public-domain or CC-BY tracker modules (credited), or none.

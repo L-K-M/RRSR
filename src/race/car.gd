@@ -29,6 +29,10 @@ const DRIFT_BOOSTS: Array[float] = [0.45, 0.85, 1.3]    ## boost seconds for eac
 const DRIFT_BOOST_SPEED := 1.2
 const DRIFT_SLIP := 0.38          ## radians the body turns into the slide (drawn only)
 const DRIFT_HOP := 0.12
+const DUST_MIN_SPEED := 45.0
+const DUST_INTERVAL_SLOW := 0.16
+const DUST_INTERVAL_FAST := 0.06
+const IMPACT_FX_SPEED := 110.0
 
 var driver: Driver
 var race: Node            ## Race (untyped to avoid a cycle)
@@ -349,6 +353,8 @@ func _hit_wall(n: Vector2) -> void:
 		end_drift(false)
 		take_damage((impact - 70.0) * 0.09, null)
 		bumped.emit(self, impact)
+	if impact > IMPACT_FX_SPEED and race != null:
+		race.impact(global_position, n, impact, surface)
 	# Glancing hits turn the car along the wall a little.
 	var along := n.orthogonal()
 	if along.dot(forward()) < 0.0:
@@ -468,6 +474,9 @@ func _land() -> void:
 	body.scale = shadow.scale
 	if track.is_gap(offset, lateral):
 		_splash()
+		return
+	if race != null:
+		race.landing(global_position, velocity, track.surface_at(global_position, offset, lateral))
 
 
 func _splash() -> void:
@@ -557,11 +566,13 @@ func _update_visuals(dt: float) -> void:
 	shadow.rotation = slip
 	sparks.rotation = slip
 	sparks.queue_redraw()
-	if airborne <= 0.0 and surface in ["dirt", "sand", "grass", "snow", "packed_snow"] and velocity.length() > 45.0:
+	if airborne <= 0.0 and ParticleFx.loose(surface) and velocity.length() > DUST_MIN_SPEED:
 		dust_timer -= dt
 		if dust_timer <= 0.0:
-			dust_timer = lerpf(0.12, 0.065, clampf(velocity.length() / max_speed, 0.0, 1.0))
-			race.dust(global_position, forward(), velocity, size, surface)
+			var fwd := forward()
+			var intensity := ParticleFx.dust_intensity(fwd, velocity)
+			dust_timer = lerpf(DUST_INTERVAL_SLOW, DUST_INTERVAL_FAST, intensity)
+			race.dust(global_position, fwd, velocity, size, surface)
 	else:
 		dust_timer = 0.0
 	if damage > 60.0:
