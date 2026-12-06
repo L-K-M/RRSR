@@ -248,6 +248,37 @@ func test_eight_human_grid_places_every_car_on_road() -> void:
 	_drop(r)
 
 
+## A full nine-car grid faces along the road at each slot, and even nine of the longest cars do not overlap,
+## on every track. (Every car used to face the start line's heading, so the back rows of the grid pointed
+## across a nearby bend.)
+func test_full_grid_faces_the_road_without_overlaps() -> void:
+	var longest := ""
+	for id in Cars.ids():
+		if longest == "" or Cars.get_car(id).size.y > Cars.get_car(longest).size.y:
+			longest = id
+	for track_id in Catalog.all_tracks():
+		Game.humans.clear()
+		for i in 8:
+			_human("joy:%d" % i)
+		Game.start_quick(track_id)
+		for d in Game.field:
+			d.model = longest
+		var r := Race.new()
+		r.headless = true
+		add_child(r)
+		r.setup(track_id, Game.grid_order(), 1)
+		var boxes: Array[PackedVector2Array] = []
+		for c in r.cars:
+			var off := rad_to_deg(absf(angle_difference(c.rotation, r.track.heading_at(c.offset))))
+			check(off < 12.0, "%s: a grid car starts %.0f degrees off the road" % [track_id, off])
+			var half := c.size * Vector2(0.9, 0.92) * 0.5
+			boxes.append(c.global_transform * PackedVector2Array([-half, Vector2(half.x, -half.y), half, Vector2(-half.x, half.y)]))
+		for i in boxes.size():
+			for j in range(i + 1, boxes.size()):
+				check(Geometry2D.intersect_polygons(boxes[i], boxes[j]).is_empty(), "%s: grid slots %d and %d overlap" % [track_id, i, j])
+		_drop(r)
+
+
 # --- Input --------------------------------------------------------------------
 
 ## A pad that comes back with a new id (or a spare pad) takes over for the player whose pad is gone.

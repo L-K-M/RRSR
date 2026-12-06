@@ -100,7 +100,7 @@ func _draw_screen(size: Vector2) -> void:
 		var c := Cars.get_car(id)
 		UI.text(self, r.position + Vector2(8, 14), d.label(), UI.S, d.color)
 		UI.text(self, r.position + Vector2(0, 14), "%d/%d  " % [p.sel + 1, p.list.size()], UI.S, UI.DIM, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x)
-		var compact := r.size.y < 200.0
+		var compact := panels.size() > 4   # two rows of panels: see Shop._compact
 		if compact:
 			var box := Vector2(58, 64)
 			CarCard.sprite(self, id, d.color, r.position + Vector2(35, 58), CarCard.fit(id, box, 2))

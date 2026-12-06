@@ -347,14 +347,34 @@ func tick(dt: float) -> void:
 
 
 ## Grid slot `i` (0 = pole): two columns behind the start line.
+## How far behind the start line grid slot `i` is (negative), in two staggered columns. The spacing is
+## measured along each column's own lane: on the inside of a bend the lane is shorter than the centre line,
+## and spacing by the centre line put long cars on top of each other there.
+func grid_offset(i: int) -> float:
+	var want := 28.0 + (i / 2) * GRID_ROW_SPACING + (i % 2) * 14.0
+	var side := _grid_side(i)
+	var o := 0.0
+	var walked := 0.0
+	var prev := _grid_lane(o, side)
+	while walked < want:
+		o -= 2.0
+		var p := _grid_lane(o, side)
+		walked += p.distance_to(prev)
+		prev = p
+	return o
+
+
 func grid_slot(i: int) -> Vector2:
-	var row := i / 2
-	var col := i % 2
-	var o := -28.0 - row * GRID_ROW_SPACING - col * 14.0
-	var c := point_at(o)
+	return _grid_lane(grid_offset(i), _grid_side(i))
+
+
+static func _grid_side(i: int) -> float:
+	return 1.0 if i % 2 == 0 else -1.0
+
+
+func _grid_lane(o: float, side: float) -> Vector2:
 	var t := tangent_at(o)
-	var right := Vector2(-t.y, t.x)
-	return c + right * (half_width_at(o) * 0.45) * (1.0 if col == 0 else -1.0)
+	return point_at(o) + Vector2(-t.y, t.x) * side * half_width_at(o) * 0.45
 
 
 # --- Building -------------------------------------------------------------

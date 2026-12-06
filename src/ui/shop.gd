@@ -5,7 +5,7 @@ extends Screen
 
 var panels: Array[Dictionary] = []   ## {driver, sel, ready, msg, msg_t, browse, bsel}
 
-const COMPACT_ROWS := 6
+const COMPACT_ROWS := 6   ## at least this many rows show in a compact panel; taller panels show more
 
 
 func _enter() -> void:
@@ -132,9 +132,10 @@ func _on_tap(pos: Vector2) -> void:
 		var rows := _rows_for(p.driver)
 		var compact := _compact(r)
 		var row_h := 12.0 if compact else 15.0
-		var first := _first_visible_row(p, rows, compact)
+		var visible := _visible_rows(r, rows)
+		var first := _first_visible_row(p, rows, visible)
 		var local_row := int((pos.y - r.position.y - (38.0 if compact else 40.0)) / row_h)
-		if local_row < 0 or local_row >= mini(rows.size() - first, COMPACT_ROWS if compact else rows.size()):
+		if local_row < 0 or local_row >= mini(rows.size() - first, visible):
 			return
 		var row := first + local_row
 		if p.ready:
@@ -214,14 +215,22 @@ func _panel_rect(i: int) -> Rect2:
 	return player_panel_rect(i, maxi(panels.size(), 1), 40.0, get_viewport_rect().size.y - 20.0)
 
 
-func _compact(r: Rect2) -> bool:
-	return r.size.y < 200.0
+## Two rows of panels (five or more players) use the compact layout: the full one needs about 270 px of height,
+## more than a panel in two rows gets even on a 4:3 screen.
+func _compact(_r: Rect2) -> bool:
+	return panels.size() > 4
 
 
-func _first_visible_row(p: Dictionary, rows: Array, compact: bool) -> int:
-	if not compact:
-		return 0
-	return clampi(p.sel - 2, 0, maxi(rows.size() - COMPACT_ROWS, 0))
+## How many rows of the list fit: all of them in the full layout, as many as the panel's height allows in the
+## compact one.
+func _visible_rows(r: Rect2, rows: Array) -> int:
+	if not _compact(r):
+		return rows.size()
+	return maxi(COMPACT_ROWS, int((r.size.y - 38.0 - 24.0) / 12.0))
+
+
+func _first_visible_row(p: Dictionary, rows: Array, visible: int) -> int:
+	return clampi(p.sel - 2, 0, maxi(rows.size() - visible, 0))
 
 
 func _draw_screen(size: Vector2) -> void:
@@ -246,8 +255,9 @@ func _draw_screen(size: Vector2) -> void:
 			continue
 		var rows := _rows_for(d)
 		var row_h := 12.0 if compact else 15.0
-		var first := _first_visible_row(p, rows, compact)
-		var last := mini(first + (COMPACT_ROWS if compact else rows.size()), rows.size())
+		var visible := _visible_rows(r, rows)
+		var first := _first_visible_row(p, rows, visible)
+		var last := mini(first + visible, rows.size())
 		var y := r.position.y + (38.0 if compact else 40.0)
 		for j in range(first, last):
 			var row: Dictionary = rows[j]
