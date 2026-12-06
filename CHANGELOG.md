@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Scenery has height: buildings show their walls, trees their crowns, and
+  both lean away from the camera as it passes; landmarks lean too, and the
+  sky under the cloud roads drifts behind them. Scenery is denser and closer
+  to the track, with grandstands at the start and tyre stacks at sharp bends.
 - Cars can leave the road: the walls stand back from the verge where there is
   room, and the runoff slows every car (off-road cars less). Ten tracks have
   new dirt or sand sections, some only on the inside line of a bend.

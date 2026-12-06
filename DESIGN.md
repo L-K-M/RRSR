@@ -78,9 +78,12 @@ Some circuits add crosswinds or longer low-gravity jumps.
 
 - Low internal resolution (640×360, width grows with wider screens), integer-friendly upscale, chunky pixels.
 - 16-bit pixel art: limited palettes per theme, 1-pixel dark outlines on sprites, light from the top-left,
-  top-down orthographic view. Cars are drawn once facing up and rotated in the low-resolution view.
-- Tall scenery shifts subtly with the camera above a fixed ground shadow. Loose surfaces throw up expanding,
-  lingering clouds behind the cars.
+  top-down view. Cars are drawn once facing up and rotated in the low-resolution view.
+- Scenery has height, in perspective about the camera centre: buildings, stacks and trees are stacked, shaded
+  slices, so their walls show and they lean away from the middle of the screen as the camera passes, over the
+  cars behind them. Side-on landmarks lean about their base, and the sky under the roads in the clouds drifts
+  behind them. Most scenery stands close to the track, with grandstands along the start and tyre stacks outside
+  sharp bends. Loose surfaces throw up expanding, lingering clouds behind the cars.
 - Art comes from Codex image generation, then a script cuts out, scales down and quantises it to the palette so
   every sprite has the same pixel size. Prompts never name an existing game; they describe our own designs.
 - Sound effects from CC0 sources; music from public-domain or CC-BY tracker modules (credited), or none.

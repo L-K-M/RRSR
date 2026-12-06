@@ -13,6 +13,8 @@ specification, README.md covers controls and builds, and this file tracks the wo
   original code-drawn scenery; some have crosswinds, longer jumps, oversized props or miniature scenery.
 - Cars can leave the road into a runoff before the walls, at a speed penalty. Ten tracks have one or two unpaved
   sections: across the whole road, or only on the inside line of a bend.
+- Scenery stands up in perspective (walls, tree crowns, leaning landmarks, a sky that drifts under the cloud
+  roads) and clusters near the track, about 1.4 times as dense, with grandstands and tyre stacks.
 - The 2026-12-05 notes below are historical and describe the earlier three-track build.
 
 ## Status (2026-12-05)

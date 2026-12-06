@@ -14,6 +14,23 @@ const WALL_SLOPE := 0.7         ## how quickly a wall may swing in or out along 
 const WALL_CELL_BUFFER := 24.0  ## a wall stays this much nearer its own road than any other part of the track
 const FEATURE_GUARD := 70.0     ## walls hug the verge this far around gaps, gates and level crossings
 const SIDE_SECTION_GROW := 0.25  ## a one-sided section grows to full cover over this share of its length
+## Scenery. Shapes and heights (a share of the prop's size) for props that stand up; the rest lie flat.
+const PROP_SHAPES := {"house": ["box", 0.5], "shed": ["box", 0.45], "stand": ["box", 0.3], "tyres": ["box", 0.7],
+	"drums": ["box", 0.8], "cactus": ["box", 0.9], "pine": ["cone", 1.0], "snowpine": ["cone", 1.0],
+	"cones": ["cone", 0.8], "rock": ["lump", 0.4], "bush": ["lump", 0.45], "tree": ["crown", 0.85],
+	"palm": ["crown", 1.0]}
+const PROP_SLICE := 3.0          ## height between stacked slices
+const PROP_MAX_SLICES := 12
+const PROP_BASE_SHADE := 0.42    ## the lowest slice; the top is fully lit
+const SUN_SHADOW := Vector2(0.35, 0.5)  ## shadow offset per unit of height
+const DECOR_DENSITY := 1.4       ## times each track's decor count
+const DECOR_NEAR_SHARE := 0.75   ## share of the scattered scenery placed near the walls
+const DECOR_NEAR_BAND := 280.0   ## how far beyond the walls "near" reaches
+const DECOR_CLEARANCE := 12.0    ## gap between a wall and the nearest scenery
+const DECOR_CELL := 64.0
+const DECOR_SPACING := 0.4       ## props keep this share of their summed sizes apart
+const TYRE_STACK_TURN := 0.004   ## bends sharper than this (radians per unit) get tyre stacks outside
+const TYRE_STACK_SPACING := 260.0
 const OFF_TRACK_SPEED := 0.62
 const OFF_TRACK_SPEED_OFFROAD := 0.8
 const OFF_TRACK_DRAG := 130.0
@@ -59,7 +76,9 @@ var cars: Array = []                 ## set by the race; trains need to know who
 var time := 0.0
 var train_hits := 0                  ## for tests
 var gate_blocks := 0                 ## ticks a closed gate held somebody up (tests)
-var tall_props: Array[Dictionary] = [] ## artwork moves; the shadow stays at ground level
+var elevation: Elevation            ## scenery at a height, in perspective about the camera
+var scenery: Node2D                 ## the world's landmarks (themed_scenery.gd)
+var props: Array[Dictionary] = []   ## placed decoration: {kind, pos, size, height}
 
 var _patch_layer: Node2D
 
@@ -114,7 +133,9 @@ func build(d: Dictionary) -> void:
 					"speed": float(f.get("speed", 260.0)), "cars": int(f.get("cars", 3)), "head": -INF, "hit": {}})
 	_compute_walls()
 	_build_ground()
-	var scenery := preload("res://src/race/themed_scenery.gd").new()
+	elevation = Elevation.new()
+	add_child(elevation)
+	scenery = preload("res://src/race/themed_scenery.gd").new()
 	scenery.setup(self)
 	add_child(scenery)
 	_build_road()
@@ -969,50 +990,156 @@ func _build_decor() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(dec.get("seed", 1))
 	var kinds: Array = dec.get("props", ["tree"])
-	var count := int(dec.get("count", 120))
+	var count := int(int(dec.get("count", 120)) * DECOR_DENSITY)
 	var theme: String = data.get("theme", "")
 	if theme in ["heaven", "sci_fi"]:
 		count = 0
 	elif theme in ["tiny", "toys"]:
 		count = mini(count, 30)
 		kinds = ["drums", "cones"]
-	var placed := 0
-	var tries := 0
 	var layer := Node2D.new()
 	add_child(layer)
+	var grid := {}
+	if count > 0:
+		_build_trackside(layer, kinds, rng, grid, float(dec.get("scale", 1.0)))
+	var placed := 0
+	var tries := 0
 	while placed < count and tries < count * 30:
 		tries += 1
-		var p := Vector2(rng.randf_range(bounds.position.x, bounds.end.x), rng.randf_range(bounds.position.y, bounds.end.y))
 		var kind: String = kinds[rng.randi() % kinds.size()]
 		var size := float(Art.PROP_SIZE.get(kind, 28)) * rng.randf_range(0.85, 1.2) * float(dec.get("scale", 1.0))
-		if inside_walls(p, -(12.0 + size * 0.5)):
+		var p: Vector2
+		if rng.randf() < DECOR_NEAR_SHARE:
+			# Most scenery stands near the track, where the camera looks; squaring the distance clusters it there.
+			var o := rng.randf() * length
+			var side := 1.0 if rng.randf() < 0.5 else -1.0
+			var away := edge_reach(o, side) + DECOR_CLEARANCE + size * 0.5 + pow(rng.randf(), 2.0) * DECOR_NEAR_BAND
+			p = point_at(o) + right_at(o) * side * away
+		else:
+			p = Vector2(rng.randf_range(bounds.position.x, bounds.end.x), rng.randf_range(bounds.position.y, bounds.end.y))
+		if inside_walls(p, -(DECOR_CLEARANCE + size * 0.5)) or _crowded(grid, p, size):
 			continue
-		var s := Sprite2D.new()
-		s.texture = Art.tex(kind)
-		s.position = p
+		var turn := rng.randf() * TAU
 		if kind in ["house", "shed", "stand"]:
 			# Buildings line up with the nearest stretch of road.
-			var o := curve.get_closest_offset(p)
-			s.rotation = tangent_at(o).angle() + (PI if rng.randf() < 0.5 else 0.0)
-		elif kind in ["tree", "pine", "snowpine", "bush", "rock", "tyres", "cactus", "drums", "cones"]:
-			s.rotation = rng.randf() * TAU
-		var k := size / maxf(s.texture.get_size().x, s.texture.get_size().y)
-		s.scale = Vector2(k, k)
-		if kind in ["tree", "pine", "snowpine", "cactus", "house", "shed", "stand"]:
-			var shadow := Sprite2D.new()
-			shadow.texture = s.texture
-			shadow.position = p + Vector2(3, 4)
-			shadow.rotation = s.rotation
-			shadow.scale = s.scale
-			shadow.modulate = Color(0.05, 0.04, 0.03, 0.26)
-			layer.add_child(shadow)
-			tall_props.append({"node": s, "base": p, "height": size * 0.24})
-		layer.add_child(s)
+			turn = tangent_at(curve.get_closest_offset(p)).angle() + (PI if rng.randf() < 0.5 else 0.0)
+		_place_prop(layer, grid, kind, p, size, turn)
 		placed += 1
 
 
+## Trackside dressing: grandstands along the start straight and tyre stacks round the outside of sharp bends.
+func _build_trackside(layer: Node2D, kinds: Array, rng: RandomNumberGenerator, grid: Dictionary, scale_k: float) -> void:
+	if "stand" in kinds:
+		for spot in [[-90.0, 1.0], [-90.0, -1.0], [110.0, 1.0], [110.0, -1.0]]:
+			var o := fposmod(float(spot[0]), length)
+			var side: float = spot[1]
+			var size := float(Art.PROP_SIZE.stand) * scale_k
+			var p := point_at(o) + right_at(o) * side * (edge_reach(o, side) + DECOR_CLEARANCE + size * 0.3)
+			if not _crowded(grid, p, size):
+				_place_prop(layer, grid, "stand", p, size, tangent_at(o).angle())
+	if not "tyres" in kinds:
+		return
+	var n := centre.size()
+	var step := length / n
+	var i := 0
+	while i < n:
+		var bend := normals[(i - 3 + n) % n].angle_to(normals[(i + 3) % n]) / (6.0 * step)
+		if absf(bend) < TYRE_STACK_TURN:
+			i += 1
+			continue
+		# The outside of the bend, where a car that misses it ends up.
+		var o := float(i) * step
+		var side := -signf(bend)
+		for k in 3:
+			var ok := o + (k - 1) * 22.0
+			var size := float(Art.PROP_SIZE.tyres) * rng.randf_range(0.9, 1.15) * scale_k
+			var p := point_at(ok) + right_at(ok) * side * (edge_reach(ok, side) + DECOR_CLEARANCE + size * 0.5)
+			if not _crowded(grid, p, size):
+				_place_prop(layer, grid, "tyres", p, size, rng.randf() * TAU)
+		i += int(TYRE_STACK_SPACING / step)
+
+
+func _crowded(grid: Dictionary, p: Vector2, size: float) -> bool:
+	var cell := Vector2i(floori(p.x / DECOR_CELL), floori(p.y / DECOR_CELL))
+	for dx in range(-1, 2):
+		for dy in range(-1, 2):
+			for other in grid.get(cell + Vector2i(dx, dy), []):
+				if p.distance_to(other.pos) < (size + float(other.size)) * DECOR_SPACING:
+					return true
+	return false
+
+
+func _place_prop(layer: Node2D, grid: Dictionary, kind: String, p: Vector2, size: float, turn: float) -> void:
+	var tex: Texture2D = Art.tex(kind)
+	var k := size / maxf(tex.get_size().x, tex.get_size().y)
+	var shape: Array = PROP_SHAPES.get(kind, [])
+	var height := size * float(shape[1]) if not shape.is_empty() else 0.0
+	if height > 0.0:
+		# The shadow falls away from the sun, longer for taller things.
+		var shadow := Sprite2D.new()
+		shadow.texture = tex
+		shadow.position = p + SUN_SHADOW * height
+		shadow.rotation = turn
+		shadow.scale = Vector2(k, k)
+		shadow.modulate = Color(0.05, 0.04, 0.03, 0.26)
+		layer.add_child(shadow)
+	var s := Sprite2D.new()
+	s.texture = tex
+	s.position = p
+	s.rotation = turn
+	s.scale = Vector2(k, k)
+	layer.add_child(s)
+	if height > 0.0:
+		_raise(s, String(shape[0]), height, size)
+	var cell := Vector2i(floori(p.x / DECOR_CELL), floori(p.y / DECOR_CELL))
+	if not grid.has(cell):
+		grid[cell] = []
+	grid[cell].append({"pos": p, "size": size})
+	props.append({"kind": kind, "pos": p, "size": size, "height": height})
+
+
+## Give a ground sprite height: copies of it at rising levels, shaded darker lower down, with the lit top at
+## `height`. box: straight walls (buildings, stacks); cone: narrowing to the top (pines, cones); lump: a low
+## rounded heap (rocks, bushes); crown: a trunk under a canopy (trees, palms).
+func _raise(ground: Sprite2D, shape: String, height: float, size: float) -> void:
+	var slices := clampi(ceili(height / PROP_SLICE), 1, PROP_MAX_SLICES)
+	ground.modulate = Color(PROP_BASE_SHADE, PROP_BASE_SHADE, PROP_BASE_SHADE)
+	for j in range(1, slices + 1):
+		var t := float(j) / slices
+		var z := height * t
+		var shade := lerpf(PROP_BASE_SHADE, 1.0, t) if j < slices else 1.0
+		var spread := 1.0
+		match shape:
+			"cone":
+				spread = lerpf(1.0, 0.3, t)
+			"lump":
+				spread = lerpf(1.0, 0.7, t)
+			"crown":
+				if t < 0.5:
+					var trunk := Polygon2D.new()
+					trunk.polygon = _disc(size * 0.09)
+					trunk.position = ground.position
+					trunk.color = Color("4a3524").darkened(0.5 * (1.0 - t))
+					elevation.level(z).add_child(trunk)
+					continue
+				spread = lerpf(0.75, 1.0, (t - 0.5) * 2.0)
+		var s := Sprite2D.new()
+		s.texture = ground.texture
+		s.position = ground.position
+		s.rotation = ground.rotation
+		s.scale = ground.scale * spread
+		s.modulate = Color(shade, shade, shade)
+		elevation.level(z).add_child(s)
+
+
+static func _disc(r: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for a in 8:
+		out.append(Vector2.from_angle(TAU * a / 8.0) * r)
+	return out
+
+
+## Called every frame with the camera centre: scenery at a height is drawn in perspective from there.
 func update_prop_depth(camera_position: Vector2) -> void:
-	for prop in tall_props:
-		var node: Sprite2D = prop.node
-		var base: Vector2 = prop.base
-		node.position = base + ((base - camera_position) * 0.035).limit_length(prop.height)
+	elevation.set_camera(camera_position)
+	scenery.call("set_camera", camera_position)

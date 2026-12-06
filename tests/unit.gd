@@ -610,18 +610,62 @@ func test_world_physics_changes_are_track_specific() -> void:
 	t.free()
 
 
-func test_tall_scenery_parallax_is_bounded() -> void:
+## Scenery at a height is drawn in perspective about the camera centre: it leans away from the middle of the
+## screen, further the taller it is; nothing moves on the ground or at the centre.
+func test_elevation_perspective() -> void:
+	var c := Vector2(500, 300)
+	var p := Vector2(800, 300)
+	check(Elevation.project(p, 0.0, c).is_equal_approx(p), "the ground moves")
+	check(Elevation.project(c, 40.0, c).is_equal_approx(c), "the camera centre moves")
+	var low := Elevation.project(p, 10.0, c)
+	var high := Elevation.project(p, 40.0, c)
+	check(low.x > p.x and high.x > low.x, "taller scenery does not lean further from the camera")
+	check(Elevation.project(p, -300.0, c).x < p.x, "scenery below the ground does not drift behind")
+	var e := Elevation.new()
+	var node := e.level(40.0)
+	e.set_camera(c)
+	check((node.transform * p).is_equal_approx(high), "a level's transform is not the projection")
+	check(e.level(40.2) == node, "nearby heights do not share a level")
+	check(node.z_index > 0 and e.level(-300.0).z_index == 0, "levels above the ground do not draw over cars")
+	e.free()
+
+
+## Upright landmarks keep their base line and lean their top away from the camera.
+func test_landmarks_lean_from_their_base() -> void:
+	var scenery := preload("res://src/race/themed_scenery.gd")
+	var pos := Vector2(1000, 500)
+	var tf: Transform2D = scenery.lean(pos, 30.0, Vector2(500, 500))
+	check((tf * Vector2(0, 30)).is_equal_approx(pos + Vector2(0, 30)), "the base line moves")
+	check((tf * Vector2(0, -40)).x > pos.x + 1.0, "the top does not lean away from the camera")
+	var still: Transform2D = scenery.lean(pos, 30.0, pos)
+	check((still * Vector2(7, -40)).is_equal_approx(pos + Vector2(7, -40)), "a landmark under the camera leans")
+
+
+## Most scenery stands near the track, outside the walls, without overlapping; buildings and trees stand up,
+## and the start straight and sharp bends get grandstands and tyre stacks.
+func test_scenery_stands_near_the_track() -> void:
 	var t := Track.new()
 	t.build(Track.load_file("greenfield"))
-	check(not t.tall_props.is_empty(), "track has no tall scenery")
-	if not t.tall_props.is_empty():
-		var prop: Dictionary = t.tall_props[0]
-		var base: Vector2 = prop.base
-		t.update_prop_depth(base)
-		check(prop.node.position.distance_to(base) < 0.01, "scenery moves when centred")
-		t.update_prop_depth(base - Vector2(1000, 0))
-		check(prop.node.position.x > base.x, "scenery does not move away from camera")
-		check(prop.node.position.distance_to(base) <= prop.height + 0.01, "scenery moved too far from its shadow")
+	var near := 0
+	var kinds := {}
+	for prop in t.props:
+		kinds[prop.kind] = true
+		var o := t.offset_of(prop.pos)
+		var lat := t.lateral_of(prop.pos, o)
+		check(absf(lat) > t.edge_reach(o, lat), "%s inside the walls" % prop.kind)
+		if absf(lat) - t.edge_reach(o, lat) < 120.0:
+			near += 1
+		if prop.kind in ["house", "tree", "pine"]:
+			check(prop.height > prop.size * 0.4, "%s is flat" % prop.kind)
+	check(near > t.props.size() * 0.5, "only %d of %d props near the track" % [near, t.props.size()])
+	check(kinds.has("stand") and kinds.has("tyres"), "no grandstands or tyre stacks")
+	for i in t.props.size():
+		for j in range(i + 1, t.props.size()):
+			var a: Dictionary = t.props[i]
+			var b: Dictionary = t.props[j]
+			if a.pos.distance_to(b.pos) < (a.size + b.size) * Track.DECOR_SPACING - 0.01:
+				check(false, "%s and %s overlap" % [a.kind, b.kind])
+	check(t.elevation.level_count() >= 8, "scenery has no height")
 	t.free()
 
 
