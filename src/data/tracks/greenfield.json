@@ -77,6 +77,9 @@
    "phase": 0.0
   }
  ],
+ "sections": [
+  {"surface": "dirt", "from": 0.23, "to": 0.275}
+ ],
  "patches": [
   {
    "surface": "dirt",

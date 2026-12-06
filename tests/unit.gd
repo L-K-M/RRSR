@@ -303,6 +303,55 @@ func test_touch_buttons_hit() -> void:
 	Devices.touch.clear()
 
 
+func test_touch_controls_use_overlay_coordinates() -> void:
+	var t: CanvasLayer = preload("res://src/race/touch_controls.gd").new()
+	add_child(t)
+	t._canvas.position = Vector2(120, 30)
+	t._layout()
+	var fire: Dictionary = t._buttons.filter(func(b): return b.role == "fire_front")[0]
+	var e := InputEventScreenTouch.new()
+	e.index = 0
+	e.position = t._canvas.get_global_transform_with_canvas() * fire.pos
+	e.pressed = true
+	t._input(e)
+	check(Devices.touch.fire_front, "transformed FIRE button not hit")
+	e.pressed = false
+	t._input(e)
+	t.free()
+	Devices.touch.clear()
+
+
+func test_quick_touch_is_read_by_physics() -> void:
+	var t: CanvasLayer = preload("res://src/race/touch_controls.gd").new()
+	add_child(t)
+	t._layout()
+	for role in ["fire_front", "fire_rear", "item"]:
+		var button: Dictionary = t._buttons.filter(func(b): return b.role == role)[0]
+		var e := InputEventScreenTouch.new()
+		e.position = button.pos
+		e.pressed = true
+		t._input(e)
+		e.pressed = false
+		t._input(e)
+		var controls := Controls.new()
+		Devices.read("touch", controls)
+		check(controls.get(role), "%s quick tap lost before physics read" % role)
+		Devices.read("touch", controls)
+		check(not controls.get(role), "%s quick tap repeated after consumption" % role)
+	t.free()
+
+
+func test_dirt_sections_cover_the_road() -> void:
+	for spec in [["greenfield", 0.23], ["red_mesa", 0.25]]:
+		var t := Track.new()
+		t.build(Track.load_file(spec[0]))
+		var offset: float = t.length * float(spec[1])
+		for lateral in [-t.half_width * 0.8, 0.0, t.half_width * 0.8]:
+			var side := t.tangent_at(offset).orthogonal() * float(lateral)
+			check(t.surface_at(t.point_at(offset) + side, offset, float(lateral)) == "dirt", "%s dirt section misses the road" % spec[0])
+		t.free()
+
+
 ## A lost controller pauses the race; the other players (any device) can still use the pause menu, and
 ## RESUME waits until the controller is back.
 func test_pause_menu_with_lost_controller() -> void:

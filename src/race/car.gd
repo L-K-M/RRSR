@@ -59,6 +59,7 @@ var offscreen_time := 0.0
 var body: Sprite2D
 var shadow: Sprite2D
 var smoke_timer := 0.0
+var dust_timer := 0.0
 
 
 func setup(d: Driver, t: Track, r: Node) -> void:
@@ -417,6 +418,13 @@ func _update_visuals(dt: float) -> void:
 		shadow.position = Vector2(2, 3) + Vector2(6, 9) * lift
 	else:
 		shadow.position = Vector2(2, 3)
+	if airborne <= 0.0 and surface in ["dirt", "sand", "grass", "snow", "packed_snow"] and velocity.length() > 45.0:
+		dust_timer -= dt
+		if dust_timer <= 0.0:
+			dust_timer = lerpf(0.15, 0.07, clampf(velocity.length() / max_speed, 0.0, 1.0))
+			race.dust(global_position, forward(), velocity, size, surface)
+	else:
+		dust_timer = 0.0
 	if damage > 60.0:
 		smoke_timer -= dt
 		if smoke_timer <= 0.0:

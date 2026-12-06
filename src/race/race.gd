@@ -271,6 +271,22 @@ func puff(pos: Vector2, c: Color) -> void:
 	_add_fx("puff", pos, Vector2(randf_range(-8, 8), randf_range(-8, 8)), 0.5, 0.6, 1.6, c)
 
 
+func dust(pos: Vector2, forward: Vector2, velocity: Vector2, size: Vector2, surface: String) -> void:
+	if headless or fx.size() >= 218:
+		return
+	var color := Color("d6bd91")
+	if surface in ["snow", "packed_snow"]:
+		color = Color("d9e5e8")
+	elif surface == "grass":
+		color = Color("a89569")
+	color.a = 0.55
+	var side := forward.orthogonal()
+	for sign_side in [-1.0, 1.0]:
+		var origin: Vector2 = pos - forward * size.y * 0.48 + side * size.x * 0.32 * sign_side
+		var drift := velocity * 0.12 - forward * 12.0 + side * randf_range(-12.0, 12.0)
+		_add_fx("puff", origin, drift, 0.8, 0.8, 2.8, color)
+
+
 func _add_fx(tex_name: String, pos: Vector2, vel: Vector2, life: float, s0: float, s1: float, c: Color) -> void:
 	if headless:
 		return

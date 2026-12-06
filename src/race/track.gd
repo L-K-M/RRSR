@@ -34,6 +34,7 @@ var centre := PackedVector2Array()
 var normals := PackedVector2Array()
 var bounds := Rect2()
 var patches: Array[Dictionary] = []    ## {surface, pos, radius, ttl}
+var sections: Array[Dictionary] = []   ## full-width surface stretches along the centre line
 var ramps: Array[Dictionary] = []      ## {from, to}
 var gaps: Array[Dictionary] = []       ## {from, to}
 var gates: Array[Dictionary] = []    ## {at, open, closed, phase, shut, body, shape, bar, lights}
@@ -65,6 +66,8 @@ func build(d: Dictionary) -> void:
 	ground_surface = d.get("ground", "grass")
 	_build_curve(d.points)
 	_sample()
+	for section in d.get("sections", []):
+		sections.append({"surface": section.surface, "from": float(section.from) * length, "to": float(section.to) * length})
 	for p in d.get("patches", []):
 		var pos: Vector2
 		if p.has("pos"):
@@ -163,6 +166,9 @@ func surface_at(pos: Vector2, o: float, lat: float) -> String:
 		if pos.distance_squared_to(p.pos) < p.radius * p.radius:
 			return p.surface
 	if absf(lat) <= half_width:
+		for section in sections:
+			if _in_span(o, section.from, section.to):
+				return section.surface
 		return road_surface
 	if absf(lat) <= half_width + verge:
 		return verge_surface
@@ -639,6 +645,18 @@ func _build_features() -> void:
 
 
 func _build_patches() -> void:
+	for section in sections:
+		var left := PackedVector2Array()
+		var right := PackedVector2Array()
+		var span: float = section.to - section.from
+		var count := maxi(1, ceili(span / STEP))
+		for i in count + 1:
+			var offset: float = section.from + span * float(i) / count
+			var point := point_at(offset)
+			var normal := tangent_at(offset).orthogonal()
+			left.append(point + normal * half_width)
+			right.append(point - normal * half_width)
+		_patch_layer.add_child(_textured_strip(left, right, Art.tex(section.surface), false))
 	for p in patches:
 		var poly := Polygon2D.new()
 		var pts := PackedVector2Array()
