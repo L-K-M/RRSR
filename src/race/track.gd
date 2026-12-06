@@ -12,6 +12,7 @@ const NO_RUNOFF_THEMES := ["heaven", "sci_fi"]   ## roads in the sky: the wall s
 const WALL_GAP := 3.0           ## wall distance outside the verge where there is no runoff
 const WALL_SLOPE := 0.7         ## how quickly a wall may swing in or out along the track
 const WALL_CELL_BUFFER := 24.0  ## a wall stays this much nearer its own road than any other part of the track
+const WALL_GRID_CELL := 64.0    ## cell size of the grid that finds the wall segments near a shot
 const FEATURE_GUARD := 70.0     ## walls hug the verge this far around gaps, gates and level crossings
 const SIDE_SECTION_GROW := 0.25  ## a one-sided section grows to full cover over this share of its length
 ## Scenery. Shapes and heights (a share of the prop's size) for props that stand up; the rest lie flat.
@@ -62,6 +63,8 @@ var road_surface := "asphalt"
 var verge_surface := "grass"
 var runoff := RUNOFF
 var wall_margins: Array[PackedFloat32Array] = []   ## per centre sample, right then left: wall distance from the road edge
+var _wall_segments := PackedVector2Array()   ## pairs of points: the drawn walls, as shots must meet them
+var _wall_cells := {}                         ## grid cell -> indices into _wall_segments
 var ground_surface := "grass"
 var centre := PackedVector2Array()
 var normals := PackedVector2Array()
@@ -247,7 +250,8 @@ func surface_at(pos: Vector2, o: float, lat: float) -> String:
 
 
 ## The unpaved section at this spot, or "". Sections run across the road and its runoff, out to the walls.
-## One-sided sections cover only their side: dirt on the inside line of a bend, say.
+## One-sided sections cover the road from their side's wall inwards, up to `cover` of the road width, with a
+## ragged edge that may reach a little past the centre line: dirt on the inside line of a bend, say.
 func section_at(o: float, lat: float) -> String:
 	var reach := edge_reach(o, lat)
 	if absf(lat) > reach:
@@ -313,7 +317,9 @@ func off_track(o: float, lat: float) -> bool:
 	return absf(lat) > half_width_at(o) + verge + 2.0 and section_at(o, lat).is_empty()
 
 
-## Inside the walls (with `margin` to spare).
+## Inside the walls (with `margin` to spare), measured from the nearest stretch of road. On the inside of a
+## bend, where the walls swing in, this takes in a little ground beyond the drawn wall: fine for keeping
+## scenery clear, but shots must use blocks_shot, which tests the drawn walls.
 func inside_walls(pos: Vector2, margin := 0.0) -> bool:
 	var o := offset_of(pos)
 	var lat := lateral_of(pos, o)
@@ -405,8 +411,10 @@ func respawn_clear(o: float) -> bool:
 	return true
 
 
-## Does a shot moving from `a` to `b` hit a closed gate or a train?
+## Does a shot moving from `a` to `b` hit a wall, a closed gate or a train?
 func blocks_shot(a: Vector2, b: Vector2) -> bool:
+	if _crosses_wall(a, b):
+		return true
 	for g in gates:
 		if not g.shut or not g.has("centre"):
 			continue
@@ -721,6 +729,7 @@ func _build_walls() -> void:
 	var wall_tex: Texture2D = Art.tex(data.get("wall", "tyrewall"))
 	for side in [1.0, -1.0]:
 		var loop := _wall_loop(side)
+		_index_wall(loop)
 		var cp := CollisionPolygon2D.new()
 		cp.build_mode = CollisionPolygon2D.BUILD_SEGMENTS
 		cp.polygon = loop
@@ -737,6 +746,36 @@ func _build_walls() -> void:
 			w.texture = null
 			w.default_color = Color("4666a4")
 		add_child(w)
+
+
+## Files a closed wall's segments in a grid so that blocks_shot can test a shot against the nearby ones.
+func _index_wall(loop: PackedVector2Array) -> void:
+	for k in loop.size():
+		var a := loop[k]
+		var b := loop[(k + 1) % loop.size()]
+		var idx := _wall_segments.size()
+		_wall_segments.append(a)
+		_wall_segments.append(b)
+		for cell in _cells_along(a, b):
+			if not _wall_cells.has(cell):
+				_wall_cells[cell] = []
+			_wall_cells[cell].append(idx)
+
+
+static func _cells_along(a: Vector2, b: Vector2) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for cx in range(floori(minf(a.x, b.x) / WALL_GRID_CELL), floori(maxf(a.x, b.x) / WALL_GRID_CELL) + 1):
+		for cy in range(floori(minf(a.y, b.y) / WALL_GRID_CELL), floori(maxf(a.y, b.y) / WALL_GRID_CELL) + 1):
+			out.append(Vector2i(cx, cy))
+	return out
+
+
+func _crosses_wall(a: Vector2, b: Vector2) -> bool:
+	for cell in _cells_along(a, b):
+		for idx in _wall_cells.get(cell, []):
+			if Geometry2D.segment_intersects_segment(a, b, _wall_segments[idx], _wall_segments[idx + 1]) != null:
+				return true
+	return false
 
 
 func _build_start() -> void:

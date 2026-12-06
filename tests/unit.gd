@@ -549,6 +549,49 @@ func test_side_sections_cover_one_side() -> void:
 	check(count >= 8, "only %d one-sided sections" % count)
 
 
+## Rockets stop at the drawn walls all the way round. Checked against the nearest stretch of road instead, they
+## flew on through the inside walls of bends, where the walls swing in.
+func test_rockets_stop_at_walls() -> void:
+	for id in ["castle_keep", "kitchen_chaos", "clockwork", "frostbite", "enchanted_wood"]:
+		_rockets_at_walls(id)
+
+
+func _rockets_at_walls(id: String) -> void:
+	var r := _race(id)
+	var t := r.track
+	var n := t.centre.size()
+	var fired := 0
+	var through := 0
+	for side in [1.0, -1.0]:
+		var loop := t._wall_loop(side)
+		for i in range(0, n, 4):
+			var c: Vector2 = t.centre[i]
+			var u: Vector2 = t.normals[i] * side
+			var wall := INF
+			for k in loop.size():
+				var hit = Geometry2D.segment_intersects_segment(c, c + u * 400.0, loop[k], loop[(k + 1) % loop.size()])
+				if hit != null:
+					wall = minf(wall, c.distance_to(hit))
+			if wall == INF:
+				continue
+			var w := Weapon.new()
+			w.race = r
+			w.shooter = r.cars[0]
+			w.position = c + u * (wall - 5.0)
+			w.vel = u * 430.0
+			fired += 1
+			for tick in 8:
+				w.step(1.0 / 60.0)
+				if w.dead:
+					break
+			if not w.dead or (w.position - c).dot(u) > wall + 9.0:
+				through += 1
+			w.free()
+	check(fired > 100, "%s: only %d rockets fired" % [id, fired])
+	check(through == 0, "%s: %d of %d rockets went through a wall" % [id, through, fired])
+	_drop(r)
+
+
 func test_sky_roads_have_no_runoff() -> void:
 	for id in ["neon_skyway", "cloud_causeway"]:
 		var t := Track.new()
