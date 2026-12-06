@@ -33,6 +33,7 @@ everybody in view. No names, characters, tracks, graphics, sounds or music from 
   armour, price band), the body (multipliers, steering, weight, off-road) and a small fixed per-model variation.
   Weight shares collision impulses and damage (the lighter car is pushed further and hurt more); off-road
   ability reduces the slowdown and grip loss on dirt, grass, sand, snow and shallow water (not on ice or oil).
+  Dirt and sand favor drifting over a large speed penalty, especially for off-road cars; pavement restores grip.
   Each model has a livery (stripes, bands, chequers, a roundel) over the body; the driver's colour paints the
   rest.
 - **Garage:** the collection, shared by everyone on the device and saved between sessions. 20 cars to start;
@@ -47,12 +48,13 @@ everybody in view. No names, characters, tracks, graphics, sounds or music from 
 ## Weapons and items
 
 Front rockets (straight), rear mines, homing rockets (shop), oil slicks, turbo boosts, ram plates (permanent, more
-damage dealt by collisions). Each car starts a season with a few rockets and mines; the rest is bought.
+damage dealt by collisions). Each car starts a season with a few rockets and mines; the rest is bought or found
+in the rotating supply pickups on the circuit.
 
 ## Tracks
 
 Data files: a closed centre line (control points), road width, verge width, base ground (grass, sand, snow, concrete),
-surface patches, features (ramps and gaps, gates that open and close, level crossings with trains, tunnels, bridges),
+surface patches and unpaved sections, features (ramps and gaps, gates that open and close, level crossings with trains, tunnels, bridges),
 decoration rules. The builder generates road mesh, kerbs, walls, collision, the AI racing line, lap checkpoints and
 the surface lookup from that file, so a track editor can come later without changing the game.
 
@@ -72,6 +74,8 @@ the surface lookup from that file, so a track editor can come later without chan
 - Low internal resolution (640×360, width grows with wider screens), integer-friendly upscale, chunky pixels.
 - 16-bit pixel art: limited palettes per theme, 1-pixel dark outlines on sprites, light from the top-left,
   top-down orthographic view. Cars are drawn once facing up and rotated in the low-resolution view.
+- Tall scenery shifts subtly with the camera above a fixed ground shadow. Loose surfaces throw up expanding,
+  lingering clouds behind the cars.
 - Art comes from Codex image generation, then a script cuts out, scales down and quantises it to the palette so
   every sprite has the same pixel size. Prompts never name an existing game; they describe our own designs.
 - Sound effects from CC0 sources; music from public-domain or CC-BY tracker modules (credited), or none.

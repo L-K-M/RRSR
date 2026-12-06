@@ -9,9 +9,9 @@ const STEP := 8.0
 const SURFACES := {
 	"asphalt": {"grip": 1.0, "drag": 40.0, "speed": 1.0},
 	"concrete": {"grip": 1.0, "drag": 40.0, "speed": 1.0},
-	"dirt": {"grip": 0.8, "drag": 80.0, "speed": 0.86, "rough": true},
+	"dirt": {"grip": 0.38, "drag": 45.0, "speed": 0.99, "rough": true},
 	"grass": {"grip": 0.7, "drag": 150.0, "speed": 0.68, "rough": true},
-	"sand": {"grip": 0.6, "drag": 180.0, "speed": 0.6, "rough": true},
+	"sand": {"grip": 0.34, "drag": 55.0, "speed": 0.98, "rough": true},
 	"snow": {"grip": 0.55, "drag": 90.0, "speed": 0.8, "rough": true},
 	"packed_snow": {"grip": 0.72, "drag": 50.0, "speed": 0.95, "rough": true},
 	"ice": {"grip": 0.16, "drag": 18.0, "speed": 0.97},
@@ -43,6 +43,7 @@ var cars: Array = []                 ## set by the race; trains need to know who
 var time := 0.0
 var train_hits := 0                  ## for tests
 var gate_blocks := 0                 ## ticks a closed gate held somebody up (tests)
+var tall_props: Array[Dictionary] = [] ## artwork moves; the shadow stays at ground level
 
 var _patch_layer: Node2D
 
@@ -165,14 +166,23 @@ func surface_at(pos: Vector2, o: float, lat: float) -> String:
 	for p in patches:
 		if pos.distance_squared_to(p.pos) < p.radius * p.radius:
 			return p.surface
-	if absf(lat) <= half_width:
+	if absf(lat) <= half_width + verge:
 		for section in sections:
-			if _in_span(o, section.from, section.to):
+			var edge := _section_edges(section, lat)
+			if _in_span(o, edge.x, edge.y):
 				return section.surface
+	if absf(lat) <= half_width:
 		return road_surface
 	if absf(lat) <= half_width + verge:
 		return verge_surface
 	return ground_surface
+
+
+func _section_edges(section: Dictionary, lateral: float) -> Vector2:
+	# A skewed, uneven boundary lets the unpaved surface spill into the verge.
+	var across := clampf(lateral / (half_width + verge), -1.0, 1.0)
+	var stagger := 22.0 * across + 10.0 * sin(across * PI * 2.5)
+	return Vector2(section.from + stagger, section.to + stagger * 0.8)
 
 
 func ramp_at(o: float, lat: float) -> bool:
@@ -395,15 +405,34 @@ func _build_road() -> void:
 		r.append(centre[i] - normals[i] * half_width)
 	add_child(_textured_strip(l, r, Art.tex(road_surface)))
 	for side in [1.0, -1.0]:
-		var k := Line2D.new()
-		k.points = _offset_loop(side * (half_width - 2.0))
-		k.closed = true
-		k.width = 5.0
-		k.texture = Art.tex("kerb")
-		k.texture_mode = Line2D.LINE_TEXTURE_TILE
-		k.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-		k.joint_mode = Line2D.LINE_JOINT_ROUND
-		add_child(k)
+		var pieces: Array[PackedVector2Array] = []
+		var points := PackedVector2Array()
+		for i in centre.size():
+			var o := float(i) * length / centre.size()
+			var unpaved := false
+			for section in sections:
+				var edge := _section_edges(section, side * half_width)
+				if _in_span(o, edge.x - STEP, edge.y + STEP):
+					unpaved = true
+					break
+			if unpaved:
+				if points.size() > 1:
+					pieces.append(points)
+				points = PackedVector2Array()
+			else:
+				points.append(centre[i] + normals[i] * side * (half_width - 2.0))
+		if points.size() > 1:
+			pieces.append(points)
+		for piece in pieces:
+			var k := Line2D.new()
+			k.points = piece
+			k.closed = sections.is_empty()
+			k.width = 5.0
+			k.texture = Art.tex("kerb")
+			k.texture_mode = Line2D.LINE_TEXTURE_TILE
+			k.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+			k.joint_mode = Line2D.LINE_JOINT_ROUND
+			add_child(k)
 
 
 func _build_walls() -> void:
@@ -646,17 +675,23 @@ func _build_features() -> void:
 
 func _build_patches() -> void:
 	for section in sections:
-		var left := PackedVector2Array()
-		var right := PackedVector2Array()
 		var span: float = section.to - section.from
 		var count := maxi(1, ceili(span / STEP))
-		for i in count + 1:
-			var offset: float = section.from + span * float(i) / count
-			var point := point_at(offset)
-			var normal := tangent_at(offset).orthogonal()
-			left.append(point + normal * half_width)
-			right.append(point - normal * half_width)
-		_patch_layer.add_child(_textured_strip(left, right, Art.tex(section.surface), false))
+		var width := half_width + verge
+		for band in 12:
+			var left := PackedVector2Array()
+			var right := PackedVector2Array()
+			var a := lerpf(-width, width, float(band) / 12.0)
+			var b := lerpf(-width, width, float(band + 1) / 12.0)
+			var edge_a := _section_edges(section, a)
+			var edge_b := _section_edges(section, b)
+			for i in count + 1:
+				var t := float(i) / count
+				var oa := lerpf(edge_a.x, edge_a.y, t)
+				var ob := lerpf(edge_b.x, edge_b.y, t)
+				left.append(point_at(oa) + tangent_at(oa).orthogonal() * a)
+				right.append(point_at(ob) + tangent_at(ob).orthogonal() * b)
+			_patch_layer.add_child(_textured_strip(left, right, Art.tex(section.surface), false))
 	for p in patches:
 		var poly := Polygon2D.new()
 		var pts := PackedVector2Array()
@@ -698,5 +733,21 @@ func _build_decor() -> void:
 			s.rotation = rng.randf() * TAU
 		var k := size / maxf(s.texture.get_size().x, s.texture.get_size().y)
 		s.scale = Vector2(k, k)
+		if kind in ["tree", "pine", "snowpine", "cactus", "house", "shed", "stand"]:
+			var shadow := Sprite2D.new()
+			shadow.texture = s.texture
+			shadow.position = p + Vector2(3, 4)
+			shadow.rotation = s.rotation
+			shadow.scale = s.scale
+			shadow.modulate = Color(0.05, 0.04, 0.03, 0.26)
+			layer.add_child(shadow)
+			tall_props.append({"node": s, "base": p, "height": size * 0.24})
 		layer.add_child(s)
 		placed += 1
+
+
+func update_prop_depth(camera_position: Vector2) -> void:
+	for prop in tall_props:
+		var node: Sprite2D = prop.node
+		var base: Vector2 = prop.base
+		node.position = base + ((base - camera_position) * 0.035).limit_length(prop.height)

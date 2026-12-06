@@ -342,14 +342,82 @@ func test_quick_touch_is_read_by_physics() -> void:
 
 
 func test_dirt_sections_cover_the_road() -> void:
-	for spec in [["greenfield", 0.23], ["red_mesa", 0.25]]:
+	for spec in [["greenfield", 0.335], ["red_mesa", 0.325]]:
 		var t := Track.new()
 		t.build(Track.load_file(spec[0]))
 		var offset: float = t.length * float(spec[1])
 		for lateral in [-t.half_width * 0.8, 0.0, t.half_width * 0.8]:
 			var side := t.tangent_at(offset).orthogonal() * float(lateral)
 			check(t.surface_at(t.point_at(offset) + side, offset, float(lateral)) == "dirt", "%s dirt section misses the road" % spec[0])
+		var section: Dictionary = t.sections[0]
+		var edge := t._section_edges(section, t.half_width)
+		var before: Vector2 = t.point_at(edge.x - 1) + t.tangent_at(edge.x - 1).orthogonal() * t.half_width
+		var after: Vector2 = t.point_at(edge.x + 1) + t.tangent_at(edge.x + 1).orthogonal() * t.half_width
+		check(t.surface_at(before, edge.x - 1, t.half_width) == t.road_surface, "section starts outside its visible edge")
+		check(t.surface_at(after, edge.x + 1, t.half_width) == "dirt", "section starts after its visible edge")
 		t.free()
+
+
+func test_dirt_slides_then_pavement_grips() -> void:
+	var c := Car.new()
+	c.surface = "dirt"
+	c.offroad = 0.75
+	check(c.surface_handling().speed > 0.95, "off-road capable car loses too much dirt speed")
+	c.velocity = Vector2(100, -180)
+	c._drive(0.1)
+	var dirt_slide := absf(c.velocity.x)
+	c.velocity = Vector2(100, -180)
+	c.surface = "asphalt"
+	c._drive(0.1)
+	check(dirt_slide > absf(c.velocity.x) * 1.25, "dirt and pavement have too little grip difference")
+	c.free()
+
+
+func test_tall_scenery_parallax_is_bounded() -> void:
+	var t := Track.new()
+	t.build(Track.load_file("greenfield"))
+	check(not t.tall_props.is_empty(), "track has no tall scenery")
+	if not t.tall_props.is_empty():
+		var prop: Dictionary = t.tall_props[0]
+		var base: Vector2 = prop.base
+		t.update_prop_depth(base)
+		check(prop.node.position.distance_to(base) < 0.01, "scenery moves when centred")
+		t.update_prop_depth(base - Vector2(1000, 0))
+		check(prop.node.position.x > base.x, "scenery does not move away from camera")
+		check(prop.node.position.distance_to(base) <= prop.height + 0.01, "scenery moved too far from its shadow")
+	t.free()
+
+
+func test_supply_pickups_respawn_and_respect_capacity() -> void:
+	var r := _race("greenfield")
+	var car: Car = r.cars[0]
+	var pickup: Node2D = r.pickups
+	var box: Dictionary = pickup.boxes[0]
+	pickup.boxes[1].pos = box.pos
+	car.global_position = box.pos
+	var before: Dictionary = car.driver.ammo.duplicate()
+	pickup.tick(0.0, [car])
+	var gained := 0
+	for item in pickup.ITEMS:
+		gained += car.driver.ammo[item] - before[item]
+	check(gained == 1, "pickup did not grant exactly one item")
+	check(box.cooldown > 0.0, "pickup did not enter cooldown")
+	var once: Dictionary = car.driver.ammo.duplicate()
+	pickup.tick(1.0, [car])
+	check(car.driver.ammo == once, "pickup granted another item during cooldown")
+	pickup.tick(pickup.RESPAWN, [car])
+	check(car.driver.ammo == once, "pickup granted another item while parked on it")
+	car.global_position += Vector2(100, 100)
+	pickup.tick(0.0, [car])
+	check(box.cooldown == 0.0, "pickup did not respawn")
+	for item in pickup.ITEMS:
+		car.driver.ammo[item] = Catalog.ITEMS[item].max
+	car.global_position = box.pos
+	pickup.tick(0.0, [car])
+	check(box.cooldown == 0.0, "full inventory consumed a pickup")
+	for item in pickup.ITEMS:
+		check(car.driver.ammo[item] == Catalog.ITEMS[item].max, "pickup exceeded item capacity")
+	_drop(r)
 
 
 ## A lost controller pauses the race; the other players (any device) can still use the pause menu, and

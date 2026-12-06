@@ -201,6 +201,12 @@ func _drive(dt: float) -> void:
 ## The surface under the car as this car feels it: off-road cars lose less on rough ground.
 func surface_handling() -> Dictionary:
 	var s: Dictionary = Track.SURFACES.get(surface, Track.SURFACES.asphalt)
+	if surface in ["dirt", "sand"]:
+		return {
+			"speed": s.speed - (1.0 - offroad) * 0.09,
+			"grip": lerpf(s.grip, 0.7, offroad * 0.55),
+			"drag": s.drag + (1.0 - offroad) * 10.0,
+		}
 	if offroad <= 0.0 or not s.get("rough", false):
 		return s
 	var asphalt: Dictionary = Track.SURFACES.asphalt
@@ -421,7 +427,7 @@ func _update_visuals(dt: float) -> void:
 	if airborne <= 0.0 and surface in ["dirt", "sand", "grass", "snow", "packed_snow"] and velocity.length() > 45.0:
 		dust_timer -= dt
 		if dust_timer <= 0.0:
-			dust_timer = lerpf(0.15, 0.07, clampf(velocity.length() / max_speed, 0.0, 1.0))
+			dust_timer = lerpf(0.12, 0.065, clampf(velocity.length() / max_speed, 0.0, 1.0))
 			race.dust(global_position, forward(), velocity, size, surface)
 	else:
 		dust_timer = 0.0
