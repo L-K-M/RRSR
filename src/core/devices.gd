@@ -21,6 +21,7 @@ const DEADZONE := 0.18
 
 ## Touch overlay writes here (one touch player per device).
 var touch := Controls.new()
+var touch_presses := {}          ## one-shot race actions retained until the next physics read
 var touch_menu := {}            ## action -> bool, set by touch UI buttons
 var touch_active := false       ## a finger touched the screen recently
 
@@ -123,6 +124,9 @@ func read(device: String, out: Controls) -> void:
 		out.item = Input.is_joy_button_pressed(id, JOY_BUTTON_Y)
 	elif device == "touch":
 		out.copy_from(touch)
+		for action in touch_presses:
+			out.set(action, true)
+		touch_presses.clear()
 
 
 func rumble(device: String, weak: float, strong: float, secs: float) -> void:

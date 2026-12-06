@@ -19,6 +19,11 @@ func _ready() -> void:
 	add_child(_canvas)
 
 
+func _exit_tree() -> void:
+	Devices.touch.clear()
+	Devices.touch_presses.clear()
+
+
 func _layout() -> void:
 	var s := _canvas.get_viewport_rect().size
 	_buttons = [
@@ -36,13 +41,14 @@ func _input(event: InputEvent) -> void:
 	if not (event is InputEventScreenTouch or event is InputEventScreenDrag):
 		return
 	_layout()
-	# Events reach _input already in viewport (640x360-ish) coordinates; no stretch transform needed.
-	var p: Vector2 = event.position
+	# Match the coordinates used to draw the overlay, including its canvas transform.
+	var p: Vector2 = _canvas.make_input_local(event).position
 	var size := _canvas.get_viewport_rect().size
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			var role := "steer" if p.x < size.x * 0.45 else _button_at(p)
-			_fingers[event.index] = {"role": role, "x0": p.x, "x": p.x, "y": p.y}
+			_fingers[event.index] = {"role": role, "x0": p.x, "y0": p.y, "x": p.x, "y": p.y}
+			_latch(role)
 			if role == "pause":
 				var hud = get_parent().hud
 				if hud != null:
@@ -55,9 +61,17 @@ func _input(event: InputEvent) -> void:
 			f.x = p.x
 			f.y = p.y
 			if f.role != "steer":
-				f.role = _button_at(p)
+				var role := _button_at(p)
+				if role != f.role:
+					_latch(role)
+				f.role = role
 	Devices.touch_active = true
 	_apply()
+
+
+func _latch(role: String) -> void:
+	if role in ["fire_front", "fire_rear", "item"]:
+		Devices.touch_presses[role] = true
 
 
 func _button_at(p: Vector2) -> String:
@@ -102,5 +116,5 @@ func _on_draw() -> void:
 		UI.text(_canvas, b.pos + Vector2(-UI.text_width(b.label) / 2.0, 3), b.label, UI.S, Color(1, 1, 1, 0.8))
 	for f in _fingers.values():
 		if f.role == "steer":
-			_canvas.draw_arc(Vector2(f.x0, f.y), STEER_RANGE, 0, TAU, 32, Color(1, 1, 1, 0.25), 1.0)
-			_canvas.draw_circle(Vector2(clampf(f.x, f.x0 - STEER_RANGE, f.x0 + STEER_RANGE), f.y), 10, Color(1, 1, 1, 0.35))
+			_canvas.draw_arc(Vector2(f.x0, f.y0), STEER_RANGE, 0, TAU, 32, Color(1, 1, 1, 0.5), 1.5)
+			_canvas.draw_circle(Vector2(f.x, f.y), 10, Color(1, 1, 1, 0.55))

@@ -5,7 +5,7 @@ extends Node
 const LAPS := 2
 const LIMIT := 240.0
 
-var tracks: Array = ["greenfield", "red_mesa", "frostbite"]
+var tracks: Array = Catalog.all_tracks()
 var race: Race
 var current := -1
 var failures := 0

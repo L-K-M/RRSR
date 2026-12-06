@@ -8,8 +8,8 @@
 **Latest release:** v<!-- version -->0.1.0<!-- /version --> · [Download](https://github.com/L-K-M/RRSR/releases/latest)
 
 An original top-down combat racer for one to four players on one screen, in the style of early-1990s
-home-computer racers: race a season, win prize money, buy weapons, parts and faster cars between races, and
-finish in the top half to keep your licence. Built with Godot 4.7 (GDScript) for macOS, Linux, Windows and
+home-computer racers: race four cups of four circuits, score points, and buy weapons, parts and faster cars
+between races. Built with Godot 4.7 (GDScript) for macOS, Linux, Windows and
 Android. See [DESIGN.md](DESIGN.md).
 
 ## Playing
@@ -22,11 +22,15 @@ Android. See [DESIGN.md](DESIGN.md).
 - **Keyboard 2:** arrow keys, L fire, K mine, J item, P pause.
 - **Touch:** slide the left thumb sideways to steer, buttons on the right for FIRE, MINE, ITEM and BRAKE; the car
   accelerates by itself (OPTIONS > TOUCH AUTO GAS). Android's Back gesture pauses.
+- **Cups:** Horizon, Mythic, Wild Scale and Hyperspace each contain four different races. Every player races all
+  four rounds; the most points wins. Quick Race lets you select any circuit.
+- **Tracks:** widths change around each lap. Loose dirt and sand encourage drifting; wind and low gravity change
+  the handling on some circuits. Supply beacons grant a surprise item when collected.
 - **Cars:** 108 original cars in five classes (D to S), each with its own speed, acceleration, handling, armour,
   weight (heavier cars win shoving matches) and off-road ability. Twenty are in the garage at the start; finish
   in the top three of a season race to win another (often one a computer driver you beat was racing), and win
-  the series for a prize car from the class above. Everyone picks a car before the first race (a season limits
-  the class: Rookie D, Pro C, Ace B); the shop sells any car in the garage, less a trade-in for the old one.
+  the cup for a prize car. Everyone picks a car before the first race (cups allow classes D, C, B and A
+  respectively); the shop sells any car in the garage, less a trade-in for the old one.
   GARAGE on the title screen shows the collection. It is saved per device in `user://garage.cfg`.
 - **Camera:** one shared screen. It zooms out as the players spread; anyone left off screen for three seconds
   is put back on the road behind the pack.
@@ -66,7 +70,8 @@ and notarisation, or right-click > Open.
 - **Art:** generated with Codex image generation from original descriptions (prompts kept next to the raw
   images in `art/raw/*/prompts.json`; no prompt names an existing game), then scaled and colour-reduced by
   `tools/process_art.py` using `tools/art_manifest.json`. Raw images are in `art/` (ignored by Godot). The app
-  icons in `assets/icon/` come from `art/raw/icon/` through `tools/make_icons.py`.
+  icons in `assets/icon/` come from `art/raw/icon/` through `tools/make_icons.py`; themed track landmarks are
+  drawn in code.
 - **Sound effects:** CC0, from Juhani Junkala's "The Essential Retro Video Game Sound Effects Collection"; see
   `assets/sfx/CREDITS.md`.
 - **Music:** CC0, Juhani Junkala's "5 Chiptunes (Action)"; see `assets/music/CREDITS.md`.

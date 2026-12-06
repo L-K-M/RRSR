@@ -1,7 +1,7 @@
 extends Screen
-## Title: SEASON, QUICK RACE, GARAGE, OPTIONS, CREDITS, QUIT. A computer race runs behind it.
+## Title: CUPS, QUICK RACE, GARAGE, OPTIONS, CREDITS, QUIT. A computer race runs behind it.
 
-const ITEMS := ["SEASON", "QUICK RACE", "GARAGE", "OPTIONS", "CREDITS", "QUIT"]
+const ITEMS := ["CUPS", "QUICK RACE", "GARAGE", "OPTIONS", "CREDITS", "QUIT"]
 var sel := 0
 var _attract: SubViewport
 
@@ -23,7 +23,8 @@ func _start_attract() -> void:
 	_attract = SubViewport.new()
 	_attract.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
 	c.add_child(_attract)
-	Game.start_quick(["greenfield", "red_mesa", "frostbite"][randi() % 3])
+	var tracks := Catalog.all_tracks()
+	Game.start_quick(tracks[randi() % tracks.size()])
 	var r := Race.new()
 	r.attract = true
 	_attract.add_child(r)
@@ -44,7 +45,7 @@ func _input_screen() -> void:
 	if r[1] != "accept":
 		return
 	match items[sel]:
-		"SEASON":
+		"CUPS":
 			Game.quick = false
 			Game.goto("ui/join")
 		"QUICK RACE":

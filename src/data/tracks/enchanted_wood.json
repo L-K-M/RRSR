@@ -1,0 +1,46 @@
+{
+ "id": "enchanted_wood",
+ "name": "Fae Woods",
+ "theme": "fantasy",
+ "ground": "grass",
+ "road": "dirt",
+ "wall": "tyrewall",
+ "width": 74,
+ "verge": 24,
+ "points": [
+  [620, 480],
+  [1050, 400],
+  [1500, 460],
+  [1850, 620],
+  [2000, 950],
+  [1800, 1150],
+  [1900, 1500],
+  [1550, 1700],
+  [1150, 1600],
+  [800, 1750],
+  [480, 1500],
+  [400, 1100],
+  [520, 750]
+ ],
+ "features": [
+  {"type": "ramp", "at": 0.55}
+ ],
+ "patches": [
+  {"surface": "grass", "at": 0.3, "lat": 10, "radius": 38},
+  {"surface": "sand", "at": 0.68, "lat": -12, "radius": 32}
+ ],
+ "decor": {
+  "seed": 88,
+  "count": 190,
+  "props": ["tree", "tree", "pine", "pine", "bush", "bush", "rock", "shed"]
+ },
+ "width_profile": [
+  [0, 1],
+  [0.16, 1.18],
+  [0.34, 0.78],
+  [0.52, 1.25],
+  [0.72, 0.8],
+  [0.88, 1.1],
+  [1, 1]
+ ]
+}

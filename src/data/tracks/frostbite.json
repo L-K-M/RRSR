@@ -1,6 +1,8 @@
 {
  "id": "frostbite",
- "name": "Frostbite Pass",
+ "name": "Alpine Pass",
+ "theme": "alps",
+ "tagline": "Ice and mountain crossings",
  "ground": "snow",
  "road": "packed_snow",
  "verge_surface": "snow",

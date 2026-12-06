@@ -17,7 +17,7 @@ func _on_tap(_p: Vector2) -> void:
 
 func _draw_screen(size: Vector2) -> void:
 	var st := Game.standings()
-	title("%s SERIES - FINAL STANDINGS" % Catalog.SERIES[Game.series].name, 24)
+	title("%s CUP - FINAL STANDINGS" % Catalog.SERIES[Game.series].name, 24)
 	var base := Vector2(size.x / 2.0, 220)
 	var trophy := Art.tex("trophy")
 	draw_texture(trophy, Vector2(size.x / 2.0 - trophy.get_size().x / 2.0, 52))

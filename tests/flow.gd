@@ -1,6 +1,6 @@
 extends Node
 ## End-to-end run through the real screens with simulated key presses: title, join two keyboard players,
-## a full Rookie season (1-lap races, autopilot), press room, shop, standings, podium. Saves a screenshot
+## a full Horizon cup (1-lap races, autopilot), press room, shop, standings, podium. Saves a screenshot
 ## of every screen. godot --fixed-fps 60 res://tests/flow.tscn -- <out-prefix>
 
 func _ready() -> void:
