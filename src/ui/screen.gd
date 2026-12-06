@@ -63,6 +63,21 @@ func panel(r: Rect2, accent := Color.TRANSPARENT) -> void:
 		draw_rect(Rect2(r.position, Vector2(3, r.size.y)), accent)
 
 
+## Rectangles for simultaneous per-player panels. Up to four share one row; more use two centred rows.
+func player_panel_rect(i: int, count: int, top: float, bottom: float) -> Rect2:
+	var size := get_viewport_rect().size
+	var rows := 1 if count <= 4 else 2
+	var cols := ceili(float(count) / rows)
+	var row := i / cols
+	var col := i % cols
+	var in_row := mini(cols, count - row * cols)
+	var gap := 10.0 if rows == 1 else 8.0
+	var w := minf((size.x - gap * (in_row + 1)) / in_row, 230.0)
+	var total := w * in_row + gap * (in_row - 1)
+	var h := (bottom - top - gap * (rows - 1)) / rows
+	return Rect2((size.x - total) / 2.0 + col * (w + gap), top + row * (h + gap), w, h)
+
+
 ## A vertical list; returns the row rectangles for touch hit tests.
 func menu(items: Array, selected: int, top: float, width := 220.0) -> Array[Rect2]:
 	var size := get_viewport_rect().size

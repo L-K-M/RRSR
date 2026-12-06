@@ -5,6 +5,8 @@ extends Screen
 
 var panels: Array[Dictionary] = []   ## {driver, sel, ready, msg, msg_t, browse, bsel}
 
+const COMPACT_ROWS := 6
+
 
 func _enter() -> void:
 	Sfx.music("title")
@@ -127,10 +129,14 @@ func _on_tap(pos: Vector2) -> void:
 			else:
 				_buy_car(p, list[mini(p.bsel, list.size() - 1)])
 			return
-		var row := int((pos.y - r.position.y - 40) / 15.0)
 		var rows := _rows_for(p.driver)
-		if row < 0 or row >= rows.size():
+		var compact := _compact(r)
+		var row_h := 12.0 if compact else 15.0
+		var first := _first_visible_row(p, rows, compact)
+		var local_row := int((pos.y - r.position.y - (38.0 if compact else 40.0)) / row_h)
+		if local_row < 0 or local_row >= mini(rows.size() - first, COMPACT_ROWS if compact else rows.size()):
 			return
+		var row := first + local_row
 		if p.ready:
 			p.ready = false
 		elif row == p.sel:
@@ -205,11 +211,17 @@ func _done() -> void:
 
 
 func _panel_rect(i: int) -> Rect2:
-	var size := get_viewport_rect().size
-	var n := maxi(panels.size(), 1)
-	var w := minf((size.x - 10.0 * (n + 1)) / n, 230.0)
-	var total := w * n + 10.0 * (n - 1)
-	return Rect2((size.x - total) / 2.0 + i * (w + 10.0), 40, w, size.y - 60)
+	return player_panel_rect(i, maxi(panels.size(), 1), 40.0, get_viewport_rect().size.y - 20.0)
+
+
+func _compact(r: Rect2) -> bool:
+	return r.size.y < 200.0
+
+
+func _first_visible_row(p: Dictionary, rows: Array, compact: bool) -> int:
+	if not compact:
+		return 0
+	return clampi(p.sel - 2, 0, maxi(rows.size() - COMPACT_ROWS, 0))
 
 
 func _draw_screen(size: Vector2) -> void:
@@ -219,36 +231,52 @@ func _draw_screen(size: Vector2) -> void:
 		var d: Driver = p.driver
 		var r := _panel_rect(i)
 		panel(r, d.color)
-		UI.text(self, r.position + Vector2(8, 14), "%s  %s" % [d.label(), Cars.get_car(d.model).name], UI.S, d.color)
+		var compact := _compact(r)
+		if compact:
+			UI.text(self, r.position + Vector2(8, 14), d.label(), UI.S, d.color)
+		else:
+			UI.text(self, r.position + Vector2(8, 14), "%s  %s" % [d.label(), Cars.get_car(d.model).name], UI.S, d.color)
 		UI.text(self, r.position + Vector2(0, 14), UI.money(d.money) + "  ", UI.S, UI.GOLD, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x)
-		UI.text(self, r.position + Vector2(8, 28), Devices.label(d.device), UI.S, UI.DIM)
+		if compact:
+			UI.text(self, r.position + Vector2(8, 28), Cars.get_car(d.model).name, UI.S, UI.DIM)
+		else:
+			UI.text(self, r.position + Vector2(8, 28), Devices.label(d.device), UI.S, UI.DIM)
 		if p.browse:
 			_draw_browse(p, r)
 			continue
 		var rows := _rows_for(d)
-		var y := r.position.y + 40
-		for j in rows.size():
+		var row_h := 12.0 if compact else 15.0
+		var first := _first_visible_row(p, rows, compact)
+		var last := mini(first + (COMPACT_ROWS if compact else rows.size()), rows.size())
+		var y := r.position.y + (38.0 if compact else 40.0)
+		for j in range(first, last):
 			var row: Dictionary = rows[j]
 			var on: bool = j == p.sel and not p.ready
 			if on:
-				draw_rect(Rect2(r.position.x + 4, y, r.size.x - 8, 14), Color(1, 0.85, 0.3, 0.22))
+				draw_rect(Rect2(r.position.x + 4, y, r.size.x - 8, 11 if compact else 14), Color(1, 0.85, 0.3, 0.22))
 			var price_s := "" if row.price == 0 else ("-" if row.price < 0 else UI.money(row.price))
 			var can: bool = row.price >= 0 and d.money >= row.price
 			var icon := _icon(row.id, d)
 			if icon != null:
-				draw_texture_rect(icon, Rect2(r.position.x + 7, y + 2, 10, 10), false)
-			UI.text(self, Vector2(r.position.x + 21, y + 11), row.label, UI.S, UI.INK if can or row.id == "ready" else UI.DIM)
-			UI.text(self, Vector2(r.position.x, y + 11), price_s + "  ", UI.S, UI.GOLD if can else UI.DIM, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x)
-			y += 15
+				draw_texture_rect(icon, Rect2(r.position.x + 7, y + (0 if compact else 2), 10, 10), false)
+			var baseline := y + (9.0 if compact else 11.0)
+			UI.text(self, Vector2(r.position.x + 21, baseline), row.label, UI.S, UI.INK if can or row.id == "ready" else UI.DIM)
+			UI.text(self, Vector2(r.position.x, baseline), price_s + "  ", UI.S, UI.GOLD if can else UI.DIM, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x)
+			y += row_h
+		var foot_y := r.end.y - (8.0 if compact else 22.0)
 		if not Devices.is_connected_device(d.device):
-			UI.text(self, Vector2(r.position.x, r.end.y - 22), "CONNECT A CONTROLLER", UI.S, UI.BAD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+			UI.text(self, Vector2(r.position.x, foot_y), "CONNECT A CONTROLLER", UI.S, UI.BAD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 		elif p.ready:
-			UI.text(self, Vector2(r.position.x, r.end.y - 22), "READY (B: BACK)", UI.S, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+			UI.text(self, Vector2(r.position.x, foot_y), "READY (B: BACK)", UI.S, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 		elif p.msg_t > 0.0:
-			UI.text(self, Vector2(r.position.x, r.end.y - 22), p.msg, UI.S, UI.INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+			UI.text(self, Vector2(r.position.x, foot_y), p.msg, UI.S, UI.INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 		else:
 			var info := _info(rows[p.sel])
-			UI.text(self, Vector2(r.position.x, r.end.y - 22), info, UI.S, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+			if compact and rows[p.sel].id == "ram":
+				info = "DOUBLE DAMAGE DEALT"
+			elif compact and rows[p.sel].id == "car":
+				info = "ANY GARAGE CAR"
+			UI.text(self, Vector2(r.position.x, foot_y), info, UI.S, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 	centre("A / SPACE / ENTER: BUY   B / Q / BACKSPACE: SELL ONE   START / TAB / P: READY", size.y - 10, UI.DIM)
 
 
@@ -259,19 +287,32 @@ func _draw_browse(p: Dictionary, r: Rect2) -> void:
 		return
 	var id: String = list[mini(p.bsel, list.size() - 1)]
 	var c := Cars.get_car(id)
-	var box := Vector2(r.size.x - 40, 70)
-	CarCard.sprite(self, id, d.color, r.position + Vector2(r.size.x / 2.0, 40 + box.y / 2.0), CarCard.fit(id, box, 3))
-	UI.text(self, r.position + Vector2(6, 80), "<", UI.M, UI.GOLD)
-	UI.text(self, r.position + Vector2(0, 80), "> ", UI.M, UI.GOLD, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x)
-	UI.text(self, Vector2(r.position.x, r.position.y + 124), c.name, UI.S, UI.INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-	UI.text(self, Vector2(r.position.x, r.position.y + 137), CarCard.kind(id), UI.S, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	var compact := _compact(r)
 	var price := car_price(d, id)
-	UI.text(self, Vector2(r.position.x, r.position.y + 150), "%s WITH TRADE-IN" % UI.money(price), UI.S, UI.GOLD if d.money >= price else UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-	CarCard.stats(self, r.position + Vector2(8, 158), r.size.x - 16, id, d.model)
-	if p.msg_t > 0.0:
-		UI.text(self, Vector2(r.position.x, r.end.y - 22), p.msg, UI.S, UI.INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	if compact:
+		var box := Vector2(48, 58)
+		CarCard.sprite(self, id, d.color, r.position + Vector2(34, 58), CarCard.fit(id, box, 2))
+		CarCard.mini_stats(self, r.position + Vector2(66, 24), r.size.x - 74, id, d.model)
+		UI.text(self, r.position + Vector2(5, 62), "<", UI.S, UI.GOLD)
+		UI.text(self, r.position + Vector2(54, 62), ">", UI.S, UI.GOLD)
+		UI.text(self, Vector2(r.position.x, r.position.y + 101), c.name, UI.S, UI.INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		UI.text(self, Vector2(r.position.x, r.position.y + 112), CarCard.kind(id).replace("  ", " "), UI.S, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		UI.text(self, Vector2(r.position.x, r.position.y + 123), "TRADE-IN %s" % UI.money(price), UI.S, UI.GOLD if d.money >= price else UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 	else:
-		UI.text(self, Vector2(r.position.x, r.end.y - 22), "%d/%d  A: BUY  B: BACK" % [mini(p.bsel, list.size() - 1) + 1, list.size()], UI.S, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		var box := Vector2(r.size.x - 40, 70)
+		CarCard.sprite(self, id, d.color, r.position + Vector2(r.size.x / 2.0, 40 + box.y / 2.0), CarCard.fit(id, box, 3))
+		UI.text(self, r.position + Vector2(6, 80), "<", UI.M, UI.GOLD)
+		UI.text(self, r.position + Vector2(0, 80), "> ", UI.M, UI.GOLD, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x)
+		UI.text(self, Vector2(r.position.x, r.position.y + 124), c.name, UI.S, UI.INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		UI.text(self, Vector2(r.position.x, r.position.y + 137), CarCard.kind(id), UI.S, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		UI.text(self, Vector2(r.position.x, r.position.y + 150), "%s WITH TRADE-IN" % UI.money(price), UI.S, UI.GOLD if d.money >= price else UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		CarCard.stats(self, r.position + Vector2(8, 158), r.size.x - 16, id, d.model)
+	var foot_y := r.end.y - (8.0 if compact else 22.0)
+	if p.msg_t > 0.0:
+		UI.text(self, Vector2(r.position.x, foot_y), p.msg, UI.S, UI.INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	else:
+		var keys := "%d/%d  A BUY  B BACK" if compact else "%d/%d  A: BUY  B: BACK"
+		UI.text(self, Vector2(r.position.x, foot_y), keys % [mini(p.bsel, list.size() - 1) + 1, list.size()], UI.S, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 
 
 func _icon(id: String, d: Driver) -> Texture2D:

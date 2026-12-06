@@ -7,7 +7,7 @@
 
 **Latest release:** v<!-- version -->0.1.0<!-- /version --> · [Download](https://github.com/L-K-M/RRSR/releases/latest)
 
-An original top-down combat racer for one to four players on one screen, in the style of early-1990s
+An original top-down combat racer for one to eight players on one screen, in the style of early-1990s
 home-computer racers: race four cups of four circuits, score points, and buy weapons, parts and faster cars
 between races. Built with Godot 4.7 (GDScript) for macOS, Linux, Windows and
 Android. See [DESIGN.md](DESIGN.md).
@@ -15,7 +15,8 @@ Android. See [DESIGN.md](DESIGN.md).
 ## Playing
 
 - **Join:** each player presses A/Start on a controller, SPACE (WASD keys) or ENTER (arrow keys), or taps the
-  screen on a phone or tablet. Up to four players; computer drivers fill the field.
+  screen on a phone or tablet. Up to eight players; computer drivers fill the field, with at least one
+  computer car in every race.
 - **Controllers:** left stick or D-pad steers, RT or A accelerates, LT or B brakes/reverses, X fires a
   rocket, LB drops a mine (or oil), Y uses the item (boost, seeker rocket), RB drifts, Start pauses.
 - **Keyboard 1:** W/S gas and brake, A/D steer, SPACE fire, C mine, V item, left SHIFT drift, ESC pause.
@@ -50,7 +51,7 @@ tools/check.sh                                   # compile every script and scen
 godot --headless res://tests/unit.tscn                        # rule and regression tests
 godot --headless --fixed-fps 60 res://tests/sim.tscn          # all-computer race on every track
 godot --fixed-fps 60 res://tests/flow.tscn -- /tmp/flow       # full season through the real menus, screenshots
-godot --fixed-fps 60 res://tests/shot.tscn -- red_mesa 4 /tmp/shot 4,12   # screenshots of a 4-player race
+godot --fixed-fps 60 res://tests/shot.tscn -- red_mesa 8 /tmp/shot 4,12   # screenshots of an 8-player race
 
 godot --headless --export-release "macOS" build/macos/RRSR.zip       # universal, ad-hoc signed
 godot --headless --export-release "Linux" build/linux/rrsr.x86_64

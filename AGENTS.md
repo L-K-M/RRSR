@@ -5,7 +5,7 @@ Guidance for AI coding agents working in the **RRSR** repository.
 ## What RRSR is
 
 RRSR: Radical Ramming Speed Racing is an original top-down combat racer for
-one to four local players, built with Godot 4.7.2 and GDScript. Read
+one to eight local players, built with Godot 4.7.2 and GDScript. Read
 [DESIGN.md](DESIGN.md) for the game design and [PLAN.md](PLAN.md) for current
 milestones before changing gameplay. The shipped bundle/application id is
 `ch.lkmc.rrsr` on macOS and Android.

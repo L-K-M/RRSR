@@ -49,3 +49,24 @@ static func stats(ci: CanvasItem, pos: Vector2, width: float, id: String, compar
 			elif k < other:
 				col = UI.BAD
 			ci.draw_rect(cell, col)
+
+## Compact stat bars for simultaneous eight-player panels: three-letter labels and tighter rows.
+static func mini_stats(ci: CanvasItem, pos: Vector2, width: float, id: String, compare := "", dim := false) -> void:
+	var label_w := 24.0
+	var seg := (width - label_w) / 10.0
+	for i in Cars.STATS.size():
+		var s: Array = Cars.STATS[i]
+		var y := pos.y + i * 10.0
+		UI.text(ci, Vector2(pos.x, y + 8), str(s[0]).substr(0, 3), UI.S, UI.DIM)
+		var r := Cars.rating(id, s[1])
+		var other := Cars.rating(compare, s[1]) if compare != "" else r
+		for k in 10:
+			var cell := Rect2(pos.x + label_w + k * seg, y + 1, seg - 1.0, 6)
+			var col := Color(1, 1, 1, 0.12)
+			if k < mini(r, other):
+				col = UI.DIM if dim else UI.GOLD
+			elif k < r:
+				col = GOOD
+			elif k < other:
+				col = UI.BAD
+			ci.draw_rect(cell, col)

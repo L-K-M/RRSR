@@ -5,6 +5,7 @@ extends Node2D
 ## Also answers questions for cars and AI: where is offset X, how far along is this point, what surface is here.
 
 const STEP := 8.0
+const GRID_ROW_SPACING := 44.0   ## longer than the longest car, so grid rows do not overlap
 ## rough: off-road cars (Car.offroad) lose less speed and grip there.
 const SURFACES := {
 	"asphalt": {"grip": 1.0, "drag": 40.0, "speed": 1.0},
@@ -349,7 +350,7 @@ func tick(dt: float) -> void:
 func grid_slot(i: int) -> Vector2:
 	var row := i / 2
 	var col := i % 2
-	var o := -28.0 - row * 34.0 - col * 14.0
+	var o := -28.0 - row * GRID_ROW_SPACING - col * 14.0
 	var c := point_at(o)
 	var t := tangent_at(o)
 	var right := Vector2(-t.y, t.x)
