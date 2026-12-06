@@ -74,6 +74,10 @@
    "cars": 4
   }
  ],
+ "sections": [
+  {"surface": "dirt", "from": 0.34, "to": 0.46, "side": "inside", "cover": 0.5},
+  {"surface": "dirt", "from": 0.8, "to": 0.87}
+ ],
  "patches": [
   {
    "surface": "dirt",

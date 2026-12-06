@@ -11,6 +11,8 @@ specification, README.md covers controls and builds, and this file tracks the wo
   all four rounds. Quick Race exposes all 16 tracks in pages.
 - Tracks now have smooth width profiles used by the road, walls, surfaces, hazards and AI. The new worlds use
   original code-drawn scenery; some have crosswinds, longer jumps, oversized props or miniature scenery.
+- Cars can leave the road into a runoff before the walls, at a speed penalty. Ten tracks have one or two unpaved
+  sections: across the whole road, or only on the inside line of a bend.
 - The 2026-12-05 notes below are historical and describe the earlier three-track build.
 
 ## Status (2026-12-05)

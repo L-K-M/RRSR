@@ -19,8 +19,8 @@ func setup(track: Track) -> void:
 	for i in 20:
 		var o := track.length * (float(i) + 0.1) / 20.0
 		var side := -1.0 if i % 2 == 0 else 1.0
-		var distance := track.half_width_at(o) + track.verge + (100.0 if theme in ["tiny", "toys"] else 68.0)
-		landmarks.append({"pos": track.point_at(o) + track.tangent_at(o).orthogonal() * side * distance, "variant": i % 3})
+		var distance := track.edge_reach(o, side) + (100.0 if theme in ["tiny", "toys"] else 68.0) - track.verge - Track.WALL_GAP
+		landmarks.append({"pos": track.point_at(o) + track.right_at(o) * side * distance, "variant": i % 3})
 
 
 func _draw() -> void:

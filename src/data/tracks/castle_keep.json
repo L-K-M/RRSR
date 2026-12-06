@@ -25,6 +25,10 @@
  "features": [
   {"type": "gate", "at": 0.25, "open": 4.5, "closed": 2.0, "phase": 2.0}
  ],
+ "sections": [
+  {"surface": "dirt", "from": 0.1, "to": 0.18},
+  {"surface": "dirt", "from": 0.56, "to": 0.67, "side": "inside", "cover": 0.45}
+ ],
  "patches": [
   {"surface": "dirt", "at": 0.5, "lat": -16, "radius": 34},
   {"surface": "grass", "at": 0.82, "lat": 12, "radius": 30}

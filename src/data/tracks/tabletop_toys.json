@@ -71,6 +71,10 @@
    "at": 0.73
   }
  ],
+ "sections": [
+  {"surface": "sand", "from": 0.5, "to": 0.6},
+  {"surface": "dirt", "from": 0.78, "to": 0.88, "side": "inside", "cover": 0.45}
+ ],
  "patches": [
   {
    "surface": "dirt",

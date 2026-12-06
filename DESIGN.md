@@ -55,6 +55,11 @@ Data files: a closed centre line (control points), a smoothly varying width prof
 surface patches and unpaved sections, features (ramps and gaps, gates that open and close, level crossings with trains, tunnels, bridges),
 decoration rules. The builder generates road mesh, kerbs, walls, collision, the AI racing line, lap checkpoints and
 the surface lookup from that file, so a track editor can come later without changing the game.
+Cars can leave the road: beyond the verge the walls stand back to leave a runoff where there is room, slow going
+for every car and less so for off-road cars. The walls close in around gaps, gates and level crossings, keep clear
+of other parts of the track, and stay at the verge on the roads in the sky. Unpaved sections run across the road
+and its runoff out to the walls; one-sided ones bring dirt or sand onto the inside line of a bend, with a ragged
+edge, so the short way round is also the slippery one.
 Worlds include the beach, Alps, heaven, hell, fantasy, oversized and miniaturized scenery, and a neon skyway.
 Some circuits add crosswinds or longer low-gravity jumps.
 
