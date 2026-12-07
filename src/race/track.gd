@@ -2051,9 +2051,10 @@ func _build_paddock(layer: Node2D, kinds: Array, rng: RandomNumberGenerator, gri
 
 
 ## The places that fit in a paddock on `side` of the start: the teams' transporters parked in a row along the
-## road behind the grandstands, a truck's length and a gap apart along the row however the road bends, and a
-## gazebo in front of each. The first place in the front row that fits goes to the toilets and the last in the
-## back row to the fuel tanker. Each kind only where the track lists it; PADDOCK_FILL of the places are taken.
+## road behind the grandstands, a truck's length and a gap apart along the row however the road bends, each with
+## its gazebo in front: a team has both or is not there. The first place where the toilets fit, in the front row,
+## is theirs, and the last where the fuel tanker fits, in the back row. Each kind only where the track lists it;
+## PADDOCK_FILL of the other places are taken.
 func _paddock_places(kinds: Array, side: float, rng: RandomNumberGenerator, grid: Dictionary,
 		scale_k: float) -> Array[Dictionary]:
 	var pitch := float(Art.PROP_SIZE.transporter) * scale_k + PADDOCK_GAP
@@ -2067,23 +2068,44 @@ func _paddock_places(kinds: Array, side: float, rng: RandomNumberGenerator, grid
 			slots.append(at)
 			last = p
 		o += PADDOCK_STEP
+	var backwards := slots.duplicate()
+	backwards.reverse()
 	var places: Array[Dictionary] = []
-	for row in [[PADDOCK_BACK.x, "toilets", "gazebo"], [PADDOCK_BACK.y, "tanker", "transporter"]]:
-		var order := slots.duplicate()
-		if row[1] == "tanker":
-			order.reverse()
-		var end: String = row[1] if row[1] in kinds else ""
-		for at: float in order:
-			var kind: String = end if end != "" else row[2]
-			if not kind in kinds or (kind != end and rng.randf() > PADDOCK_FILL):
-				continue
-			var size := float(Art.PROP_SIZE[kind]) * rng.randf_range(0.95, 1.05) * scale_k
-			var p := _paddock_spot(at, side, float(row[0]) * scale_k)
-			var turn := tangent_at(at).angle() + (PI if rng.randf() < 0.5 else 0.0)
-			if _fits(grid, kind, p, size, turn):
-				places.append({"kind": kind, "at": p, "size": size, "turn": turn})
-				end = ""
+	var used := {}
+	for end in [["toilets", PADDOCK_BACK.x, slots], ["tanker", PADDOCK_BACK.y, backwards]]:
+		if not end[0] in kinds:
+			continue
+		for at: float in end[2]:
+			var place := {} if used.has(at) else _paddock_place(end[0], at, side, end[1], rng, grid, scale_k)
+			if not place.is_empty():
+				places.append(place)
+				used[at] = true
+				break
+	var team := [["gazebo", PADDOCK_BACK.x], ["transporter", PADDOCK_BACK.y]].filter(
+		func(member: Array) -> bool: return member[0] in kinds)
+	for at in slots:
+		if team.is_empty() or used.has(at) or rng.randf() > PADDOCK_FILL:
+			continue
+		var members: Array[Dictionary] = []
+		for member in team:
+			var place := _paddock_place(member[0], at, side, member[1], rng, grid, scale_k)
+			if not place.is_empty():
+				members.append(place)
+		if members.size() == team.size():
+			places.append_array(members)
 	return places
+
+
+## A `kind` in the paddock, `back` beyond the wall on `side` at offset `at`, parked along the road either way
+## round; empty if it does not fit there.
+func _paddock_place(kind: String, at: float, side: float, back: float, rng: RandomNumberGenerator,
+		grid: Dictionary, scale_k: float) -> Dictionary:
+	var size := float(Art.PROP_SIZE[kind]) * rng.randf_range(0.95, 1.05) * scale_k
+	var p := _paddock_spot(at, side, back * scale_k)
+	var turn := tangent_at(at).angle() + (PI if rng.randf() < 0.5 else 0.0)
+	if not _fits(grid, kind, p, size, turn):
+		return {}
+	return {"kind": kind, "at": p, "size": size, "turn": turn}
 
 
 ## The spot `back` beyond the wall on `side` of offset `at`.

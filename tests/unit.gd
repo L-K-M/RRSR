@@ -1247,20 +1247,24 @@ func test_every_listed_kind_of_scenery_stands_somewhere() -> void:
 			counts[p.kind] = int(counts.get(p.kind, 0)) + 1
 		for kind: String in Track.load_file(id).decor.props:
 			check(counts.has(kind), "%s: lists %s but has none" % [id, kind])
-		for kind: String in Track.SCATTERED:
-			var most: int = Track.SCATTERED[kind][1]
-			check(most == 0 or int(counts.get(kind, 0)) <= most, "%s: %d of %s, at most %d" % [id,
-				counts.get(kind, 0), kind, most])
 		t.free()
 	for case in [["kitchen_chaos", "teacup"], ["tabletop_toys", "blocks"]]:
 		var t := Track.new()
 		t.build(Track.load_file(case[0]))
 		check(t.props.any(func(p: Dictionary) -> bool: return p.kind == case[1]), "%s: no %s" % case)
 		t.free()
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		for kind: String in Track.SCATTERED:
+			var most: int = Track.SCATTERED[kind][1]
+			var n := t.props.filter(func(p: Dictionary) -> bool: return p.kind == kind).size()
+			check(most == 0 or n <= most, "%s: %d of %s, at most %d" % [id, n, kind, most])
+		t.free()
 
 
-## A circuit's paddock lines the road by the start, behind the walls: the teams' transporters and the rest stand
-## within reach of the line, set back from the wall of the start's own stretch of road (measured along it, since
+## A circuit's paddock lines the road by the start, behind the walls: the teams' transporters, each with its
+## gazebo in front, and the rest stand within reach of the line, set back from the wall of the start's own stretch of road (measured along it, since
 ## another stretch may pass near the start). Marshal posts stand round the lap, just beyond the walls, and not two
 ## in one place.
 func test_paddock_and_marshals_stand_where_they_work() -> void:
@@ -1281,6 +1285,8 @@ func test_paddock_and_marshals_stand_where_they_work() -> void:
 					% [id, p.kind, by.y] + "beyond the walls by the start")
 				if p.kind == "transporter":
 					trucks += 1
+					check(_has_neighbour(t, p, ["gazebo"], 0.6), "%s: a transporter with no gazebo at %s" % [id,
+						p.pos.round()])
 			if p.kind == "marshal":
 				check(beyond < 60.0, "%s: a marshal post %.0f px beyond the walls" % [id, beyond])
 				marshals.append(o)
