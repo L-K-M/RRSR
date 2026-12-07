@@ -161,7 +161,7 @@ func build(d: Dictionary) -> void:
 			"boost":
 				pads.append({"from": o - PAD_LENGTH / 2.0, "to": o + PAD_LENGTH / 2.0, "lat": float(f.get("lat", 0)), "level": 0})
 	for pad in pads:
-		pad.level = level_at(pad.from)
+		_set_pad_level(pad)
 	_split_overpasses()
 	_compute_walls()
 	_build_ground()
@@ -360,6 +360,17 @@ func offset_near(pos: Vector2, hint: float) -> float:
 const PAD_LENGTH := 36.0
 const PAD_HALF_WIDTH := 13.0
 const PAD_BOOST := 0.9
+
+
+## A pad is on the level of its middle. One that runs off the end of a bridge is a mistake in the track data:
+## its two ends would be on different levels.
+func _set_pad_level(pad: Dictionary) -> void:
+	var mid: float = (pad.from + pad.to) / 2.0
+	pad.level = level_at(mid)
+	for k in 9:
+		if level_at(pad.from + PAD_LENGTH * k / 8.0) != pad.level:
+			push_error("%s: the boost pad at %.0f runs off the end of a bridge; put it wholly on or off the bridge" % [id, mid])
+			return
 
 
 ## Is a car at offset `o`, lateral `lat` and `level` on a boost pad?

@@ -1819,6 +1819,20 @@ func test_boost_pads_count_every_pass() -> void:
 	_drop(r)
 
 
+## A pad is on the level of its middle, and one that runs off the end of a bridge is a mistake in the track data,
+## reported when the track is built: its ends are on different levels. The pad used to take the level of its start.
+func test_boost_pad_across_a_bridge_end() -> void:
+	var data := Track.load_file("pretzel_flyover")
+	var bridge: Dictionary = data.features.filter(func(f: Dictionary) -> bool: return f.type == "bridge")[0]
+	data.features.append({"type": "boost", "at": bridge.at, "skip": 10.0, "lat": 0})
+	expect_error("boost pad")
+	var t := Track.new()
+	t.build(data)
+	var pad: Dictionary = t.pads[-1]
+	check(pad.level == 1, "a pad mostly on the bridge is on level %d" % pad.level)
+	t.free()
+
+
 ## Oil dropped on a pad shows on top of it: drawn under the pad, it still made cars slide there. On a bridge too.
 func test_oil_shows_on_boost_pads() -> void:
 	for id in ["greenfield", "pretzel_flyover"]:
@@ -1878,6 +1892,7 @@ func test_boost_pads_lie_on_clear_road() -> void:
 				var o: float = pad.from + Track.PAD_LENGTH * k / 8.0
 				var room := t.half_width_at(o) - absf(pad.lat) - Track.PAD_HALF_WIDTH
 				check(room >= 3.0, "%s: %.1f px from the road edge" % [at, room])
+				check(t.level_at(o) == pad.level, "%s: partly on another level" % at)
 				for lat: float in [pad.lat - Track.PAD_HALF_WIDTH, pad.lat, pad.lat + Track.PAD_HALF_WIDTH]:
 					var p: Vector2 = t.point_at(o) + t.right_at(o) * lat
 					var surface := t.surface_at(p, o, lat, pad.level)
