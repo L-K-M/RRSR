@@ -1,20 +1,55 @@
 extends Node
 ## Headless regression tests for game rules (season, money, press room, input), one function per bug.
 ## godot --headless res://tests/unit.tscn   → prints "UNIT DONE failures=0", exit code 1 on any failure.
+## An error logged while a test runs fails it too, unless the test expects it (expect_error). A script error stops
+## the test function and the runner goes on to the next, so without this a test that crashed passed, with its
+## remaining checks never run.
 
 var failures := 0
 var _name := ""
+var _errors := _ErrorLog.new()
+var _expected: Array[String] = []
+
+
+## Collects the errors Godot logs (script errors, push_error, engine errors), not warnings. Godot may log from
+## any thread.
+class _ErrorLog extends Logger:
+	var _mutex := Mutex.new()
+	var _seen: Array[String] = []
+
+	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool,
+			error_type: int, script_backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type == ERROR_TYPE_WARNING:
+			return
+		var at := "%s:%d in %s" % [file, line, function]
+		for bt in script_backtraces:
+			if bt.get_frame_count() > 0:
+				at = "%s:%d in %s" % [bt.get_frame_file(0), bt.get_frame_line(0), bt.get_frame_function(0)]
+				break
+		_mutex.lock()
+		_seen.append("%s%s (%s)" % [code, "" if rationale.is_empty() else ": " + rationale, at])
+		_mutex.unlock()
+
+	func take() -> Array[String]:
+		_mutex.lock()
+		var out := _seen
+		_seen = []
+		_mutex.unlock()
+		return out
 
 
 func _ready() -> void:
+	OS.add_logger(_errors)
 	for m in get_method_list():
 		var n: String = m.name
 		if n.begins_with("test_"):
 			_name = n
 			_reset()
 			call(n)
+			_check_errors()
 	print("UNIT DONE failures=%d" % failures)
 	_reset()
+	OS.remove_logger(_errors)
 	get_tree().quit(1 if failures > 0 else 0)
 
 
@@ -22,6 +57,28 @@ func check(ok: bool, what: String) -> void:
 	if not ok:
 		failures += 1
 		print("FAIL %s: %s" % [_name, what])
+
+
+## The test is about to cause an error whose message contains `what`. That error is not a failure, but it must
+## happen.
+func expect_error(what: String) -> void:
+	_expected.append(what)
+
+
+## Fails the test once for each error logged while it ran, other than the ones it expected, and once for each
+## expected error that never came.
+func _check_errors() -> void:
+	for e in _errors.take():
+		var i := _expected.find_custom(func(w: String) -> bool: return w in e)
+		if i >= 0:
+			_expected.remove_at(i)
+			continue
+		failures += 1
+		print("FAIL %s: error: %s" % [_name, e])
+	for w in _expected:
+		failures += 1
+		print("FAIL %s: expected an error about \"%s\"" % [_name, w])
+	_expected.clear()
 
 
 const TEST_GARAGE := "user://test_garage.cfg"
@@ -41,6 +98,15 @@ func _reset() -> void:
 
 func _human(device: String) -> Driver:
 	return Game.join(device)
+
+
+# --- Test runner ----------------------------------------------------------------
+
+## The runner sees the errors logged during a test: a test that stopped on a script error passed before. This
+## one expects its error, so it passes, and prints the error below.
+func test_runner_sees_errors() -> void:
+	expect_error("unit runner self-check")
+	push_error("unit runner self-check: this error is expected")
 
 
 # --- Season and money -----------------------------------------------------------
