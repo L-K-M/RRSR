@@ -10,6 +10,9 @@ const SKY_DEPTH := -500.0   ## the clouds and stars under a road in the sky, whi
 ## A landmark stands about 40 px beyond its own wall (70 on the toy tracks). On the inside of a tight bend, or
 ## beside another stretch of road, that spot can be nearer a wall, or inside one: no landmark goes there.
 const WALL_CLEARANCE := 30.0
+## Nor does a landmark cover a railway line, where the trains would run through it. Most landmark drawings reach
+## 50 to 65 px from their centre.
+const RAILWAY_CLEARANCE := 60.0
 
 var theme := ""
 var landmarks: Array[Dictionary] = []
@@ -38,7 +41,7 @@ func setup(track: Track) -> void:
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var distance := track.edge_reach(o, side) + (100.0 if theme in ["tiny", "toys"] else 68.0) - track.verge - Track.WALL_GAP
 		var pos := track.point_at(o) + track.right_at(o) * side * distance
-		if track.inside_walls(pos) or track.near_wall(pos, WALL_CLEARANCE):
+		if track.inside_walls(pos) or track.near_wall(pos, WALL_CLEARANCE) or track.on_railway(pos, RAILWAY_CLEARANCE):
 			continue
 		landmarks.append({"pos": pos, "variant": i % 3})
 

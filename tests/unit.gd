@@ -698,6 +698,22 @@ func test_landmarks_stand_clear_of_the_walls() -> void:
 		t.free()
 
 
+## No scenery covers a railway line: the trains run its whole length, across the map, and would drive through
+## it. Measured on the railways as built.
+func test_scenery_keeps_off_the_railways() -> void:
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		for tr in t.trains:
+			for prop in t.props:
+				var gap := absf((prop.pos - tr.centre).dot(tr.along)) - float(prop.size) * 0.5
+				check(gap >= Track.RAILWAY_HALF_WIDTH, "%s: %s %.0f px from the railway line" % [id, prop.kind, gap])
+			for mark in _landmarks(t):
+				var gap := absf((mark.pos - tr.centre).dot(tr.along))
+				check(gap >= Track.RAILWAY_HALF_WIDTH + 60.0, "%s: landmark %.0f px from the railway line" % [id, gap])
+		t.free()
+
+
 func _landmarks(t: Track) -> Array:
 	for child in t.get_children():
 		if "landmarks" in child:

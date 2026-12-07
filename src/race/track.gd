@@ -29,6 +29,7 @@ const DECOR_DENSITY := 1.4       ## times each track's decor count
 const DECOR_NEAR_SHARE := 0.75   ## share of the scattered scenery placed near the walls
 const DECOR_NEAR_BAND := 280.0   ## how far beyond the walls "near" reaches
 const DECOR_CLEARANCE := 12.0    ## gap between a wall and the nearest scenery
+const RAILWAY_HALF_WIDTH := 13.0  ## the sleepers either side of a railway line, which no scenery covers
 const DECOR_CELL := 64.0
 const DECOR_SPACING := 0.4       ## props keep this share of their summed sizes apart
 const TYRE_STACK_TURN := 0.004   ## bends sharper than this (radians per unit) get tyre stacks outside
@@ -913,7 +914,7 @@ func _build_train(tr: Dictionary) -> void:
 	tr["reach"] = reach
 	var sleepers := Line2D.new()
 	sleepers.points = PackedVector2Array([c - n * reach, c + n * reach])
-	sleepers.width = 26.0
+	sleepers.width = RAILWAY_HALF_WIDTH * 2.0
 	sleepers.texture = _sleeper_texture()
 	sleepers.texture_mode = Line2D.LINE_TEXTURE_TILE
 	sleepers.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
@@ -1093,7 +1094,7 @@ func _build_decor() -> void:
 			p = point_at(o) + right_at(o) * side * away
 		else:
 			p = Vector2(rng.randf_range(bounds.position.x, bounds.end.x), rng.randf_range(bounds.position.y, bounds.end.y))
-		if inside_walls(p, -(DECOR_CLEARANCE + size * 0.5)) or _crowded(grid, p, size):
+		if inside_walls(p, -(DECOR_CLEARANCE + size * 0.5)) or _crowded(grid, p, size) or on_railway(p, size * 0.5):
 			continue
 		var turn := rng.randf() * TAU
 		if kind in ["house", "shed", "stand"]:
@@ -1111,7 +1112,7 @@ func _build_trackside(layer: Node2D, kinds: Array, rng: RandomNumberGenerator, g
 			var side: float = spot[1]
 			var size := float(Art.PROP_SIZE.stand) * scale_k
 			var p := point_at(o) + right_at(o) * side * (edge_reach(o, side) + DECOR_CLEARANCE + size * 0.3)
-			if not _crowded(grid, p, size):
+			if not _crowded(grid, p, size) and not on_railway(p, size * 0.5):
 				_place_prop(layer, grid, "stand", p, size, tangent_at(o).angle())
 	if not "tyres" in kinds:
 		return
@@ -1130,7 +1131,7 @@ func _build_trackside(layer: Node2D, kinds: Array, rng: RandomNumberGenerator, g
 			var ok := o + (k - 1) * 22.0
 			var size := float(Art.PROP_SIZE.tyres) * rng.randf_range(0.9, 1.15) * scale_k
 			var p := point_at(ok) + right_at(ok) * side * (edge_reach(ok, side) + DECOR_CLEARANCE + size * 0.5)
-			if not _crowded(grid, p, size):
+			if not _crowded(grid, p, size) and not on_railway(p, size * 0.5):
 				_place_prop(layer, grid, "tyres", p, size, rng.randf() * TAU)
 		i += int(TYRE_STACK_SPACING / step)
 
@@ -1145,6 +1146,16 @@ func _crowded(grid: Dictionary, p: Vector2, size: float) -> bool:
 			for other in grid.get(cell + Vector2i(dx, dy), []):
 				if p.distance_to(other.pos) < (size + float(other.size)) * DECOR_SPACING:
 					return true
+	return false
+
+
+## Would something reaching `radius` from `pos` cover a railway line? A train runs the whole length of its line,
+## across the map, and would drive through it. Uses only the crossing's offset, so it works before the trains
+## are built (the landmarks are placed first).
+func on_railway(pos: Vector2, radius: float) -> bool:
+	for tr in trains:
+		if absf((pos - point_at(tr.at)).dot(tangent_at(tr.at))) < RAILWAY_HALF_WIDTH + radius:
+			return true
 	return false
 
 
