@@ -72,6 +72,7 @@ func _check_errors() -> void:
 		var i := _expected.find_custom(func(w: String) -> bool: return w in e)
 		if i >= 0:
 			_expected.remove_at(i)
+			print("EXPECTED %s: %s" % [_name, e])
 			continue
 		failures += 1
 		print("FAIL %s: error: %s" % [_name, e])
