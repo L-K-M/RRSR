@@ -67,6 +67,12 @@ for every car and less so for off-road cars. The walls close in around gaps, gat
 of other parts of the track, and stay at the verge on the roads in the sky. Unpaved sections run across the road
 and its runoff out to the walls; one-sided ones bring dirt or sand onto the inside line of a bend, with a ragged
 edge, so the short way round is also the slippery one.
+The centre line may cross itself. The builder finds each crossing, opens the walls and kerbs of both roads there,
+paints a yellow box and puts a warning lamp on each approach that flashes when cars are coming on the other road.
+Around a crossing the walls hug the verge, so its corners close up. Cars follow their own stretch of road through
+a crossing; a car that turns onto the other road follows that one, and the switch adds no race distance. Scissor
+Junction, a lopsided figure of eight, is raced in quick races. docs/TRACK_DESIGN.md explains why tracks are built
+this way and what comes next.
 Worlds include the beach, Alps, heaven, hell, fantasy, oversized and miniaturized scenery, and a neon skyway.
 Some circuits add crosswinds or longer low-gravity jumps.
 
