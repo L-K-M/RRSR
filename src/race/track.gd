@@ -251,8 +251,9 @@ func _find_crossings() -> void:
 				if hit == null:
 					continue
 				var p: Vector2 = hit
-				var sep := (j - i) * step
-				var loop := minf(sep, length - sep)
+				var a := (i + centre[i].distance_to(p) / step) * step
+				var b := (j + centre[j].distance_to(p) / step) * step
+				var loop := minf(b - a, length - (b - a))
 				if loop < shortest and not tight.any(func(q: Vector2) -> bool: return q.distance_to(p) < 8.0):
 					tight.append(p)
 					push_error("%s: the road crosses itself at (%.0f, %.0f) after a loop of only %.0f px; it needs %.0f, or cars there can lose their road" % [id, p.x, p.y, loop, shortest])
@@ -260,8 +261,7 @@ func _find_crossings() -> void:
 					continue
 				if crossings.any(func(c: Dictionary) -> bool: return c.pos.distance_to(p) < 8.0):
 					continue
-				crossings.append({"pos": p, "a": (i + centre[i].distance_to(p) / step) * step,
-					"b": (j + centre[j].distance_to(p) / step) * step, "busy_a": false, "busy_b": false, "lamps": []})
+				crossings.append({"pos": p, "a": a, "b": b, "busy_a": false, "busy_b": false, "lamps": []})
 	crossings.sort_custom(func(c1: Dictionary, c2: Dictionary) -> bool: return c1.a < c2.a)
 
 

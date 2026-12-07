@@ -1530,6 +1530,12 @@ func test_crossing_loops_are_long_enough() -> void:
 		expect_error("crosses itself")
 		var t := Track.new()
 		t.build({"id": "small_scissor", "points": points})
+		# The loop reported is the crossing's own, measured from where the roads meet.
+		for c in t.crossings:
+			expect_error("after a loop of only %.0f px" % minf(c.b - c.a, t.length - c.b + c.a))
+			var again := Track.new()
+			again.build({"id": "small_scissor", "points": points})
+			again.free()
 		t.free()
 
 
