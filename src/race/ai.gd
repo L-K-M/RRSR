@@ -29,13 +29,11 @@ func think(car: Car, cars: Array, dt: float) -> void:
 		return
 	var t := car.track
 	var spd := car.speed()
-	var look := 34.0 + maxf(spd, 0.0) * 0.4
+	var look := look_ahead(spd)
 	var ahead := car.offset + look
 	var tan_now := t.tangent_at(car.offset + 20.0)
-	var tan_far := t.tangent_at(ahead + 50.0 + maxf(spd, 0.0) * 0.45)
-	var bend := tan_now.angle_to(tan_far)
-	# Racing line: drift to the inside of bends, back to the preferred lane on straights.
-	var want := clampf(lane - signf(bend) * clampf(absf(bend) * 0.9, 0.0, 0.55), -0.6, 0.6) + swerve
+	var bend := bend_ahead(t, car.offset, spd)
+	var want := line(lane, bend) + swerve
 	# Boost pad ahead: bolder drivers take its line.
 	if car.driver.aggression > 0.5:
 		var pad := t.pad_ahead(car.offset, look + 160.0, car.level)
@@ -95,6 +93,23 @@ func think(car: Car, cars: Array, dt: float) -> void:
 	if stuck_time > 1.1:
 		stuck_time = 0.0
 		reverse_time = 0.7
+
+
+## How far ahead of itself a driver at `speed` aims.
+static func look_ahead(speed: float) -> float:
+	return 34.0 + maxf(speed, 0.0) * 0.4
+
+
+## How sharply the road ahead turns (radians, signed) for a driver at `offset` going at `speed`.
+static func bend_ahead(t: Track, offset: float, speed: float) -> float:
+	var far := offset + look_ahead(speed) + 50.0 + maxf(speed, 0.0) * 0.45
+	return t.tangent_at(offset + 20.0).angle_to(t.tangent_at(far))
+
+
+## The racing line, as the share of the half-width a driver keeping to `lane` aims for with `bend` ahead: the
+## inside of a bend, or its own lane on a straight. The rubber laid on the road follows it too (tyre_marks.gd).
+static func line(lane: float, bend: float) -> float:
+	return clampf(lane - signf(bend) * clampf(absf(bend) * 0.9, 0.0, 0.55), -0.6, 0.6)
 
 
 func _drift(car: Car, bend: float, waiting: bool) -> void:

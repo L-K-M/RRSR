@@ -179,6 +179,15 @@ func forward() -> Vector2:
 	return Vector2.UP.rotated(heading)
 
 
+## Where the rear tyres meet the ground, as the car is drawn: a drift swings the tail out.
+func rear_wheels() -> PackedVector2Array:
+	var wheels := PackedVector2Array()
+	for side in [-1.0, 1.0]:
+		var at := Vector2(side * size.x * TyreMarks.WHEEL_SPAN, size.y * TyreMarks.WHEEL_BACK)
+		wheels.append(global_position + at.rotated(rotation + slip))
+	return wheels
+
+
 func speed() -> float:
 	return velocity.dot(forward())
 
@@ -623,6 +632,7 @@ func _update_visuals(dt: float) -> void:
 	shadow.rotation = slip
 	sparks.rotation = slip
 	sparks.queue_redraw()
+	race.tyre_marks(self)
 	if airborne <= 0.0 and ParticleFx.loose(surface) and velocity.length() > DUST_MIN_SPEED:
 		dust_timer -= dt
 		if dust_timer <= 0.0:

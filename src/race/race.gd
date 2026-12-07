@@ -37,6 +37,8 @@ var effects_enabled := true:
 		if particles != null:
 			for fx in [particles, particles_air, particles_deck, particles_deck_air]:
 				fx.active = value
+			for m in track.marks:
+				m.active = value
 
 var _car_layer: Node2D
 var _weapon_layer: Node2D
@@ -75,6 +77,8 @@ func setup(track_id: String, order: Array[Driver], lap_count: int) -> void:
 		effects_enabled = false
 	for fx in [particles, particles_air, particles_deck, particles_deck_air]:
 		fx.active = effects_enabled
+	for m in track.marks:
+		m.active = effects_enabled
 	world.add_child(particles)     # after the road, before weapons and cars
 	world.add_child(_weapon_layer)
 	world.add_child(_car_layer)
@@ -317,6 +321,11 @@ func puff(pos: Vector2, c: Color, level := 0) -> void:
 
 func dust(pos: Vector2, forward: Vector2, velocity: Vector2, size: Vector2, surface: String, level := 0) -> void:
 	_fx(level, false).dust(pos, forward, velocity, size, surface)
+
+
+## The marks `car`'s tyres leave this step, on the level it drives on.
+func tyre_marks(car: Car) -> void:
+	track.marks_on(car.level).lay(car)
 
 
 func landing(pos: Vector2, velocity: Vector2, surface: String, level := 0) -> void:

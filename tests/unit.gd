@@ -496,6 +496,7 @@ func test_effects_do_not_change_race() -> void:
 	var runs := []
 	var rng_after := []
 	var spawned := 0
+	var marked := 0
 	for enabled in [false, true]:
 		seed(9137)
 		var r := _race("greenfield")
@@ -514,8 +515,12 @@ func test_effects_do_not_change_race() -> void:
 		runs.append(snapshot)
 		if enabled:
 			spawned = r.particles.particles.size()
+			marked = r.track.marks[0].laid_in_race().size()
+		else:
+			check(r.track.marks[0].laid_in_race().is_empty(), "effects disabled, but tyre marks were laid")
 		r.free()
 	check(spawned > 0, "effects enabled, but no particles spawned")
+	check(marked > 0, "effects enabled, but no tyre marks laid")
 	check(rng_after[0] == rng_after[1], "effects consumed the race RNG")
 	check(runs[0] == runs[1], "effects changed car positions or velocities")
 
@@ -533,6 +538,107 @@ func test_wall_hit_dust_stays_under_the_cars() -> void:
 	check(air_dust == 0, "wall-hit dust drawn over the cars")
 	check(air_debris >= 3, "wall hit threw no fragments over the cars")
 	r.free()
+
+
+# --- Tyre marks -------------------------------------------------------------------
+
+## Whether the plain road of `level` (no patch, stretch of dirt, gap or pad) is at `p`, or within 1.5 px of it:
+## a mark laid up to the ragged edge of a stretch can end a fraction of a pixel past it.
+func _plain_road_near(t: Track, p: Vector2, level: int) -> bool:
+	for d: Vector2 in [Vector2.ZERO, Vector2(1.5, 0), Vector2(-1.5, 0), Vector2(0, 1.5), Vector2(0, -1.5)]:
+		var q := p + d
+		var o := t.offset_of(q) if level == 0 else t.offset_near(q, t.bridges[0].from)
+		if t.surface_at(q, o, t.lateral_of(q, o), level) == t.road_surface and not t.pad_at(q, level):
+			return true
+	return false
+
+
+## A paved road takes rubber only from a car that drifts, slides, brakes hard at speed or spins its wheels pulling
+## away. Loose ground takes a rut from any rolling wheel. Ice, oil and water take no mark.
+func test_tyre_mark_strength() -> void:
+	var up := Vector2.UP
+	var cruise := up * 200.0
+	var slide := cruise + Vector2.RIGHT * 90.0
+	check(TyreMarks.strength("asphalt", up, cruise, false, 0.0, 1.0) == 0.0, "a car cruising on asphalt marked it")
+	check(TyreMarks.strength("asphalt", up, cruise, true, 0.0, 1.0) > 0.0, "a drifting car left no rubber")
+	check(TyreMarks.strength("asphalt", up, slide, false, 0.0, 1.0) > 0.0, "a sliding car left no rubber")
+	check(TyreMarks.strength("concrete", up, cruise, false, 1.0, 0.0) > 0.0, "braking hard at speed left no rubber")
+	check(TyreMarks.strength("asphalt", up, up * 60.0, false, 0.5, 0.0) == 0.0, "easing off at low speed left rubber")
+	check(TyreMarks.strength("asphalt", up, up * 10.0, false, 0.0, 1.0) > 0.0, "spinning the wheels left no rubber")
+	check(TyreMarks.strength("dirt", up, cruise, false, 0.0, 1.0) > 0.0, "a car rolling over dirt left no rut")
+	check(TyreMarks.strength("dirt", up, Vector2.ZERO, false, 0.0, 0.0) == 0.0, "a standing car left a rut")
+	for s in ["ice", "oil", "gap"]:
+		check(TyreMarks.strength(s, up, slide, true, 1.0, 0.0) == 0.0, "a sliding car marked %s" % s)
+
+
+## A car sliding across the road leaves rubber behind its rear wheels; the same car driving straight leaves none.
+func test_tyre_marks_follow_a_sliding_car() -> void:
+	for sideways in [0.0, 90.0]:
+		var r := _race("greenfield")
+		r.effects_enabled = true
+		r.state = "racing"
+		var c: Car = r.cars[0]
+		var o := 60.0   # past the start line, ahead of the grid, on plain asphalt
+		c.place_at(r.track.point_at(o), r.track.heading_at(o))
+		c.velocity = c.forward() * 200.0 + c.forward().orthogonal() * sideways
+		c.controls.clear()
+		c.controls.throttle = 1.0
+		c.collision_mask = 0   # the cars of earlier tests' races stay in the physics space until the frame ends
+		var path := PackedVector2Array()
+		for step in 20:
+			c.step(1.0 / 60.0)   # only this car, driven straight on, with no computer driver to brake it
+			path.append(c.global_position)
+			check(c.surface == "asphalt", "the test car left the asphalt (%s)" % c.surface)
+		var near := 0
+		for p in r.track.marks[0].laid_in_race():
+			for q in path:
+				if p.distance_to(q) < c.size.length() * 0.5 + 2.0:
+					near += 1
+					break
+		if sideways > 0.0:
+			check(near >= 8, "a sliding car left %d ends of rubber along its path" % near)
+		else:
+			check(near == 0, "a car driving straight left %d ends of rubber along its path" % near)
+		r.free()
+
+
+## Marks laid during a race stop at a cap, and the oldest go first.
+func test_tyre_marks_cap() -> void:
+	var t := Track.new()
+	t.build(Track.load_file("greenfield"))
+	var m: TyreMarks = t.marks[0]
+	var most := TyreMarks.MAX_CHUNKS * TyreMarks.CHUNK
+	for i in most + 300:
+		m.mark(Vector2(i, 0), Vector2(i, 2), 1.0, false)
+	var laid := m.laid_in_race()
+	check(laid.size() / 2 <= most, "%d pieces of mark kept, over the cap of %d" % [laid.size() / 2, most])
+	check(laid[0].x >= TyreMarks.CHUNK, "the oldest marks were not dropped first")
+	t.free()
+
+
+## The marks laid with a track are the same on every build and lie on its plain road: not on a stretch of dirt, a
+## patch, the water of a gap or a boost pad. Greenfield's bends and grid get plenty.
+func test_track_rubber() -> void:
+	for id in Catalog.all_tracks():
+		var a := Track.new()
+		a.build(Track.load_file(id))
+		var b := Track.new()
+		b.build(Track.load_file(id))
+		var level := 0
+		for m: TyreMarks in a.marks:
+			var pa := m.laid_with_track()
+			check(pa == b.marks[level].laid_with_track(), "%s: the marks on level %d changed between builds" % [id, level])
+			var off := 0
+			for i in range(0, pa.size(), 3):
+				if not _plain_road_near(a, pa[i], level):
+					off += 1
+			check(off == 0, "%s: %d marks on level %d lie off the plain road" % [id, off, level])
+			level += 1
+		if id == "greenfield":
+			check(a.marks[0].laid_with_track().size() / 2 > 500, "Greenfield got only %d pieces of rubber"
+				% [a.marks[0].laid_with_track().size() / 2])
+		a.free()
+		b.free()
 
 
 # --- Input and HUD ----------------------------------------------------------------
