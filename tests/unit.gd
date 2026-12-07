@@ -1166,6 +1166,58 @@ func test_scenery_stands_near_the_track() -> void:
 	t.free()
 
 
+## Scenery stands where it would: most trees in groves, every building in a hamlet with another beside it,
+## grandstands only by the track, and the same on every build.
+func test_scenery_gathers_where_it_would() -> void:
+	for id in ["greenfield", "castle_keep", "frostbite"]:
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var again := Track.new()
+		again.build(Track.load_file(id))
+		check(t.props == again.props, "%s: the scenery changed between builds" % id)
+		var trees := 0
+		var in_groves := 0
+		for p in t.props:
+			var o := t.offset_of(p.pos)
+			var beyond := absf(t.lateral_of(p.pos, o)) - t.edge_reach(o, t.lateral_of(p.pos, o))
+			if p.kind == "stand":
+				check(beyond < 60.0, "%s: a grandstand %.0f px beyond the walls, too far to watch from" % [id, beyond])
+			if p.kind in ["tree", "pine", "snowpine"]:
+				trees += 1
+				if _has_neighbour(t, p, Track.PLANT_KINDS, 1.2):
+					in_groves += 1
+			if p.kind in Track.BUILDING_KINDS:
+				check(_has_neighbour(t, p, Track.BUILDING_KINDS, 1.5), "%s: a %s at %s stands alone" % [id, p.kind,
+					p.pos.round()])
+		check(in_groves > trees * 0.7, "%s: only %d of %d trees grow near another plant" % [id, in_groves, trees])
+		t.free()
+		again.free()
+
+
+## Whether another prop of one of `kinds` stands within `reach` times their summed sizes of `p`.
+func _has_neighbour(t: Track, p: Dictionary, kinds: Array, reach: float) -> bool:
+	for q in t.props:
+		if q != p and q.kind in kinds and q.pos.distance_to(p.pos) < (p.size + q.size) * reach:
+			return true
+	return false
+
+
+## No house, tree or rock stands on a landmark: in a harbour basin, or on a mountain.
+func test_scenery_keeps_off_the_landmarks() -> void:
+	for id in ["frostbite", "sunset_harbor", "castle_keep", "beach_bay"]:
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var marks := _landmarks(t)
+		check(not marks.is_empty(), "%s: no landmarks to keep off" % id)
+		var on := 0
+		for p in t.props:
+			for mark in marks:
+				if p.pos.distance_to(mark.pos) < Track.LANDMARK_REACH:
+					on += 1
+		check(on == 0, "%s: %d props stand on a landmark" % [id, on])
+		t.free()
+
+
 ## Supply beacons stand on the ground, clear of where a bridge passes over the road: one on a deck would be drawn
 ## under it, and one below an overpass could be reached from above.
 func test_supply_beacons_stay_off_bridges() -> void:

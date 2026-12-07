@@ -1,7 +1,8 @@
 extends Node
 ## Screenshots of the track itself, for reviewing its art: the camera on one spot of a track, no cars.
 ## godot --fixed-fps 60 res://tests/spot.tscn -- <track> <out.png> <spot> [zoom]
-## <spot> is a share of the lap (0.42), or from:N / to:N for where stretch N of the track file begins or ends.
+## <spot> is a share of the lap (0.42), from:N / to:N for where stretch N of the track file begins or ends, or
+## all for the whole track (the zoom then fits it in).
 
 
 func _ready() -> void:
@@ -17,6 +18,11 @@ func _ready() -> void:
 	var cam := Camera2D.new()
 	cam.position = t.point_at(o)
 	cam.zoom = Vector2.ONE * (float(a[3]) if a.size() > 3 else 1.0)
+	if spot == "all":
+		var view := get_viewport().get_visible_rect().size
+		var whole := t.bounds.grow(120.0)
+		cam.position = whole.get_center()
+		cam.zoom = Vector2.ONE * minf(view.x / whole.size.x, view.y / whole.size.y)
 	add_child(cam)
 	cam.make_current()
 	for i in 3:
