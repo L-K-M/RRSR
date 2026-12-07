@@ -68,7 +68,7 @@ after the start, is a flyover; the other two are crossings at road level. It is 
 
 A pad is a short chevron strip on one line of the road that gives 0.9 s of boost: on the inside of a tight corner
 (hard to hit at speed), the run-up to a jump, the approach to a gate or a crossing, or the bridge. Every track has
-two. Bolder computer drivers steer for a pad; in a two-lap sim with eight cars they drove onto one 16 to 26 times
+two. Bolder computer drivers steer for a pad; in two-lap sims with eight cars they drove onto one 15 to 27 times
 out of the 32 possible passes per track, a pad that tops up a boost already running included.
 
 ## Next
