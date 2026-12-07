@@ -108,11 +108,21 @@
    "tree",
    "bush",
    "bush",
+   "flowers",
    "tyres",
    "rock",
+   "boulder",
    "house",
    "shed",
-   "stand"
+   "barn",
+   "haybale",
+   "logs",
+   "stand",
+   "transporter",
+   "gazebo",
+   "toilets",
+   "tanker",
+   "marshal"
   ]
  }
 }

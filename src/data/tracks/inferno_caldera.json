@@ -40,7 +40,7 @@
  "decor": {
   "seed": 66,
   "count": 140,
-  "props": ["rock", "rock", "rock", "cactus", "drums", "tyres", "shed"]
+  "props": ["rock", "rock", "lavarock", "lavarock", "cactus", "deadtree", "fumarole", "drums", "tyres", "shed"]
  },
  "width_profile": [
   [0, 1],

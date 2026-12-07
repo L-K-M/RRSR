@@ -1235,6 +1235,87 @@ func test_scenery_keeps_off_the_landmarks() -> void:
 		t.free()
 
 
+## Every kind of scenery a track lists is somewhere on it, and the rare ones (a water tank, a landing craft) no
+## more often than they would be: a listed kind that never fits, or a rare thing everywhere, is a placement bug.
+func test_every_listed_kind_of_scenery_stands_somewhere() -> void:
+	for id in ["greenfield", "castle_keep", "frostbite", "beach_bay", "red_mesa", "enchanted_wood", "storm_spire",
+			"inferno_caldera", "lunar_loop", "clockwork", "sunset_harbor", "pretzel_flyover", "scissor_junction"]:
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var counts := {}
+		for p in t.props:
+			counts[p.kind] = int(counts.get(p.kind, 0)) + 1
+		for kind: String in Track.load_file(id).decor.props:
+			check(counts.has(kind), "%s: lists %s but has none" % [id, kind])
+		for kind: String in Track.SCATTERED:
+			var most: int = Track.SCATTERED[kind][1]
+			check(most == 0 or int(counts.get(kind, 0)) <= most, "%s: %d of %s, at most %d" % [id,
+				counts.get(kind, 0), kind, most])
+		t.free()
+	for case in [["kitchen_chaos", "teacup"], ["tabletop_toys", "blocks"]]:
+		var t := Track.new()
+		t.build(Track.load_file(case[0]))
+		check(t.props.any(func(p: Dictionary) -> bool: return p.kind == case[1]), "%s: no %s" % case)
+		t.free()
+
+
+## A circuit's paddock lines the road by the start, behind the walls: the teams' transporters and the rest stand
+## within reach of the line, set back from the wall of the start's own stretch of road (measured along it, since
+## another stretch may pass near the start). Marshal posts stand round the lap, just beyond the walls, and not two
+## in one place.
+func test_paddock_and_marshals_stand_where_they_work() -> void:
+	for id in ["greenfield", "red_mesa", "pretzel_flyover", "beach_bay"]:
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var trucks := 0
+		var marshals: Array[float] = []
+		for p in t.props:
+			var o := t.offset_of(p.pos)
+			var lat := t.lateral_of(p.pos, o)
+			var beyond := absf(lat) - t.edge_reach(o, lat)
+			if p.kind in Track.PADDOCK_KINDS:
+				var by := _by_the_start(t, p.pos)
+				check(absf(by.x) < Track.PADDOCK_REACH + p.size, "%s: a %s %.0f px from the start" % [id, p.kind,
+					by.x])
+				check(by.y > Track.PADDOCK_BACK.x * 0.7 and by.y < Track.PADDOCK_BACK.y + p.size, "%s: a %s %.0f px "
+					% [id, p.kind, by.y] + "beyond the walls by the start")
+				if p.kind == "transporter":
+					trucks += 1
+			if p.kind == "marshal":
+				check(beyond < 60.0, "%s: a marshal post %.0f px beyond the walls" % [id, beyond])
+				marshals.append(o)
+		check(trucks >= 3, "%s: only %d transporters in the paddock" % [id, trucks])
+		var posts := floori(t.length / Track.MARSHAL_SPACING)
+		check(marshals.size() >= posts * 0.6, "%s: %d marshal posts on a lap of %.0f" % [id, marshals.size(),
+			t.length])
+		marshals.sort()
+		for i in marshals.size():
+			var apart := fposmod(marshals[(i + 1) % marshals.size()] - marshals[i], t.length)
+			check(marshals.size() < 2 or apart > Track.MARSHAL_SPACING * 0.5, "%s: marshal posts %.0f px apart"
+				% [id, apart])
+		t.free()
+	var moon := Track.new()
+	moon.build(Track.load_file("lunar_loop"))
+	check(not moon.props.any(func(p: Dictionary) -> bool: return p.kind in Track.PADDOCK_KINDS or p.kind == "marshal"),
+		"lunar_loop: a paddock or marshal post on the moon")
+	moon.free()
+
+
+## Where `pos` lies by the start's own stretch of road: the offset from the start line of its nearest point
+## within reach of the paddock, and how far beyond that stretch's wall on that side.
+func _by_the_start(t: Track, pos: Vector2) -> Vector2:
+	var best := Vector2(0.0, INF)
+	var o := -Track.PADDOCK_REACH * 1.5
+	while o <= Track.PADDOCK_REACH * 1.5:
+		var at := fposmod(o, t.length)
+		var lat := (pos - t.point_at(at)).dot(t.right_at(at))
+		var along := (pos - t.point_at(at)).dot(t.tangent_at(at))
+		if absf(along) < 4.0 and absf(lat) - t.edge_reach(at, lat) < best.y:
+			best = Vector2(o, absf(lat) - t.edge_reach(at, lat))
+		o += 2.0
+	return best
+
+
 ## The water a car jumps is a creek that runs on across the land from its gap, until it runs off the map or rises
 ## from a spring, and the same on every build.
 func test_creek_runs_across_the_land() -> void:
@@ -1346,7 +1427,12 @@ func test_scenery_keeps_off_the_creek() -> void:
 		t.build(d)
 		var on := 0
 		var along := 0
+		var reeds := 0
 		for p in t.props:
+			if p.kind == "reeds":
+				reeds += 1
+				check(t.on_water(p.pos, 2.0), "reeds at %s, away from the water" % p.pos.round())
+				continue
 			var foot: float = p.size * Track.FOOT
 			if Track.PROP_SHAPES.get(p.kind, [""])[0] == "box":
 				var tex: Texture2D = Art.tex(p.kind)
@@ -1358,6 +1444,7 @@ func test_scenery_keeps_off_the_creek() -> void:
 		var gap: float = t.gaps[0].from / t.length
 		check(on == 0, "gap at %.3f: %d props stand in the creek or on its banks" % [gap, on])
 		check(along >= 20, "gap at %.3f: only %d plants grow along the creek" % [gap, along])
+		check(reeds >= 10, "gap at %.3f: only %d reeds grow at the water's edge" % [gap, reeds])
 		t.free()
 
 

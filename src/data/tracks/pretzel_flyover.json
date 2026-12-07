@@ -107,9 +107,17 @@
    "tyres",
    "shed",
    "house",
+   "barn",
    "stand",
    "bush",
-   "tree"
+   "tree",
+   "flowers",
+   "haybale",
+   "transporter",
+   "gazebo",
+   "toilets",
+   "tanker",
+   "marshal"
   ]
  }
 }

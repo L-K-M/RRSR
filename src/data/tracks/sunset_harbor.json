@@ -113,7 +113,15 @@
    "stand",
    "tyres",
    "drums",
-   "cones"
+   "cones",
+   "crates",
+   "pallets",
+   "container",
+   "transporter",
+   "gazebo",
+   "toilets",
+   "tanker",
+   "marshal"
   ]
  },
  "width_profile": [

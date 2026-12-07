@@ -106,10 +106,14 @@
    "drums",
    "drums",
    "cones",
+   "crates",
+   "pallets",
    "tyres",
    "shed",
    "stand",
-   "rock"
+   "rock",
+   "cogs",
+   "pipes"
   ]
  },
  "width_profile": [

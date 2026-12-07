@@ -39,7 +39,7 @@
  "decor": {
   "seed": 21,
   "count": 150,
-  "props": ["tree", "tree", "bush", "rock", "rock", "house", "stand", "tyres"]
+  "props": ["palm", "palm", "bush", "scrub", "rock", "boulder", "house", "beachhut", "stand", "tyres", "transporter", "gazebo", "toilets", "tanker", "marshal"]
  },
  "width_profile": [
   [0, 1],

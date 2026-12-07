@@ -97,11 +97,18 @@
    "bush",
    "drums",
    "cones",
+   "crates",
    "tyres",
    "shed",
    "house",
    "stand",
-   "tree"
+   "tree",
+   "flowers",
+   "transporter",
+   "gazebo",
+   "toilets",
+   "tanker",
+   "marshal"
   ]
  }
 }

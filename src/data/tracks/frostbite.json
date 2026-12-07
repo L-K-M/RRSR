@@ -111,8 +111,14 @@
    "snowpine",
    "pine",
    "rock",
+   "snowrock",
    "house",
-   "tyres"
+   "cabin",
+   "cabin",
+   "logs",
+   "stump",
+   "tyres",
+   "marshal"
   ]
  }
 }
