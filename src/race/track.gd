@@ -57,7 +57,6 @@ const GROVE_BAND := 200.0                   ## how far beyond the walls a grove'
 const MOST_BUILDINGS := 18                  ## in the country, a few hamlets, not a town
 const MOST_CLUTTER := 24                    ## in the country, drums and cones: a few teams' worth
 const HAMLET_GAP := 10.0                    ## between the buildings along a hamlet's lane
-const LANDMARK_REACH := 50.0                 ## scenery keeps this far from a landmark's middle (themed_scenery.gd)
 const DECOR_SPACING := 0.4       ## props keep this share of their summed sizes apart
 const TYRE_STACK_TURN := 0.004   ## bends sharper than this (radians per unit) get tyre stacks outside
 const TYRE_STACK_SPACING := 260.0
@@ -1670,9 +1669,10 @@ func _build_decor() -> void:
 	if count <= 0:
 		return
 	var grid := {}
-	# Nothing stands on a landmark: each is noted as a prop that keeps the others LANDMARK_REACH from its middle.
+	# Nothing stands on a landmark: each is noted as a prop that keeps the others as far from its middle as its
+	# drawing reaches.
 	for mark: Dictionary in scenery.landmarks:
-		_note_prop(grid, mark.pos, LANDMARK_REACH / DECOR_SPACING)
+		_note_prop(grid, mark.pos, float(mark.reach) / DECOR_SPACING)
 	var scale_k := float(dec.get("scale", 1.0))
 	_build_trackside(layer, kinds, rng, grid, scale_k)
 	# The rest is shared out by how often each kind of thing is listed. In the country, where mostly plants and

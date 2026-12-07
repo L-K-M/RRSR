@@ -14,6 +14,12 @@ const WALL_CLEARANCE := 30.0
 ## 50 to 65 px from their centre.
 const RAILWAY_CLEARANCE := 60.0
 
+## How far a landmark's drawing reaches from its middle, by theme, or by theme and variant where the variants
+## differ. Scenery keeps this far away (Track._build_decor).
+const REACH := {"alps": 56.0, "heaven": 56.0, "hell": 42.0, "castle": 66.0, "fantasy": 48.0, "harbor": 56.0,
+	"giant": 28.0, "clockwork": 42.0, "storm": 52.0, "sci_fi": 37.0, "moon": 37.0}
+const VARIANT_REACH := {"beach": [30.0, 38.0, 82.0], "tiny": [89.0, 70.0, 92.0], "toys": [89.0, 70.0, 92.0]}
+
 var theme := ""
 var landmarks: Array[Dictionary] = []
 var background: Array[Vector2] = []   ## moon craters on the ground, or clouds and stars far below a sky road
@@ -43,7 +49,9 @@ func setup(track: Track) -> void:
 		var pos := track.point_at(o) + track.right_at(o) * side * distance
 		if track.inside_walls(pos) or track.near_wall(pos, WALL_CLEARANCE) or track.on_railway(pos, RAILWAY_CLEARANCE):
 			continue
-		landmarks.append({"pos": pos, "variant": i % 3})
+		var variant := i % 3
+		var reach: float = VARIANT_REACH[theme][variant] if VARIANT_REACH.has(theme) else REACH.get(theme, 60.0)
+		landmarks.append({"pos": pos, "variant": variant, "reach": reach})
 
 
 ## Only upright landmarks change with the camera; the sky below a road moves with its Elevation level.

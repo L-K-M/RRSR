@@ -1212,7 +1212,7 @@ func test_scenery_keeps_off_the_landmarks() -> void:
 		var on := 0
 		for p in t.props:
 			for mark in marks:
-				if p.pos.distance_to(mark.pos) < Track.LANDMARK_REACH:
+				if p.pos.distance_to(mark.pos) < float(mark.reach):
 					on += 1
 		check(on == 0, "%s: %d props stand on a landmark" % [id, on])
 		t.free()
