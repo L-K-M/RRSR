@@ -1523,7 +1523,7 @@ func test_crossing_loops_are_long_enough() -> void:
 			check(minf(loop, t.length - loop) >= t._shortest_crossing_loop(), "%s: crossing loop of %.0f px" % [id, loop])
 		t.free()
 	for k in [0.12, 0.3]:
-		# Scissor Junction shrunk: its small loop is 218 and 536 px.
+		# Scissor Junction shrunk: its small loop is 214 and 536 px.
 		var points := []
 		for p in Track.load_file("scissor_junction").points:
 			points.append([p[0] * k, p[1] * k])
