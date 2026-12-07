@@ -1173,6 +1173,16 @@ func test_scenery_stands_near_the_track() -> void:
 	t.free()
 
 
+## Every kind of scenery a track lists is drawn from its own sprite. Art.tex falls back to a plain disc for a kind
+## without one, which is how Beach Bay's palms came to be green discs.
+func test_every_kind_of_scenery_has_a_sprite() -> void:
+	for id in Catalog.all_tracks():
+		var kinds: Array = Track.load_file(id).get("decor", {}).get("props", [])
+		for kind: String in kinds:
+			var found := Art.DIRS.any(func(d: String) -> bool: return ResourceLoader.exists(d + kind + ".png"))
+			check(found, "%s: no sprite for its %s scenery" % [id, kind])
+
+
 ## Scenery stands where it would: most trees in groves, every building in a hamlet with another beside it,
 ## grandstands only by the track, and the same on every build.
 func test_scenery_gathers_where_it_would() -> void:
