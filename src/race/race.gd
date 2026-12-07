@@ -345,6 +345,8 @@ func _on_fired(car: Car, kind: String) -> void:
 		"rocket", "homing": _sound("rocket", car.global_position, -4.0)
 		"mine", "oil": _sound("mine", car.global_position)
 		"boost": _sound("boost", car.global_position, -2.0)
+		"drift": _sound("skid", car.global_position, -8.0)
+		"drift_boost": _sound("boost", car.global_position, -6.0)
 
 
 ## A sound for something in the world: quieter when it happens off screen, silent in tests and attract mode.

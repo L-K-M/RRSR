@@ -753,6 +753,181 @@ func test_mass_in_collisions() -> void:
 	_drop(r)
 
 
+# --- Drifting --------------------------------------------------------------------
+
+func _drifter(speed: float) -> Car:
+	var c := Car.new()
+	c.velocity = Vector2(0, -speed)
+	c.controls.throttle = 1.0
+	c.controls.drift = true
+	c.controls.steer = 1.0
+	return c
+
+
+func _drive_for(c: Car, secs: float) -> void:
+	for i in int(secs * 60.0):
+		c._drive(1.0 / 60.0)
+
+
+## Holding drift while steering at speed slides the car into the turn; the longer the slide, the higher the
+## spark tier, and letting go cashes the tier in as a boost.
+func test_drift_charges_and_pays_a_boost() -> void:
+	var c := _drifter(220.0)
+	c._drive(1.0 / 60.0)
+	check(c.drift_dir == 1, "no drift to the right when holding drift and steering right at speed")
+	_drive_for(c, 1.6)
+	check(c.drift_tier() == 2, "1.6 s of tight drift should reach tier 2, got %d" % c.drift_tier())
+	check(c.speed() > Car.DRIFT_KEEP_SPEED, "drift bled off too much speed: %.0f" % c.speed())
+	c.controls.drift = false
+	c._drive(1.0 / 60.0)
+	check(c.drift_dir == 0, "drift did not end on release")
+	check(is_equal_approx(c.drift_boost, Car.DRIFT_BOOSTS[1]), "release did not pay the tier 2 boost: %.2f" % c.drift_boost)
+	check(c.drift_boosts == 1, "drift boost not counted")
+	c.free()
+
+
+## A drift released in mid-air still pays on landing, even if the brake goes on before the wheels touch.
+func test_drift_released_in_the_air_pays_on_landing() -> void:
+	var r := _race("greenfield")   # landing needs a car with a track and sprites
+	var c: Car = r.cars[0]
+	c.place_at(c.global_position, 0.0)
+	c.velocity = Vector2(0, -220.0)
+	c.controls.throttle = 1.0
+	c.controls.drift = true
+	c.controls.steer = 1.0
+	_drive_for(c, 1.6)
+	check(c.drift_tier() >= 1, "no spark tier before the jump")
+	c.airborne = 0.2
+	c.controls.drift = false
+	c._drive(1.0 / 60.0)
+	c.controls.brake = 1.0
+	c.controls.throttle = 0.0
+	c.airborne = 1.0 / 60.0
+	c._drive(1.0 / 60.0)
+	c._drive(1.0 / 60.0)
+	check(c.drift_dir == 0 and c.drift_boost > 0.0, "a drift let go in the air paid nothing on landing")
+	_drop(r)
+
+
+## A drift boost earned while a turbo runs waits for the turbo instead of running out under it.
+func test_drift_boost_waits_for_a_turbo() -> void:
+	var c := Car.new()
+	c.boost_timer = 0.5
+	c.drift_boost = 0.45
+	for i in 30:
+		c._count_down(1.0 / 60.0)
+	check(is_equal_approx(c.drift_boost, 0.45), "drift boost ran out under the turbo: %.2f left" % c.drift_boost)
+	for i in 12:
+		c._count_down(1.0 / 60.0)
+	check(c.boost_timer == 0.0 and c.drift_boost < 0.45 and c.drift_boost > 0.0, "drift boost did not follow the turbo")
+	c.free()
+
+
+## Braking, a hard wall hit or a short drift give nothing.
+func test_drift_without_reward() -> void:
+	var c := _drifter(220.0)
+	_drive_for(c, 1.0)
+	c.controls.brake = 1.0
+	c._drive(1.0 / 60.0)
+	check(c.drift_dir == 0 and c.drift_boost == 0.0, "braking out of a drift still paid a boost")
+	c.free()
+	c = _drifter(220.0)
+	_drive_for(c, 1.0)
+	c._hit_wall(-c.velocity.normalized())
+	check(c.drift_dir == 0 and c.drift_boost == 0.0, "hard wall hit kept the drift or paid a boost")
+	c.free()
+	c = _drifter(220.0)
+	_drive_for(c, 0.3)
+	c.controls.drift = false
+	c._drive(1.0 / 60.0)
+	check(c.drift_dir == 0 and c.drift_boost == 0.0, "drift shorter than the first tier paid a boost")
+	c.free()
+
+
+func test_drift_needs_speed_and_steering() -> void:
+	var c := _drifter(60.0)
+	c._drive(1.0 / 60.0)
+	check(c.drift_dir == 0, "drift started at walking pace")
+	c.free()
+	c = _drifter(220.0)
+	c.controls.steer = 0.0
+	c._drive(1.0 / 60.0)
+	check(c.drift_dir == 0, "drift started without steering")
+	c.free()
+
+
+## In a drift the car always turns its own way: steering out widens the arc, steering in tightens it.
+func test_drift_steering_widens_and_tightens() -> void:
+	var turns := []
+	for steer in [-1.0, 1.0]:
+		var c := _drifter(220.0)
+		c._drive(1.0 / 60.0)
+		c.controls.steer = steer
+		var h0 := c.heading
+		_drive_for(c, 0.25)
+		turns.append(c.heading - h0)
+		c.free()
+	check(turns[0] > 0.0, "counter-steering turned the drift the other way")
+	check(turns[1] > turns[0] * 3.0, "steering into the drift does not tighten it enough: %s" % [turns])
+
+
+func test_drift_boost_beats_top_speed() -> void:
+	var plain := Car.new()
+	var boosted := Car.new()
+	for c in [plain, boosted]:
+		c.velocity = Vector2(0, -c.max_speed)
+		c.controls.throttle = 1.0
+	boosted.drift_boost = 1.0
+	_drive_for(plain, 0.5)
+	_drive_for(boosted, 0.5)
+	check(boosted.speed() > plain.speed() * 1.08, "drift boost does not raise the speed")
+	plain.free()
+	boosted.free()
+
+
+## The two keyboard layouts drift on different shift keys.
+func test_drift_shift_keys() -> void:
+	var out := Controls.new()
+	var e := InputEventKey.new()
+	e.physical_keycode = KEY_SHIFT
+	e.keycode = KEY_SHIFT
+	e.location = KEY_LOCATION_RIGHT
+	e.pressed = true
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+	Devices.read("kb_b", out)
+	check(out.drift, "right shift does not drift for the arrow keys layout")
+	Devices.read("kb_a", out)
+	check(not out.drift, "right shift drifts for the WASD layout")
+	e = e.duplicate()
+	e.pressed = false
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+	Devices.read("kb_b", out)
+	check(not out.drift, "drift stuck after releasing shift")
+
+
+func test_touch_drift_button() -> void:
+	var t: CanvasLayer = preload("res://src/race/touch_controls.gd").new()
+	add_child(t)
+	t._layout()
+	var drift: Dictionary = t._buttons.filter(func(b): return b.role == "drift")[0]
+	for b in t._buttons:
+		if b != drift:
+			check(b.pos.distance_to(drift.pos) > b.r + drift.r + 12.0, "DRIFT button crowds %s" % b.role)
+	var e := InputEventScreenTouch.new()
+	e.index = 0
+	e.position = drift.pos
+	e.pressed = true
+	t._input(e)
+	check(Devices.touch.drift, "DRIFT button not held")
+	e.pressed = false
+	t._input(e)
+	check(not Devices.touch.drift, "DRIFT still held after release")
+	t.free()
+	Devices.touch.clear()
+
+
 ## Off-road cars lose less on rough ground, but nothing on ice.
 func test_offroad() -> void:
 	var r := _race("greenfield")
