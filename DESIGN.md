@@ -119,8 +119,9 @@ Some circuits add crosswinds or longer low-gravity jumps.
 - The world looks grown and used rather than placed: every edge and object has a physical cause. Where surfaces
   meet, the tarmac crumbles into the dirt and cars carry the dirt onto the road in their tyre tracks; verges fray
   into the ground; patches have ragged outlines that the cars drive on as drawn. The same rule applies to tyre
-  marks, water and its banks, where scenery stands, and walls and kerbs. Such dressing reuses each surface's own
-  texture and tint, so the palettes and the pixel size stay as they are.
+  marks, water and its banks, where scenery stands, and walls and kerbs. The water a car jumps is a creek that
+  runs on across the land, off the map or from a spring, with damp banks and plants along them. Such dressing
+  reuses each surface's own texture and tint, so the palettes and the pixel size stay as they are.
 - Art comes from Codex image generation, then a script cuts out, scales down and quantises it to the palette so
   every sprite has the same pixel size. Prompts never name an existing game; they describe our own designs.
 - Sound effects from CC0 sources; music from public-domain or CC-BY tracker modules (credited), or none.

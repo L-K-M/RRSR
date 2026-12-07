@@ -1235,6 +1235,132 @@ func test_scenery_keeps_off_the_landmarks() -> void:
 		t.free()
 
 
+## The water a car jumps is a creek that runs on across the land from its gap, until it runs off the map or rises
+## from a spring, and the same on every build.
+func test_creek_runs_across_the_land() -> void:
+	var t := Track.new()
+	t.build(Track.load_file("red_mesa"))
+	var again := Track.new()
+	again.build(Track.load_file("red_mesa"))
+	check(t.creeks.size() == 1 and t.creeks[0].course.size() > 40, "red_mesa's gap has no creek running from it")
+	if t.creeks.size() == 1:
+		var c := t.creeks[0]
+		check(c.course == again.creeks[0].course, "the creek changed between builds")
+		var g: Dictionary = t.gaps[0]
+		var mid: float = (g.from + g.to) / 2.0
+		var span: float = g.to - g.from
+		check(c.course[c.crossing].distance_to(t.point_at(mid)) < 0.5, "the creek misses its gap")
+		check(absf(c.half_widths[c.crossing] * 2.0 - span) < span * 0.15, "the creek is not as wide as its gap")
+		var far := t.bounds.grow(Creek.OFF_MAP - Creek.STEP)
+		for end: Vector2 in [c.course[0], c.course[c.course.size() - 1]]:
+			var spring := c.pools.any(func(pool: Dictionary) -> bool: return pool.pos.distance_to(end) < 0.5)
+			check(spring or not far.has_point(end), "the creek stops at %s, neither off the map nor at a spring"
+				% end.round())
+		var wrong := _creek_trespasses(t)
+		check(wrong.is_empty(), "red_mesa: %s" % ", ".join(wrong))
+	t.free()
+	again.free()
+
+
+## Wherever a gap lies, its creek keeps clear of every road, railway and other creek, and of itself: Red Mesa's
+## gap moved round the lap, and joined by a second one. The straight run out of a gap once crossed a railway or
+## road beside it, the course could cross itself where its points lay two grid cells apart, and a second gap's
+## water stayed a strip with no creek.
+func test_creeks_keep_clear_wherever_their_gaps_are() -> void:
+	var base := Track.load_file("red_mesa")
+	var layouts: Array = [[0.07, 0.45]]
+	for k in 18:
+		layouts.append([0.025 + 0.055 * k])
+	for at_list: Array in layouts:
+		var d: Dictionary = base.duplicate(true)
+		var features: Array = d.features.filter(func(f: Dictionary) -> bool: return f.type != "gap")
+		for at: float in at_list:
+			features.append({"type": "gap", "at": at, "len": 58})
+		d.features = features
+		var t := Track.new()
+		t.build(d)
+		check(t.creeks.size() == t.gaps.size(), "gaps at %s: %d creeks for %d gaps" % [at_list, t.creeks.size(),
+			t.gaps.size()])
+		var wrong := _creek_trespasses(t)
+		check(wrong.is_empty(), "gaps at %s: %s" % [at_list, ", ".join(wrong)])
+		t.free()
+
+
+## What the creeks of `t` and their banks run into: a road (but its own, which it crosses in its gap), a railway,
+## another creek, or itself. One line per kind of fault, with how many points of the courses commit it.
+func _creek_trespasses(t: Track) -> Array[String]:
+	var roads := 0
+	var rails := 0
+	var others := 0
+	var itself := 0
+	for ci in t.creeks.size():
+		var c := t.creeks[ci]
+		var g: Dictionary = t.gaps[ci]
+		var mid: float = (g.from + g.to) / 2.0
+		var span: float = g.to - g.from
+		var exit := maxf(t.edge_reach(mid, 1.0), t.edge_reach(mid, -1.0)) + span / 2.0 + Creek.BANK.y + Creek.CLEAR
+		for i in c.course.size():
+			var p := c.course[i]
+			var reach := c.half_widths[i] + c.banks[i]
+			if t.on_railway(p, reach):
+				rails += 1
+			var o := t.offset_of(p)
+			var own := absf(float(i - c.crossing)) * Creek.STEP <= exit + Creek.STEP \
+				and absf(wrapf(o - mid, -t.length / 2.0, t.length / 2.0)) < span
+			if not own and t.inside_walls(p, -reach):
+				roads += 1
+			for j in range(i + 1, c.course.size()):
+				var apart := (c.half_widths[i] + c.half_widths[j]) * 1.2
+				if float(j - i) * Creek.STEP > apart * 2.0 and p.distance_to(c.course[j]) < apart:
+					itself += 1
+			for cj in range(ci + 1, t.creeks.size()):
+				var other := t.creeks[cj]
+				for j in other.course.size():
+					if p.distance_to(other.course[j]) < reach + other.half_widths[j] + other.banks[j]:
+						others += 1
+		for pool in c.pools:
+			var r: float = pool.radius + Creek.BANK.y
+			if t.inside_walls(pool.pos, -r):
+				roads += 1
+			if t.on_railway(pool.pos, r):
+				rails += 1
+	var out: Array[String] = []
+	for fault in [[roads, "run into a road"], [rails, "run onto a railway"], [others, "run into another creek"],
+			[itself, "run into their own course"]]:
+		if fault[0] > 0:
+			out.append("%d points of the creeks %s" % fault)
+	return out
+
+
+## Scenery keeps off a creek and its banks, but plants grow along them. A box stands wholly on dry ground; a plant
+## or a rock needs only its foot there, as its crown or edge may hang over a bank. With Red Mesa's gap moved by
+## the start, a grandstand pushed clear of a wall once stood with a corner on the bank.
+func test_scenery_keeps_off_the_creek() -> void:
+	var moved := Track.load_file("red_mesa").duplicate(true)
+	for f: Dictionary in moved.features:
+		if f.type == "gap":
+			f.at = 0.015
+			f.skip = 0
+	for d: Dictionary in [Track.load_file("red_mesa"), moved]:
+		var t := Track.new()
+		t.build(d)
+		var on := 0
+		var along := 0
+		for p in t.props:
+			var foot: float = p.size * Track.FOOT
+			if Track.PROP_SHAPES.get(p.kind, [""])[0] == "box":
+				var tex: Texture2D = Art.tex(p.kind)
+				foot = (tex.get_size() * (p.size / maxf(tex.get_size().x, tex.get_size().y)) * 0.5).length()
+			if t.on_water(p.pos, foot):
+				on += 1
+			elif p.kind in ["bush", "tree"] and t.on_water(p.pos, p.size):
+				along += 1
+		var gap: float = t.gaps[0].from / t.length
+		check(on == 0, "gap at %.3f: %d props stand in the creek or on its banks" % [gap, on])
+		check(along >= 20, "gap at %.3f: only %d plants grow along the creek" % [gap, along])
+		t.free()
+
+
 ## Supply beacons stand on the ground, clear of where a bridge passes over the road: one on a deck would be drawn
 ## under it, and one below an overpass could be reached from above.
 func test_supply_beacons_stay_off_bridges() -> void:
@@ -2301,7 +2427,9 @@ func test_surface_dressing_keeps_off_the_water() -> void:
 				var lat := t.lateral_of(v, o)
 				if o >= g.from and o <= g.to and absf(lat) <= t.half_width_at(o) + t.verge + Track.GAP_WATER:
 					wet += 1
-		check(wet == 0, "%s: %d corners of the dressing lie on the water of a gap" % [id, wet])
+				elif t.on_water(v, 0.0):
+					wet += 1
+		check(wet == 0, "%s: %d corners of the dressing lie on the water of a gap or its creek" % [id, wet])
 		t.free()
 
 
