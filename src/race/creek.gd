@@ -1,9 +1,9 @@
 class_name Creek
 extends Node2D
 ## The water a track jumps at a gap is a creek that comes from somewhere and goes somewhere. Out from the gap on
-## either side it meanders over the land until it runs off the map; where it would meet a road or a railway on
-## the way, or has run far enough, it rises from a spring pool instead. Damp banks line it, plants grow along
-## it, and the rest of the scenery keeps off it (Track._build_decor).
+## either side it meanders over the land until it runs off the map; where it would meet a road, a railway,
+## another creek or itself on the way, or has run far enough, it rises from a spring pool instead. Damp banks
+## line it, plants grow along it, and the rest of the scenery keeps off it (Track._build_decor).
 ## Built once with the track, from a random stream seeded by the track, so a track always looks the same. Only
 ## the look: cars meet the water only in the gap (Track.is_gap), and the walls keep them off the rest.
 
@@ -34,18 +34,21 @@ var crossing := 0                        ## the index of the course's point in t
 var _track: Track
 var _rng := RandomNumberGenerator.new()
 var _cells := {}   ## grid cell -> indices of the segments of the course near it (covers)
-var _laid := {}    ## grid cell -> Vector4(x, y, half, index) of each point laid so far (_meets_itself)
-var _half := 0     ## which half of the course _run is laying
+var _laid := {}    ## grid cell -> Vector4(x, y, half, index) of each point of every creek laid so far, shared
+var _half := 0     ## which half of which creek _run is laying: twice the creek's number, plus 0 or 1
 
 
-func build(track: Track, gap: Dictionary) -> void:
+## The creek of `gap`, the `number`th of the track's creeks. `laid` holds the points of the creeks built before
+## it, which it keeps clear of, and gets its own.
+func build(track: Track, gap: Dictionary, number: int, laid: Dictionary) -> void:
 	_track = track
-	_rng.seed = hash(track.id) + 31
+	_laid = laid
+	_rng.seed = hash(track.id) + 31 + number
 	var mid: float = (gap.from + gap.to) / 2.0
 	var half: float = (gap.to - gap.from) / 2.0
 	var halves: Array[PackedVector2Array] = []
 	for side in [-1.0, 1.0]:
-		_half = halves.size()
+		_half = number * 2 + halves.size()
 		halves.append(_run(track.point_at(mid), side, mid, half))
 	# One course from the far end of the first half, through the gap, to the far end of the second.
 	var first := halves[0]
@@ -91,20 +94,24 @@ func covers(p: Vector2, radius: float) -> bool:
 
 
 ## The course out from the gap's middle `start`, on the `side` of the road, until it runs off the map, or meets
-## a road or a railway, or has run REACH: then it rises from a pool.
+## a road, a railway, another creek or itself, or has run REACH: then it rises from a pool, where one fits.
 func _run(start: Vector2, side: float, mid: float, half: float) -> PackedVector2Array:
 	var pts := PackedVector2Array([start])
 	var out := (_track.right_at(mid) * side).angle()
 	var heading := out
 	var turn := 0.0
-	# It crosses straight out of its own gap until the water and its banks are clear of the wall beside it.
+	# It crosses straight out of its own gap until the water and its banks are clear of the wall beside it. On
+	# the way out it stops short of anything else in its path, and the water drains away under its own road.
 	var leave := _track.edge_reach(mid, side) + half + BANK.y + CLEAR
 	var outside := _track.bounds.grow(OFF_MAP)
 	var travelled := 0.0
 	while travelled < REACH:
 		var p := pts[pts.size() - 1]
 		var steer := 0.0
-		if travelled > leave:
+		if travelled <= leave:
+			if _blocked_on_the_way_out(p + Vector2.from_angle(heading) * STEP, half, mid):
+				return pts
+		else:
 			turn = clampf(turn * SETTLE + _rng.randfn(0.0, WANDER), -BEND, BEND)
 			steer = angle_difference(heading, out) * KEEP
 			var away := _away(p, half)
@@ -120,21 +127,39 @@ func _run(start: Vector2, side: float, mid: float, half: float) -> PackedVector2
 		travelled += STEP
 		if not outside.has_point(next):
 			return pts
-	# It rises from a spring: a pool at its end, which the water runs out of.
-	pools.append({"pos": pts[pts.size() - 1], "radius": half * NARROWING * _rng.randf_range(POOL.x, POOL.y)})
+	# It rises from a spring: a pool at its end, which the water runs out of, if it fits there.
+	var end := pts[pts.size() - 1]
+	var r := half * NARROWING * _rng.randf_range(POOL.x, POOL.y)
+	if not _track.inside_walls(end, -(r + BANK.y)) and not _track.on_railway(end, r + BANK.y):
+		pools.append({"pos": end, "radius": r})
 	return pts
 
 
-## Whether `p`, the `laid`th point of this half, comes within OWN half widths of the course laid so far, but
-## for the stretch of this half just before it, which it follows on from.
-func _meets_itself(p: Vector2, half: float, laid: int) -> bool:
+## Whether the water reaching `half` and its banks round `p`, on the straight way out of its gap at offset
+## `mid`, would meet a railway, another road or another creek.
+func _blocked_on_the_way_out(p: Vector2, half: float, mid: float) -> bool:
+	var reach := half + BANK.y
+	if _track.on_railway(p, reach):
+		return true
+	var o := _track.offset_of(p)
+	var own := absf(wrapf(o - mid, -_track.length / 2.0, _track.length / 2.0)) < half * 2.0
+	if not own and _track.inside_walls(p, -reach):
+		return true
+	return _meets_itself(p, half, 0, true)
+
+
+## Whether `p`, the `laid`th point of this half, comes within OWN half widths of the creeks laid so far, but for
+## the stretch of this half just before it, which it follows on from; with `others_only`, of the other creeks.
+func _meets_itself(p: Vector2, half: float, laid: int, others_only := false) -> bool:
 	var reach := half * OWN
 	var behind := int(reach * 2.0 / STEP) + 2
 	var cell := Vector2i(floori(p.x / CELL), floori(p.y / CELL))
-	for dx in range(-1, 2):
-		for dy in range(-1, 2):
+	var span := ceili(reach / CELL)
+	for dx in range(-span, span + 1):
+		for dy in range(-span, span + 1):
 			for q: Vector4 in _laid.get(cell + Vector2i(dx, dy), []):
-				if int(q.z) == _half and laid - int(q.w) < behind:
+				var same_creek := floori(q.z / 2.0) == floori(_half / 2.0)
+				if same_creek and (others_only or int(q.z) == _half and laid - int(q.w) < behind):
 					continue
 				if p.distance_to(Vector2(q.x, q.y)) < reach:
 					return true

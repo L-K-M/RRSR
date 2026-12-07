@@ -59,6 +59,7 @@ const MOST_CLUTTER := 24                    ## in the country, drums and cones: 
 const HAMLET_GAP := 10.0                    ## between the buildings along a hamlet's lane
 const BANK_PLANTS := 0.5                    ## the chance of a plant on each bank, every few steps along a creek
 const BANK_PLANTS_REACH := 300.0            ## how far past the track's bounds they grow, as far as cameras see
+const FOOT := 0.3                           ## a plant's or rock's foot, as a share of its size (_footing)
 const DECOR_SPACING := 0.4       ## props keep this share of their summed sizes apart
 const TYRE_STACK_TURN := 0.004   ## bends sharper than this (radians per unit) get tyre stacks outside
 const TYRE_STACK_SPACING := 260.0
@@ -119,7 +120,7 @@ var crossing_meets := 0              ## ticks with traffic coming on both roads 
 var pad_hits := 0                    ## times a car drove onto a pad (tests)
 var elevation: Elevation            ## scenery at a height, in perspective about the camera
 var scenery: Node2D                 ## the world's landmarks (themed_scenery.gd)
-var creek: Creek                    ## the water a gap jumps, running on across the land (creek.gd), if any
+var creeks: Array[Creek] = []       ## the water each gap jumps, running on across the land (creek.gd)
 var marks: Array[TyreMarks] = []    ## tyre marks on the ground, then on the bridge decks if any (tyre_marks.gd)
 var props: Array[Dictionary] = []   ## placed decoration: {kind, pos, size, height, turn}
 var ground_look := {}               ## how the ground is drawn: {texture (null for a plain colour), tint, scale}
@@ -188,11 +189,14 @@ func build(d: Dictionary) -> void:
 	_split_overpasses()
 	_compute_walls()
 	_build_ground()
-	if not gaps.is_empty():
-		# On the ground, under everything else: the road crosses it at the gap.
-		creek = Creek.new()
-		creek.build(self, gaps[0])
+	# On the ground, under everything else: the road crosses each creek at its gap. Each keeps clear of the ones
+	# laid before it.
+	var laid := {}
+	for g in gaps:
+		var creek := Creek.new()
+		creek.build(self, g, creeks.size(), laid)
 		add_child(creek)
+		creeks.append(creek)
 	elevation = Elevation.new()
 	add_child(elevation)
 	scenery = preload("res://src/race/themed_scenery.gd").new()
@@ -653,7 +657,7 @@ func ramp_at(o: float, lat: float) -> bool:
 
 ## Whether the water of a creek, or its banks, come within `radius` of `p`.
 func on_water(p: Vector2, radius: float) -> bool:
-	return creek != null and creek.covers(p, radius)
+	return creeks.any(func(c: Creek) -> bool: return c.covers(p, radius))
 
 
 func is_gap(o: float, lat: float) -> bool:
@@ -1687,7 +1691,7 @@ func _build_decor() -> void:
 	for mark: Dictionary in scenery.landmarks:
 		_note_prop(grid, mark.pos, float(mark.reach) / DECOR_SPACING)
 	# Nor in a creek, nor on its banks, but for the plants that grow along them.
-	if creek != null:
+	for creek in creeks:
 		for i in creek.course.size():
 			_note_prop(grid, creek.course[i], (creek.half_widths[i] + creek.banks[i]) / DECOR_SPACING)
 		for pool in creek.pools:
@@ -1724,31 +1728,30 @@ func _build_decor() -> void:
 ## Bushes and the odd tree along a creek's banks and round its springs, where the ground is wet, in view of the
 ## track. How many.
 func _build_banks(layer: Node2D, rng: RandomNumberGenerator, grid: Dictionary, scale_k: float) -> int:
-	if creek == null:
-		return 0
 	var placed := 0
 	var near := bounds.grow(BANK_PLANTS_REACH)
-	var c := creek.course
-	var i := 1
-	while i < c.size() - 1:
-		var across := (c[i + 1] - c[i - 1]).normalized().orthogonal()
-		for side in [-1.0, 1.0]:
-			if not near.has_point(c[i]) or rng.randf() > BANK_PLANTS:
-				continue
-			var kind := "tree" if rng.randf() < 0.2 else "bush"
-			var size := float(Art.PROP_SIZE[kind]) * rng.randf_range(0.7, 1.1) * scale_k
-			var away: float = creek.half_widths[i] + creek.banks[i] + size * 0.45 + rng.randf_range(0.0, 8.0)
-			if _try_prop(layer, grid, kind, c[i] + across * side * away, size, rng.randf() * TAU):
-				placed += 1
-		i += rng.randi_range(2, 4)
-	for pool in creek.pools:
-		for k in rng.randi_range(3, 6):
-			var kind := "tree" if rng.randf() < 0.25 else "bush"
-			var size := float(Art.PROP_SIZE[kind]) * rng.randf_range(0.7, 1.1) * scale_k
-			var away: float = pool.radius + Creek.BANK.y + size * 0.45 + rng.randf_range(0.0, 10.0)
-			var at: Vector2 = pool.pos + Vector2.from_angle(rng.randf() * TAU) * away
-			if _try_prop(layer, grid, kind, at, size, rng.randf() * TAU):
-				placed += 1
+	for creek in creeks:
+		var c := creek.course
+		var i := 1
+		while i < c.size() - 1:
+			var across := (c[i + 1] - c[i - 1]).normalized().orthogonal()
+			for side in [-1.0, 1.0]:
+				if not near.has_point(c[i]) or rng.randf() > BANK_PLANTS:
+					continue
+				var kind := "tree" if rng.randf() < 0.2 else "bush"
+				var size := float(Art.PROP_SIZE[kind]) * rng.randf_range(0.7, 1.1) * scale_k
+				var away: float = creek.half_widths[i] + creek.banks[i] + size * 0.45 + rng.randf_range(0.0, 8.0)
+				if _try_prop(layer, grid, kind, c[i] + across * side * away, size, rng.randf() * TAU):
+					placed += 1
+			i += rng.randi_range(2, 4)
+		for pool in creek.pools:
+			for k in rng.randi_range(3, 6):
+				var kind := "tree" if rng.randf() < 0.25 else "bush"
+				var size := float(Art.PROP_SIZE[kind]) * rng.randf_range(0.7, 1.1) * scale_k
+				var away: float = pool.radius + Creek.BANK.y + size * 0.45 + rng.randf_range(0.0, 10.0)
+				var at: Vector2 = pool.pos + Vector2.from_angle(rng.randf() * TAU) * away
+				if _try_prop(layer, grid, kind, at, size, rng.randf() * TAU):
+					placed += 1
 	return placed
 
 
@@ -1772,7 +1775,7 @@ func _scenery_spot(rng: RandomNumberGenerator, least: float, band: float) -> Vec
 func _fits(grid: Dictionary, kind: String, p: Vector2, size: float, turn: float) -> bool:
 	if inside_walls(p, -(DECOR_CLEARANCE + size * 0.5)) or _crowded(grid, p, size):
 		return false
-	if _prop_on_railway(kind, p, size, turn):
+	if _prop_on_railway(kind, p, size, turn) or on_water(p, _footing(kind, size)):
 		return false
 	return not _touches_wall(kind, p, size, turn)
 
@@ -1904,7 +1907,8 @@ func _build_trackside(layer: Node2D, kinds: Array, rng: RandomNumberGenerator, g
 			var size := float(Art.PROP_SIZE.stand) * scale_k
 			var turn := tangent_at(o).angle()
 			var p := _trackside_spot("stand", o, side, edge_reach(o, side) + DECOR_CLEARANCE + size * 0.3, size, turn)
-			if p.is_finite() and not _crowded(grid, p, size) and not _prop_on_railway("stand", p, size, turn):
+			if p.is_finite() and not _crowded(grid, p, size) and not _prop_on_railway("stand", p, size, turn) \
+					and not on_water(p, _footing("stand", size)):
 				_place_prop(layer, grid, "stand", p, size, turn)
 	if not "tyres" in kinds:
 		return
@@ -1928,7 +1932,8 @@ func _build_trackside(layer: Node2D, kinds: Array, rng: RandomNumberGenerator, g
 				continue
 			var turn := rng.randf() * TAU
 			p = _trackside_spot("tyres", ok, side, away, size, turn)
-			if p.is_finite() and not _crowded(grid, p, size) and not _prop_on_railway("tyres", p, size, turn):
+			if p.is_finite() and not _crowded(grid, p, size) and not _prop_on_railway("tyres", p, size, turn) \
+					and not on_water(p, _footing("tyres", size)):
 				_place_prop(layer, grid, "tyres", p, size, turn)
 		i += int(TYRE_STACK_SPACING / step)
 
@@ -2026,6 +2031,14 @@ func _reach_along(kind: String, size: float, turn: float, dir: Vector2) -> float
 	var half := _box_half(kind, size)
 	var x := Vector2.from_angle(turn)
 	return absf(dir.dot(x)) * half.x + absf(dir.dot(x.orthogonal())) * half.y
+
+
+## How much of a prop must stand on dry ground, as a reach from its middle: a box (PROP_SHAPES) all of it, to its
+## farthest corner; a plant or a rock only its foot, as its crown or its edge may hang over a bank.
+func _footing(kind: String, size: float) -> float:
+	if PROP_SHAPES.get(kind, [""])[0] == "box":
+		return _box_half(kind, size).length()
+	return size * FOOT
 
 
 ## Half the sides of a prop's sprite drawn at `size`, which its longer side spans.
