@@ -258,8 +258,11 @@ func _at(o: float, lat: float) -> Vector2:
 	return _track.point_at(o) + _track.right_at(o) * lat
 
 
-## Whether a piece reaching `reach` round `lat` at offset `o` would lie on the water of a gap.
+## Whether a piece reaching `reach` round `lat` at offset `o` would lie on the water of a gap, or of the creek it
+## belongs to, or on the creek's banks.
 func _over_water(o: float, lat: float, reach: float) -> bool:
+	if _track.on_water(_at(o, lat), reach):
+		return true
 	if absf(lat) - reach > _track.half_width_at(o) + _track.verge + Track.GAP_WATER:
 		return false
 	for g in _track.gaps:

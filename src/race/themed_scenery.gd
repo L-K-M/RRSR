@@ -47,10 +47,12 @@ func setup(track: Track) -> void:
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var distance := track.edge_reach(o, side) + (100.0 if theme in ["tiny", "toys"] else 68.0) - track.verge - Track.WALL_GAP
 		var pos := track.point_at(o) + track.right_at(o) * side * distance
-		if track.inside_walls(pos) or track.near_wall(pos, WALL_CLEARANCE) or track.on_railway(pos, RAILWAY_CLEARANCE):
-			continue
 		var variant := i % 3
 		var reach: float = VARIANT_REACH[theme][variant] if VARIANT_REACH.has(theme) else REACH.get(theme, 60.0)
+		if track.inside_walls(pos) or track.near_wall(pos, WALL_CLEARANCE) or track.on_railway(pos, RAILWAY_CLEARANCE):
+			continue
+		if track.on_water(pos, reach):
+			continue
 		landmarks.append({"pos": pos, "variant": variant, "reach": reach})
 
 

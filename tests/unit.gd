@@ -1235,6 +1235,67 @@ func test_scenery_keeps_off_the_landmarks() -> void:
 		t.free()
 
 
+## The water a car jumps is a creek that runs on across the land from its gap, until it runs off the map or rises
+## from a spring: never across a road, a railway or itself, and the same on every build.
+func test_creek_runs_across_the_land() -> void:
+	var t := Track.new()
+	t.build(Track.load_file("red_mesa"))
+	var again := Track.new()
+	again.build(Track.load_file("red_mesa"))
+	var c := t.creek
+	check(c != null and c.course.size() > 40, "red_mesa's gap has no creek running from it")
+	if c != null:
+		check(c.course == again.creek.course, "the creek changed between builds")
+		var g: Dictionary = t.gaps[0]
+		var mid: float = (g.from + g.to) / 2.0
+		var span: float = g.to - g.from
+		check(c.course[c.crossing].distance_to(t.point_at(mid)) < 0.5, "the creek misses its gap")
+		check(absf(c.half_widths[c.crossing] * 2.0 - span) < span * 0.15, "the creek is not as wide as its gap")
+		var far := t.bounds.grow(Creek.OFF_MAP - Creek.STEP)
+		for end: Vector2 in [c.course[0], c.course[c.course.size() - 1]]:
+			var spring := c.pools.any(func(pool: Dictionary) -> bool: return pool.pos.distance_to(end) < 0.5)
+			check(spring or not far.has_point(end), "the creek stops at %s, neither off the map nor at a spring"
+				% end.round())
+		# Out of its own gap, the water and its banks keep clear of every wall and railway.
+		var own := maxf(t.edge_reach(mid, 1.0), t.edge_reach(mid, -1.0)) + span / 2.0 + Creek.BANK.y + Creek.CLEAR
+		var crossed := 0
+		for i in c.course.size():
+			var reach := c.half_widths[i] + c.banks[i]
+			if absf(float(i - c.crossing)) * Creek.STEP <= own:
+				continue
+			if t.inside_walls(c.course[i], -reach) or t.on_railway(c.course[i], reach):
+				crossed += 1
+		for pool in c.pools:
+			if t.inside_walls(pool.pos, -(pool.radius + Creek.BANK.y)) or t.on_railway(pool.pos, pool.radius):
+				crossed += 1
+		check(crossed == 0, "the creek runs into a road or a railway at %d points" % crossed)
+		var met := 0
+		for i in c.course.size():
+			for j in range(i + 1, c.course.size()):
+				var apart := (c.half_widths[i] + c.half_widths[j]) * 1.2
+				if float(j - i) * Creek.STEP > apart * 2.0 and c.course[i].distance_to(c.course[j]) < apart:
+					met += 1
+		check(met == 0, "the creek runs into itself at %d points" % met)
+	t.free()
+	again.free()
+
+
+## Scenery keeps off a creek and its banks, but plants grow along them.
+func test_scenery_keeps_off_the_creek() -> void:
+	var t := Track.new()
+	t.build(Track.load_file("red_mesa"))
+	var on := 0
+	var along := 0
+	for p in t.props:
+		if t.on_water(p.pos, 0.0):
+			on += 1
+		elif p.kind in ["bush", "tree"] and t.on_water(p.pos, p.size):
+			along += 1
+	check(on == 0, "%d props stand in the creek or on its banks" % on)
+	check(along >= 20, "only %d plants grow along the creek" % along)
+	t.free()
+
+
 ## Supply beacons stand on the ground, clear of where a bridge passes over the road: one on a deck would be drawn
 ## under it, and one below an overpass could be reached from above.
 func test_supply_beacons_stay_off_bridges() -> void:
@@ -2301,7 +2362,9 @@ func test_surface_dressing_keeps_off_the_water() -> void:
 				var lat := t.lateral_of(v, o)
 				if o >= g.from and o <= g.to and absf(lat) <= t.half_width_at(o) + t.verge + Track.GAP_WATER:
 					wet += 1
-		check(wet == 0, "%s: %d corners of the dressing lie on the water of a gap" % [id, wet])
+				elif t.on_water(v, 0.0):
+					wet += 1
+		check(wet == 0, "%s: %d corners of the dressing lie on the water of a gap or its creek" % [id, wet])
 		t.free()
 
 

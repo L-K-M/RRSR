@@ -26,9 +26,9 @@ specification, README.md covers controls and builds, and this file tracks the wo
   quick-race circuits; Quick Race now has 18. Every track has two boost pads on its riskier lines.
   docs/TRACK_DESIGN.md has the research behind the track features.
 - Making the world look organic and physically plausible (2026-12-07), at the same resolution and palettes, in
-  focused steps. Done: where surfaces meet (edges, ruts, carried dirt, ragged patches), tyre marks, and where
-  scenery stands (groves, outcrops, hamlets). Next: water and its banks, new props per theme, and walls and kerbs
-  by theme. DESIGN.md (Look) states the rule.
+  focused steps. Done: where surfaces meet (edges, ruts, carried dirt, ragged patches), tyre marks, where
+  scenery stands (groves, outcrops, hamlets), and the creek a gap jumps. Next: the sea and its shores, new props
+  per theme, and walls and kerbs by theme. DESIGN.md (Look) states the rule.
 - The 2026-12-05 notes below are historical and describe the earlier three-track build.
 
 ## Status (2026-12-05)
