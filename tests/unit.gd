@@ -922,6 +922,25 @@ func test_scenery_stands_near_the_track() -> void:
 	t.free()
 
 
+## Supply beacons stand on the ground, clear of where a bridge passes over the road: one on a deck would be drawn
+## under it, and one below an overpass could be reached from above.
+func test_supply_beacons_stay_off_bridges() -> void:
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var pickups: Node2D = preload("res://src/race/pickups.gd").new()
+		pickups.setup(t)
+		check(pickups.boxes.size() == 9, "%s: %d supply beacons" % [id, pickups.boxes.size()])
+		for box in pickups.boxes:
+			var o := t.offset_of(box.pos)
+			var deck := false
+			for d in [-pickups.BRIDGE_CLEARANCE, 0.0, pickups.BRIDGE_CLEARANCE]:
+				deck = deck or t.level_at(fposmod(o + d, t.length)) > 0
+			check(not deck and not t.near_overpass(o), "%s: beacon on or under a bridge at %.0f" % [id, o])
+		pickups.free()
+		t.free()
+
+
 func test_supply_pickups_respawn_and_respect_capacity() -> void:
 	var r := _race("greenfield")
 	var car: Car = r.cars[0]
