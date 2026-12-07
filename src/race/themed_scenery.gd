@@ -1,6 +1,10 @@
 extends Node2D
 ## Original, code-drawn landmarks give each world a readable silhouette at racing speed.
 
+## A landmark stands about 40 px beyond its own wall (70 on the toy tracks). On the inside of a tight bend, or
+## beside another stretch of road, that spot can be nearer a wall, or inside one: no landmark goes there.
+const WALL_CLEARANCE := 30.0
+
 var theme := ""
 var landmarks: Array[Dictionary] = []
 var background: Array[Vector2] = []
@@ -19,8 +23,11 @@ func setup(track: Track) -> void:
 	for i in 20:
 		var o := track.length * (float(i) + 0.1) / 20.0
 		var side := -1.0 if i % 2 == 0 else 1.0
-		var distance := track.half_width_at(o) + track.verge + (100.0 if theme in ["tiny", "toys"] else 68.0)
-		landmarks.append({"pos": track.point_at(o) + track.tangent_at(o).orthogonal() * side * distance, "variant": i % 3})
+		var distance := track.edge_reach(o, side) + (100.0 if theme in ["tiny", "toys"] else 68.0) - track.verge - Track.WALL_GAP
+		var pos := track.point_at(o) + track.right_at(o) * side * distance
+		if track.inside_walls(pos) or track.near_wall(pos, WALL_CLEARANCE):
+			continue
+		landmarks.append({"pos": pos, "variant": i % 3})
 
 
 func _draw() -> void:

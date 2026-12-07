@@ -70,6 +70,7 @@ var boost_timer := 0.0
 var spin_timer := 0.0
 var fire_cooldown := 0.0
 var surface := "asphalt"
+var off_track := false    ## beyond the verge in the runoff (not on an unpaved section): slow going
 var last_hit_by: Car = null
 var hits := 0
 var wrecks_caused := 0
@@ -305,8 +306,20 @@ func end_drift(cash_in: bool) -> void:
 		fired.emit(self, "drift_boost")
 
 
-## The surface under the car as this car feels it: off-road cars lose less on rough ground.
+## The surface under the car as this car feels it: off-road cars lose less on rough ground. Off the track (in the
+## runoff beyond the verge) every car is slow, off-road cars less so.
 func surface_handling() -> Dictionary:
+	var s := _ground_handling()
+	if not off_track:
+		return s
+	return {
+		"speed": minf(s.speed, lerpf(Track.OFF_TRACK_SPEED, Track.OFF_TRACK_SPEED_OFFROAD, offroad)),
+		"grip": s.grip,
+		"drag": maxf(s.drag, lerpf(Track.OFF_TRACK_DRAG, Track.OFF_TRACK_DRAG_OFFROAD, offroad)),
+	}
+
+
+func _ground_handling() -> Dictionary:
 	var s: Dictionary = Track.SURFACES.get(surface, Track.SURFACES.asphalt)
 	if surface in ["dirt", "sand"]:
 		return {
@@ -490,6 +503,7 @@ func _track_progress() -> void:
 	lateral = track.lateral_of(global_position, offset)
 	if airborne <= 0.0:
 		surface = track.surface_at(global_position, offset, lateral)
+		off_track = track.off_track(offset, lateral)
 		if surface == "gap":
 			_splash()
 			return

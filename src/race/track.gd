@@ -6,6 +6,20 @@ extends Node2D
 
 const STEP := 8.0
 const GRID_ROW_SPACING := 44.0   ## longer than the longest car, so grid rows do not overlap
+## Room beyond the verge to drive off the road before the wall. Off the road (and off unpaved sections) the
+## car is slow: OFF_TRACK_SPEED of its top speed, more for off-road cars.
+const RUNOFF := 64.0
+const NO_RUNOFF_THEMES := ["heaven", "sci_fi"]   ## roads in the sky: the wall stays at the verge
+const WALL_GAP := 3.0           ## wall distance outside the verge where there is no runoff
+const WALL_SLOPE := 0.7         ## how quickly a wall may swing in or out along the track
+const WALL_CELL_BUFFER := 24.0  ## a wall stays this much nearer its own road than any other part of the track
+const WALL_GRID_CELL := 64.0    ## cell size of the grid that finds the wall segments near a shot or a landmark
+const FEATURE_GUARD := 70.0     ## walls hug the verge this far around gaps, gates and level crossings
+const SIDE_SECTION_GROW := 0.25  ## a one-sided section grows to full cover over this share of its length
+const OFF_TRACK_SPEED := 0.62
+const OFF_TRACK_SPEED_OFFROAD := 0.8
+const OFF_TRACK_DRAG := 130.0
+const OFF_TRACK_DRAG_OFFROAD := 70.0
 ## rough: off-road cars (Car.offroad) lose less speed and grip there.
 const SURFACES := {
 	"asphalt": {"grip": 1.0, "drag": 40.0, "speed": 1.0},
@@ -31,6 +45,10 @@ var width_profile: Array = []
 var verge := 22.0
 var road_surface := "asphalt"
 var verge_surface := "grass"
+var runoff := RUNOFF
+var wall_margins: Array[PackedFloat32Array] = []   ## per centre sample, right then left: wall distance from the road edge
+var _wall_segments := PackedVector2Array()   ## pairs of points: the drawn walls, as shots must meet them
+var _wall_cells := {}                         ## grid cell -> indices into _wall_segments
 var ground_surface := "grass"
 var centre := PackedVector2Array()
 var normals := PackedVector2Array()
@@ -68,10 +86,14 @@ func build(d: Dictionary) -> void:
 	road_surface = d.get("road", "asphalt")
 	verge_surface = d.get("verge_surface", d.get("ground", "grass"))
 	ground_surface = d.get("ground", "grass")
+	runoff = float(d.get("runoff", 0.0 if d.get("theme", "") in NO_RUNOFF_THEMES else RUNOFF))
 	_build_curve(d.points)
 	_sample()
 	for section in d.get("sections", []):
-		sections.append({"surface": section.surface, "from": float(section.from) * length, "to": float(section.to) * length})
+		var sec := {"surface": section.surface, "from": float(section.from) * length, "to": float(section.to) * length,
+			"side": 0.0, "cover": clampf(float(section.get("cover", 0.5)), 0.1, 1.0), "placed": str(section.get("side", ""))}
+		sec.side = _section_side(sec, sec.placed)
+		sections.append(sec)
 	for p in d.get("patches", []):
 		var pos: Vector2
 		if p.has("pos"):
@@ -94,6 +116,7 @@ func build(d: Dictionary) -> void:
 			"train":
 				trains.append({"at": o, "period": float(f.get("period", 9.0)), "phase": float(f.get("phase", 0.0)),
 					"speed": float(f.get("speed", 260.0)), "cars": int(f.get("cars", 3)), "head": -INF, "hit": {}})
+	_compute_walls()
 	_build_ground()
 	var scenery := preload("res://src/race/themed_scenery.gd").new()
 	scenery.setup(self)
@@ -172,6 +195,13 @@ func offset_of(pos: Vector2) -> float:
 	return curve.get_closest_offset(pos)
 
 
+## Unit vector to the right of the driving direction: the positive `lateral` side. (Vector2.orthogonal() points
+## to the left.)
+func right_at(o: float) -> Vector2:
+	var t := tangent_at(o)
+	return Vector2(-t.y, t.x)
+
+
 ## Signed distance from the centre line (positive = right of the driving direction).
 func lateral_of(pos: Vector2, o: float) -> float:
 	var c := point_at(o)
@@ -188,16 +218,102 @@ func surface_at(pos: Vector2, o: float, lat: float) -> String:
 		if pos.distance_squared_to(p.pos) < p.radius * p.radius:
 			return p.surface
 	var width := half_width_at(o)
-	if absf(lat) <= width + verge:
-		for section in sections:
-			var edge := _section_edges(section, lat, width + verge)
-			if _in_span(o, edge.x, edge.y):
-				return section.surface
+	var section := section_at(o, lat)
+	if not section.is_empty():
+		return section
 	if absf(lat) <= width:
 		return road_surface
 	if absf(lat) <= width + verge:
 		return verge_surface
 	return ground_surface
+
+
+## The unpaved section at this spot, or "". Sections run across the road and its runoff, out to the walls.
+## One-sided sections cover the road from their side's wall inwards, up to `cover` of the road width, with a
+## ragged edge that may reach a little past the centre line: dirt on the inside line of a bend, say.
+func section_at(o: float, lat: float) -> String:
+	var reach := edge_reach(o, lat)
+	if absf(lat) > reach:
+		return ""
+	for section in sections:
+		if section.side != 0.0:
+			if lat * section.side >= side_section_inner(section, o):
+				return section.surface
+			continue
+		var edge := _section_edges(section, lat, reach)
+		if _in_span(o, edge.x, edge.y):
+			return section.surface
+	return ""
+
+
+## Which side a one-sided section covers: 1 right, -1 left, 0 the whole width. "inside" and "outside" go by
+## the overall turn of the road along the section.
+func _section_side(section: Dictionary, side: String) -> float:
+	match side:
+		"right": return 1.0
+		"left": return -1.0
+		"inside", "outside":
+			var n := centre.size()
+			var a := int(section.from / length * n)
+			var b := int(section.to / length * n)
+			var turn := 0.0
+			for i in range(a, b):
+				turn += normals[i % n].angle_to(normals[(i + 1) % n])
+			if absf(turn) < 0.01:
+				push_error("section at %.0f has no bend to be inside of" % section.from)
+			return signf(turn) * (1.0 if side == "inside" else -1.0)
+		"": return 0.0
+	push_error("unknown section side '%s'" % side)
+	return 0.0
+
+
+## Where a one-sided section starts, as a distance from the centre line towards its side (negative past the
+## centre). It grows in from the wall at both ends to `cover` of the road width, with a ragged edge; outside
+## the section it is INF.
+func side_section_inner(section: Dictionary, o: float) -> float:
+	var span: float = section.to - section.from
+	var d := fposmod(o - section.from, length)
+	if d > span:
+		return INF
+	var t := d / span
+	var grow := smoothstep(0.0, SIDE_SECTION_GROW, t) * smoothstep(0.0, SIDE_SECTION_GROW, 1.0 - t)
+	var w := half_width_at(o)
+	var full: float = w * (1.0 - 2.0 * section.cover) + 9.0 * sin(o / 61.0 + 1.3) + 6.0 * sin(o / 23.0) + 3.0 * sin(o / 9.0)
+	return lerpf(edge_reach(o, section.side), full, grow)
+
+
+## Distance from the centre line to the wall on the side of `lat`.
+func edge_reach(o: float, lat: float) -> float:
+	var width := half_width_at(o)
+	if wall_margins.is_empty():
+		return width + verge + WALL_GAP
+	var i := int(fposmod(o, length) / length * centre.size()) % centre.size()
+	return width + wall_margins[0 if lat >= 0.0 else 1][i]
+
+
+## Off the road and its verge, and not on an unpaved section: the car is slowed down.
+func off_track(o: float, lat: float) -> bool:
+	return absf(lat) > half_width_at(o) + verge + 2.0 and section_at(o, lat).is_empty()
+
+
+## Inside the walls (with `margin` to spare), measured from the nearest stretch of road. On the inside of a
+## bend, where the walls swing in, this takes in a little ground beyond the drawn wall: fine for keeping
+## scenery clear, but shots must use blocks_shot, which tests the drawn walls.
+func inside_walls(pos: Vector2, margin := 0.0) -> bool:
+	var o := offset_of(pos)
+	var lat := lateral_of(pos, o)
+	return absf(lat) + margin <= edge_reach(o, lat)
+
+
+## Whether a drawn wall passes within `radius` of `pos`.
+func near_wall(pos: Vector2, radius: float) -> bool:
+	var r := Vector2(radius, radius)
+	for cell in _cells_along(pos - r, pos + r):
+		for idx in _wall_cells.get(cell, []):
+			var q := Geometry2D.get_closest_point_to_segment(pos, _wall_segments[idx], _wall_segments[idx + 1])
+			if pos.distance_squared_to(q) < radius * radius:
+				return true
+	return false
 
 
 func _section_edges(section: Dictionary, lateral: float, corridor_width := -1.0) -> Vector2:
@@ -285,8 +401,10 @@ func respawn_clear(o: float) -> bool:
 	return true
 
 
-## Does a shot moving from `a` to `b` hit a closed gate or a train?
+## Does a shot moving from `a` to `b` hit a wall, a closed gate or a train?
 func blocks_shot(a: Vector2, b: Vector2) -> bool:
+	if _crosses_wall(a, b):
+		return true
 	for g in gates:
 		if not g.shut or not g.has("centre"):
 			continue
@@ -418,6 +536,101 @@ func _offset_loop(side: float, margin: float, prune := true) -> PackedVector2Arr
 	return out
 
 
+## Where the walls go. Each wall stands `runoff` beyond the verge, except:
+## - around gaps, gates and level crossings it hugs the verge, so nobody drives round them;
+## - on the inside of tight bends it stays short of the bend's centre;
+## - near another part of the track it stops short of the half-way line, so a car never gets closer to the
+##   other road's centre line than to its own and lap counting cannot jump across.
+## Walls then swing in and out no faster than WALL_SLOPE.
+func _compute_walls() -> void:
+	var n := centre.size()
+	var step := length / n
+	var cell := 64.0
+	var grid := {}
+	for j in n:
+		var key := Vector2i(floori(centre[j].x / cell), floori(centre[j].y / cell))
+		if not grid.has(key):
+			grid[key] = PackedInt32Array()
+		grid[key].append(j)
+	var guards: Array[Vector2] = []
+	for g in gaps:
+		guards.append(Vector2(g.from - FEATURE_GUARD, g.to + FEATURE_GUARD))
+	for g in gates:
+		guards.append(Vector2(g.at - FEATURE_GUARD, g.at + FEATURE_GUARD))
+	for t in trains:
+		guards.append(Vector2(t.at - FEATURE_GUARD, t.at + FEATURE_GUARD))
+	var least := verge + WALL_GAP
+	wall_margins = []
+	for side in [1.0, -1.0]:
+		var m := PackedFloat32Array()
+		m.resize(n)
+		for i in n:
+			var o := i * step
+			var w := half_width_at(o)
+			var most := least + runoff
+			for g in guards:
+				if _in_span(o, g.x, g.y):
+					most = least
+			# Inside of a bend: keep the wall short of the bend's centre.
+			var turn := normals[(i - 1 + n) % n].angle_to(normals[(i + 1) % n]) / (2.0 * step)
+			if signf(turn) == side and absf(turn) > 0.0001:
+				most = minf(most, maxf(least, 0.8 / absf(turn) - w))
+			m[i] = maxf(least, _wall_room(i, side, w, most, grid, cell, step))
+		# Limit how fast the wall swings, both ways round the loop (twice, so the seam settles too).
+		for rep in 2:
+			for i in n:
+				m[i] = minf(m[i], m[(i - 1 + n) % n] + WALL_SLOPE * step)
+			for i in range(n - 1, -1, -1):
+				m[i] = minf(m[i], m[(i + 1) % n] + WALL_SLOPE * step)
+		wall_margins.append(m)
+	# File the walls' segments now: the scenery is placed against them before the walls are built.
+	_wall_segments = PackedVector2Array()
+	_wall_cells = {}
+	for side in [1.0, -1.0]:
+		_index_wall(_wall_loop(side))
+
+
+## How far beyond the road edge (up to `most`) the wall at sample `i` may stand before it gets as close to
+## another part of the track as to its own road.
+func _wall_room(i: int, side: float, w: float, most: float, grid: Dictionary, cell: float, step: float) -> float:
+	var n := centre.size()
+	var u := normals[i] * side
+	var reach := w + most + WALL_CELL_BUFFER
+	var lo := centre[i] - Vector2(reach, reach) * 2.0
+	var hi := centre[i] + Vector2(reach, reach) * 2.0
+	var best := w + most
+	for cx in range(floori(lo.x / cell), floori(hi.x / cell) + 1):
+		for cy in range(floori(lo.y / cell), floori(hi.y / cell) + 1):
+			for j in grid.get(Vector2i(cx, cy), PackedInt32Array()):
+				var along := absi(i - j)
+				along = mini(along, n - along)
+				# Solve |c_i + u s - c_j| >= s + buffer for the largest s.
+				var d := centre[i] - centre[j]
+				var k := WALL_CELL_BUFFER - d.dot(u)
+				if k <= 0.0:
+					continue
+				var s := (d.length_squared() - WALL_CELL_BUFFER * WALL_CELL_BUFFER) / (2.0 * k)
+				if along * step <= 2.0 * maxf(s, 0.0) + 40.0:
+					continue   # the same stretch of road, not another part of the track
+				best = minf(best, s)
+	return best - w
+
+
+func _wall_loop(side: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var n := centre.size()
+	var m: PackedFloat32Array = wall_margins[0 if side > 0.0 else 1]
+	for i in n:
+		var o := float(i) * length / n
+		var q := centre[i] + normals[i] * side * (half_width_at(o) + m[i])
+		if out.size() > 0:
+			var t := centre[(i + 1) % n] - centre[i]
+			if (q - out[out.size() - 1]).dot(t) <= 0.0:
+				continue
+		out.append(q)
+	return out
+
+
 func _build_ground() -> void:
 	var g := Polygon2D.new()
 	# Much bigger than the circuit so a zoomed-out camera never sees past the edge of the world.
@@ -440,6 +653,20 @@ func _build_ground() -> void:
 		g.modulate = Color.WHITE
 		g.color = Color("8fc5eb") if data.theme == "heaven" else (Color("697587") if data.theme == "moon" else Color("11152f"))
 	add_child(g)
+
+
+## A one-sided section: a strip from its ragged inner edge out to the wall.
+func _build_side_section(section: Dictionary) -> void:
+	var span: float = section.to - section.from
+	var count := maxi(2, ceili(span / STEP))
+	var inner := PackedVector2Array()
+	var outer := PackedVector2Array()
+	var side: float = section.side
+	for i in count + 1:
+		var o: float = section.from + span * i / count
+		inner.append(point_at(o) + right_at(o) * side * minf(side_section_inner(section, o), edge_reach(o, side)))
+		outer.append(point_at(o) + right_at(o) * side * edge_reach(o, side))
+	_patch_layer.add_child(_textured_strip(inner, outer, Art.tex(section.surface), false))
 
 
 func _build_road() -> void:
@@ -476,7 +703,12 @@ func _build_road() -> void:
 			var width := half_width_at(o)
 			var unpaved := false
 			for section in sections:
-				var edge := _section_edges(section, side * width, width + verge)
+				if section.side != 0.0:
+					if section.side == side and side_section_inner(section, o) <= width + STEP:
+						unpaved = true
+						break
+					continue
+				var edge := _section_edges(section, side * width, edge_reach(o, side))
 				if _in_span(o, edge.x - STEP, edge.y + STEP):
 					unpaved = true
 					break
@@ -511,7 +743,7 @@ func _build_walls() -> void:
 	add_child(body)
 	var wall_tex: Texture2D = Art.tex(data.get("wall", "tyrewall"))
 	for side in [1.0, -1.0]:
-		var loop := _offset_loop(side, verge + 3.0)
+		var loop := _wall_loop(side)
 		var cp := CollisionPolygon2D.new()
 		cp.build_mode = CollisionPolygon2D.BUILD_SEGMENTS
 		cp.polygon = loop
@@ -528,6 +760,36 @@ func _build_walls() -> void:
 			w.texture = null
 			w.default_color = Color("4666a4")
 		add_child(w)
+
+
+## Files a closed wall's segments in a grid so that blocks_shot and near_wall test only the nearby ones.
+func _index_wall(loop: PackedVector2Array) -> void:
+	for k in loop.size():
+		var a := loop[k]
+		var b := loop[(k + 1) % loop.size()]
+		var idx := _wall_segments.size()
+		_wall_segments.append(a)
+		_wall_segments.append(b)
+		for cell in _cells_along(a, b):
+			if not _wall_cells.has(cell):
+				_wall_cells[cell] = []
+			_wall_cells[cell].append(idx)
+
+
+static func _cells_along(a: Vector2, b: Vector2) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for cx in range(floori(minf(a.x, b.x) / WALL_GRID_CELL), floori(maxf(a.x, b.x) / WALL_GRID_CELL) + 1):
+		for cy in range(floori(minf(a.y, b.y) / WALL_GRID_CELL), floori(maxf(a.y, b.y) / WALL_GRID_CELL) + 1):
+			out.append(Vector2i(cx, cy))
+	return out
+
+
+func _crosses_wall(a: Vector2, b: Vector2) -> bool:
+	for cell in _cells_along(a, b):
+		for idx in _wall_cells.get(cell, []):
+			if Geometry2D.segment_intersects_segment(a, b, _wall_segments[idx], _wall_segments[idx + 1]) != null:
+				return true
+	return false
 
 
 func _build_start() -> void:
@@ -747,6 +1009,9 @@ func _build_features() -> void:
 
 func _build_patches() -> void:
 	for section in sections:
+		if section.side != 0.0:
+			_build_side_section(section)
+			continue
 		var span: float = section.to - section.from
 		var count := maxi(1, ceili(span / STEP))
 		for band in 12:
@@ -760,8 +1025,8 @@ func _build_patches() -> void:
 				var t := float(i) / count
 				var oa := lerpf(edge_a.x, edge_a.y, t)
 				var ob := lerpf(edge_b.x, edge_b.y, t)
-				left.append(point_at(oa) + tangent_at(oa).orthogonal() * a * (half_width_at(oa) + verge))
-				right.append(point_at(ob) + tangent_at(ob).orthogonal() * b * (half_width_at(ob) + verge))
+				left.append(point_at(oa) + right_at(oa) * a * edge_reach(oa, a))
+				right.append(point_at(ob) + right_at(ob) * b * edge_reach(ob, b))
 			_patch_layer.add_child(_textured_strip(left, right, Art.tex(section.surface), false))
 	for p in patches:
 		var poly := Polygon2D.new()
@@ -795,8 +1060,7 @@ func _build_decor() -> void:
 		var p := Vector2(rng.randf_range(bounds.position.x, bounds.end.x), rng.randf_range(bounds.position.y, bounds.end.y))
 		var kind: String = kinds[rng.randi() % kinds.size()]
 		var size := float(Art.PROP_SIZE.get(kind, 28)) * rng.randf_range(0.85, 1.2) * float(dec.get("scale", 1.0))
-		var near := curve.get_closest_point(p)
-		if near.distance_to(p) < half_width_at(curve.get_closest_offset(p)) + verge + 12.0 + size * 0.5:
+		if inside_walls(p, -(12.0 + size * 0.5)):
 			continue
 		var s := Sprite2D.new()
 		s.texture = Art.tex(kind)

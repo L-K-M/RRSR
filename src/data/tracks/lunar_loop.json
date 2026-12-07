@@ -73,6 +73,10 @@
    "phase": 0.4
   }
  ],
+ "sections": [
+  {"surface": "sand", "from": 0.28, "to": 0.4, "side": "inside", "cover": 0.5},
+  {"surface": "sand", "from": 0.64, "to": 0.71}
+ ],
  "patches": [
   {
    "surface": "dirt",

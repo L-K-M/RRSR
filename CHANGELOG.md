@@ -10,6 +10,9 @@
 - Up to eight local players can join a race. Every field keeps at least
   one computer car, and the menus, shop, HUD and podium have compact
   layouts for five to eight players.
+- Cars can leave the road: the walls stand back from the verge where there is
+  room, and the runoff slows every car (off-road cars less). Ten tracks have
+  new dirt or sand sections, some only on the inside line of a bend.
 - `scripts/build.sh` finds Godot outside PATH (`GODOT_BIN`, `/Applications/Godot*.app`)
   and `--install android` (or `--install` with `ANDROID_SERIAL` set) installs the
   debug APK on a phone with adb.

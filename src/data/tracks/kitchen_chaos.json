@@ -27,6 +27,10 @@
   {"type": "train", "at": 0.4, "period": 7.0, "phase": 0.0, "speed": 320, "cars": 2},
   {"type": "ramp", "at": 0.75}
  ],
+ "sections": [
+  {"surface": "sand", "from": 0.12, "to": 0.19},
+  {"surface": "dirt", "from": 0.48, "to": 0.58, "side": "inside", "cover": 0.45}
+ ],
  "patches": [
   {"surface": "concrete", "at": 0.25, "lat": 0, "radius": 42},
   {"surface": "dirt", "at": 0.6, "lat": 14, "radius": 30}

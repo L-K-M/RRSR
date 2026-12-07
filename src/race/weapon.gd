@@ -10,6 +10,7 @@ var life := 2.2
 var arm := 0.0
 var radius := 5.0
 var dead := false
+var _from := Vector2.INF   ## where the next step's shot test starts: the shooter for the first step
 
 
 func setup(k: String, car: Car, r: Node) -> void:
@@ -26,6 +27,9 @@ func setup(k: String, car: Car, r: Node) -> void:
 		_fit(10.0)
 	else:
 		position = car.global_position + fwd * (car.size.y * 0.5 + 6.0)
+		# The first step's shot test starts at the car, so a rocket fired nose-first into a wall cannot
+		# start beyond it.
+		_from = car.global_position
 		vel = fwd * (maxf(car.speed(), 0.0) + (380.0 if kind == "homing" else 430.0))
 		rotation = car.heading
 		life = 2.6 if kind == "homing" else 2.0
@@ -58,7 +62,8 @@ func step(dt: float) -> void:
 			var turn := clampf(wrapf(want - now, -PI, PI), -3.2 * dt, 3.2 * dt)
 			vel = vel.rotated(turn)
 	if kind != "mine":
-		var from := position
+		var from := _from if _from.is_finite() else position
+		_from = Vector2.INF
 		position += vel * dt
 		if race.track.blocks_shot(from, position):
 			explode()
@@ -66,8 +71,7 @@ func step(dt: float) -> void:
 		rotation = vel.angle() + PI / 2.0
 		if race.frame % 3 == 0:
 			race.puff(position - vel.normalized() * 6.0, Color(0.85, 0.85, 0.85, 0.7))
-		var o: float = race.track.offset_of(position)
-		if absf(race.track.lateral_of(position, o)) > race.track.half_width_at(o) + race.track.verge + 2.0:
+		if not race.track.inside_walls(position, -2.0):
 			explode()
 			return
 	for car in race.cars:

@@ -16,6 +16,8 @@ specification, README.md covers controls and builds, and this file tracks the wo
   drivers in the later three cups drift too. Not yet tuned by hand on real controllers or touch.
 - Loose surfaces now raise dense batched dust clouds with surface colours, landing and impact bursts, wreck
   debris and smoke, an 800-particle cap per layer, and regression tests for replay determinism.
+- Cars can leave the road into a runoff before the walls, at a speed penalty. Ten tracks have one or two unpaved
+  sections: across the whole road, or only on the inside line of a bend.
 - The 2026-12-05 notes below are historical and describe the earlier three-track build.
 
 ## Status (2026-12-05)

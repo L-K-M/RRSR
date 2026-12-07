@@ -525,14 +525,17 @@ func test_dirt_sections_cover_the_road() -> void:
 		t.build(Track.load_file(spec[0]))
 		var offset: float = t.length * float(spec[1])
 		for lateral in [-t.half_width * 0.8, 0.0, t.half_width * 0.8]:
-			var side := t.tangent_at(offset).orthogonal() * float(lateral)
+			var side := t.right_at(offset) * float(lateral)
 			check(t.surface_at(t.point_at(offset) + side, offset, float(lateral)) == "dirt", "%s dirt section misses the road" % spec[0])
+		# Halfway out across the road: sections reach out to the walls, so that is a fraction of the reach.
 		var section: Dictionary = t.sections[0]
-		var edge := t._section_edges(section, 0.5, 1.0)
-		var before_lat := (t.half_width_at(edge.x - 1) + t.verge) * 0.5
-		var after_lat := (t.half_width_at(edge.x + 1) + t.verge) * 0.5
-		var before: Vector2 = t.point_at(edge.x - 1) + t.tangent_at(edge.x - 1).orthogonal() * before_lat
-		var after: Vector2 = t.point_at(edge.x + 1) + t.tangent_at(edge.x + 1).orthogonal() * after_lat
+		var reach := t.edge_reach(section.from, 1.0)
+		var frac := t.half_width_at(section.from) * 0.5 / reach
+		var edge := t._section_edges(section, frac, 1.0)
+		var before_lat := t.edge_reach(edge.x - 1, 1.0) * frac
+		var after_lat := t.edge_reach(edge.x + 1, 1.0) * frac
+		var before: Vector2 = t.point_at(edge.x - 1) + t.right_at(edge.x - 1) * before_lat
+		var after: Vector2 = t.point_at(edge.x + 1) + t.right_at(edge.x + 1) * after_lat
 		check(t.surface_at(before, edge.x - 1, before_lat) == t.road_surface, "section starts outside its visible edge")
 		check(t.surface_at(after, edge.x + 1, after_lat) == "dirt", "section starts after its visible edge")
 		t.free()
@@ -548,8 +551,8 @@ func test_variable_width_controls_surface_and_joins_smoothly() -> void:
 	check(t.half_width_at(narrow) < t.half_width_at(wide) * 0.8, "road does not narrow")
 	check(absf(t.half_width_at(0.0) - t.half_width_at(t.length - 0.1)) < 0.1, "width jumps at start line")
 	var lat := (t.half_width_at(narrow) + t.half_width_at(wide)) * 0.5
-	check(t.surface_at(t.point_at(narrow) + t.tangent_at(narrow).orthogonal() * lat, narrow, lat) != t.road_surface, "narrow verge still treated as road")
-	check(t.surface_at(t.point_at(wide) + t.tangent_at(wide).orthogonal() * lat, wide, lat) == t.road_surface, "wide road treated as verge")
+	check(t.surface_at(t.point_at(narrow) + t.right_at(narrow) * lat, narrow, lat) != t.road_surface, "narrow verge still treated as road")
+	check(t.surface_at(t.point_at(wide) + t.right_at(wide) * lat, wide, lat) == t.road_surface, "wide road treated as verge")
 	var walls: Array = []
 	for node in t.get_children():
 		if node is StaticBody2D:
@@ -559,12 +562,225 @@ func test_variable_width_controls_surface_and_joins_smoothly() -> void:
 	check(walls.size() == 2, "track is missing side walls")
 	for offset in [narrow, wide]:
 		for side in [-1.0, 1.0]:
-			var expected: Vector2 = t.point_at(offset) + t.tangent_at(offset).orthogonal() * side * (t.half_width_at(offset) + t.verge + 3.0)
+			var room: float = t.edge_reach(offset, side) - t.half_width_at(offset)
+			check(room >= t.verge + Track.WALL_GAP - 0.1 and room <= t.verge + Track.WALL_GAP + t.runoff + 0.1, "wall room out of range: %.1f" % room)
+			var expected: Vector2 = t.point_at(offset) + t.right_at(offset) * side * t.edge_reach(offset, side)
 			var nearest := INF
 			for wall in walls:
 				for p in wall.polygon:
 					nearest = minf(nearest, p.distance_to(expected))
-			check(nearest < 12.0, "wall does not follow variable road width")
+			check(nearest < 12.0, "wall does not follow variable road width (%.1f off at %.0f side %d)" % [nearest, offset, side])
+	t.free()
+
+
+# --- Leaving the road --------------------------------------------------------------
+
+## Past the verge there is room to drive before the wall, but it is slow going (less so for off-road cars).
+func test_runoff_is_drivable_but_slow() -> void:
+	var t := Track.new()
+	var data := Track.load_file("greenfield")
+	data.sections = []
+	t.build(data)
+	var found := false
+	for i in 40:
+		var o := t.length * i / 40.0
+		var reach := t.edge_reach(o, 1.0)
+		var lat := t.half_width_at(o) + t.verge + 20.0
+		if reach < lat + 10.0:
+			continue
+		found = true
+		var pos := t.point_at(o) + t.right_at(o) * lat
+		check(t.inside_walls(pos), "runoff at %.0f outside the walls" % o)
+		check(t.off_track(o, lat), "runoff at %.0f not off the track" % o)
+		check(not t.off_track(o, t.half_width_at(o) + t.verge - 2.0), "verge counted as off the track")
+		break
+	check(found, "greenfield has no runoff anywhere")
+	var c := Car.new()
+	c.surface = "grass"
+	c.off_track = true
+	check(c.surface_handling().speed <= Track.OFF_TRACK_SPEED + 0.001, "off the track is not slow")
+	c.offroad = 1.0
+	var rough := c.surface_handling()
+	check(rough.speed > Track.OFF_TRACK_SPEED + 0.1 and rough.speed <= Track.OFF_TRACK_SPEED_OFFROAD + 0.001, "off-road cars not better off the track")
+	c.surface = "asphalt"
+	c.off_track = true
+	check(c.surface_handling().speed <= Track.OFF_TRACK_SPEED_OFFROAD + 0.001, "off the track on a hard ground surface is not slow")
+	c.free()
+	t.free()
+
+
+## Around gaps, gates and level crossings the walls hug the verge, so nobody drives round them.
+func test_walls_hug_hazards() -> void:
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var spots: Array[float] = []
+		for g in t.gaps:
+			spots.append_array([g.from, g.to])
+		for g in t.gates:
+			spots.append(g.at)
+		for tr in t.trains:
+			spots.append(tr.at)
+		for o in spots:
+			for side in [-1.0, 1.0]:
+				var room: float = t.edge_reach(o, side) - t.half_width_at(o)
+				check(room <= t.verge + Track.WALL_GAP + 0.1, "%s: wall leaves room round a hazard at %.0f (%.0f)" % [id, o, room])
+		t.free()
+
+
+## A car against a wall is still nearer its own stretch of road than any other part of the track, so lap
+## counting never jumps across to it.
+func test_walls_keep_cars_on_their_own_road() -> void:
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var n := t.centre.size()
+		var worst := 0.0
+		for side in [-1.0, 1.0]:
+			for i in range(0, n, 2):
+				var o := float(i) * t.length / n
+				var inside := t.edge_reach(o, side) - 9.0
+				var q: Vector2 = t.centre[i] + t.normals[i] * side * inside
+				var along := absf(t.offset_of(q) - o)
+				along = minf(along, t.length - along)
+				worst = maxf(worst, along - inside)
+		check(worst < 60.0, "%s: a car at the wall reads as %.0f further along the track" % [id, worst])
+		t.free()
+
+
+## One-sided sections cover their own side out to the wall and leave the far side paved; "inside" ones sit on
+## the inside of their bend, the shorter way round.
+func test_side_sections_cover_one_side() -> void:
+	var count := 0
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		for section in t.sections:
+			if section.side == 0.0:
+				continue
+			count += 1
+			var side: float = section.side
+			var o: float = (section.from + section.to) * 0.5
+			var w := t.half_width_at(o)
+			var near := side * (t.edge_reach(o, side) - 6.0)
+			var far := -side * w * 0.8
+			check(t.surface_at(t.point_at(o) + t.right_at(o) * near, o, near) == section.surface, "%s: one-sided section misses its side" % id)
+			check(not t.off_track(o, near), "%s: one-sided section counts as off the track" % id)
+			check(t.surface_at(t.point_at(o) + t.right_at(o) * far, o, far) != section.surface, "%s: one-sided section covers the far side" % id)
+			check(t.side_section_inner(section, o) < w * 0.5, "%s: one-sided section barely reaches the road" % id)
+			if section.placed != "inside":
+				continue
+			var mine := 0.0
+			var other := 0.0
+			for k in 20:
+				var a: float = lerpf(section.from, section.to, k / 20.0)
+				var b: float = lerpf(section.from, section.to, (k + 1) / 20.0)
+				mine += (t.point_at(a) + t.right_at(a) * side * w).distance_to(t.point_at(b) + t.right_at(b) * side * w)
+				other += (t.point_at(a) - t.right_at(a) * side * w).distance_to(t.point_at(b) - t.right_at(b) * side * w)
+			check(mine < other, "%s: inside section on the outside of its bend" % id)
+		t.free()
+	check(count >= 8, "only %d one-sided sections" % count)
+
+
+## Landmarks stand clear of the walls. Set beside their own stretch of road, some landed on a wall on the inside
+## of a tight bend, or in the runoff of another stretch of road close by.
+func test_landmarks_stand_clear_of_the_walls() -> void:
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var marks := _landmarks(t)
+		for mark in marks:
+			check(not t.inside_walls(mark.pos), "%s: landmark inside the walls" % id)
+			var wall := _distance_to_walls(t, mark.pos)
+			check(wall >= 30.0, "%s: landmark %.0f px from a wall" % [id, wall])
+		if str(t.data.get("theme", "")) != "":
+			check(marks.size() >= 15, "%s: only %d landmarks left" % [id, marks.size()])
+		t.free()
+
+
+func _landmarks(t: Track) -> Array:
+	for child in t.get_children():
+		if "landmarks" in child:
+			return child.landmarks
+	return []
+
+
+## Distance from `p` to the nearest wall, measured on the walls' collision polygons.
+func _distance_to_walls(t: Track, p: Vector2) -> float:
+	var best := INF
+	for body in t.get_children():
+		if not body is StaticBody2D:
+			continue
+		for shape in body.get_children():
+			if not shape is CollisionPolygon2D:
+				continue
+			var loop: PackedVector2Array = shape.polygon
+			for k in loop.size():
+				best = minf(best, p.distance_to(Geometry2D.get_closest_point_to_segment(p, loop[k], loop[(k + 1) % loop.size()])))
+	return best
+
+
+## Rockets stop at the drawn walls all the way round. Checked against the nearest stretch of road instead, they
+## flew on through the inside walls of bends, where the walls swing in.
+func test_rockets_stop_at_walls() -> void:
+	for id in ["castle_keep", "kitchen_chaos", "clockwork", "frostbite", "enchanted_wood"]:
+		_rockets_at_walls(id)
+
+
+func _rockets_at_walls(id: String) -> void:
+	var r := _race(id)
+	var t := r.track
+	var n := t.centre.size()
+	var fired := 0
+	var through := 0
+	for side in [1.0, -1.0]:
+		var loop := t._wall_loop(side)
+		for i in range(0, n, 4):
+			var c: Vector2 = t.centre[i]
+			var u: Vector2 = t.normals[i] * side
+			var wall := INF
+			for k in loop.size():
+				var hit = Geometry2D.segment_intersects_segment(c, c + u * 400.0, loop[k], loop[(k + 1) % loop.size()])
+				if hit != null:
+					wall = minf(wall, c.distance_to(hit))
+			if wall == INF:
+				continue
+			var w := Weapon.new()
+			w.race = r
+			w.shooter = r.cars[0]
+			w.position = c + u * (wall - 5.0)
+			w.vel = u * 430.0
+			fired += 1
+			for tick in 8:
+				w.step(1.0 / 60.0)
+				if w.dead:
+					break
+			if not w.dead or (w.position - c).dot(u) > wall + 9.0:
+				through += 1
+			w.free()
+	check(fired > 100, "%s: only %d rockets fired" % [id, fired])
+	check(through == 0, "%s: %d of %d rockets went through a wall" % [id, through, fired])
+	_drop(r)
+
+
+func test_sky_roads_have_no_runoff() -> void:
+	for id in ["neon_skyway", "cloud_causeway"]:
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		check(t.runoff == 0.0, "%s has runoff in the sky" % id)
+		t.free()
+
+
+## Unpaved sections run across the runoff out to the walls, and are not off the track there.
+func test_sections_reach_the_walls() -> void:
+	var t := Track.new()
+	t.build(Track.load_file("red_mesa"))
+	var section: Dictionary = t.sections[0]
+	var o: float = (section.from + section.to) * 0.5
+	var lat := t.edge_reach(o, 1.0) - 6.0
+	check(lat > t.half_width_at(o) + t.verge + 10.0, "no runoff beside red_mesa's dirt section")
+	check(t.surface_at(t.point_at(o) + t.right_at(o) * lat, o, lat) == section.surface, "section stops short of the wall")
+	check(not t.off_track(o, lat), "unpaved section counts as off the track")
 	t.free()
 
 
