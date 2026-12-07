@@ -4,7 +4,8 @@ extends Node
 const NAMES := ["engine", "skid", "rocket", "boom", "wreck", "mine", "bump", "beep", "go", "move", "select",
 	"buy", "error", "splash", "boost", "fanfare"]
 const POOL := 10
-const QUIT_WAIT_USEC := 500_000   ## longest the game waits at exit for the audio thread, which mixes every ~10 ms
+const QUIT_WAIT_USEC := 500_000   ## longest the game waits at exit for the audio thread
+const MIX_STEP_FRAMES := 512      ## the audio server mixes in steps of this many frames (its buffer_size)
 
 var _streams := {}
 var _pool: Array[AudioStreamPlayer] = []
@@ -29,20 +30,32 @@ func _ready() -> void:
 	add_child(_music)
 
 
-## On quitting: stop every sound, then wait for the audio thread to start a mix. Godot's audio server lets go of
-## a stopped sound only in its next mix and shuts down without one, so a sound still playing (the music) was
-## reported as leaked at exit. Leaving the tree only pauses a player; it stops when freed, too late for a mix.
+## On quitting: stop every sound, then wait until the audio thread has mixed again. Godot's audio server lets go
+## of a stopped sound only in its next mix step, and the engine shuts the server down soon after freeing the
+## scene tree, usually before that step: a sound still playing (the music) was then reported as leaked at exit.
+## Leaving the tree only pauses a player; it stops when freed, later still.
 func _exit_tree() -> void:
 	for a in get_children():
 		if a is AudioStreamPlayer:
 			a.stop()
 	var stopped := Time.get_ticks_usec()
+	if AudioServer.get_time_since_last_mix() * 1_000_000.0 > QUIT_WAIT_USEC:
+		return   # the audio thread is not mixing: waiting would not help
+	# The driver asks for sound in batches of its own size, and a mix step runs only once the frames of the last
+	# step are used up, so a batch can pass without one. Count frames instead: once the batches begun since the
+	# stop have covered a step's worth of sound, a step has run after the stop.
+	var step_usec := MIX_STEP_FRAMES * 1_000_000.0 / AudioServer.get_mix_rate()
+	var first := -1.0
 	while Time.get_ticks_usec() - stopped < QUIT_WAIT_USEC:
-		# The clock is read before asking, so the last mix can only seem to begin earlier than it did. A pass means
-		# one began after the stop, and the audio server finishes a mix before it shuts down.
+		# Read the clock before asking (which waits for a batch in progress), so a batch can only seem to begin
+		# earlier than it did.
 		var now := Time.get_ticks_usec()
-		if now - int(AudioServer.get_time_since_last_mix() * 1_000_000.0) > stopped:
-			return
+		var began := now - AudioServer.get_time_since_last_mix() * 1_000_000.0
+		if began > stopped:
+			if first < 0.0:
+				first = began
+			elif began - first >= step_usec:
+				return
 		OS.delay_msec(1)
 
 
