@@ -220,7 +220,7 @@ func _strip(tex: Texture2D, tint: Color, bank: float) -> MeshInstance2D:
 		var w := half_widths[i] + banks[i] * bank
 		left.append(course[i] + n * w)
 		right.append(course[i] - n * w)
-	return _mesh(left, right, tex, tint)
+	return GroundMesh.strip(_track, left, right, tex, tint)
 
 
 ## Damp clumps along the outer edge of both banks, so they fray into the dry ground rather than end in a line.
@@ -239,7 +239,7 @@ func _fray(tex: Texture2D) -> MeshInstance2D:
 				corners.append(at + Vector2.from_angle(turn + TAU * k / 5.0) * r * _rng.randf_range(0.6, 1.0))
 			for k in 5:
 				tris.append_array([at, corners[k], corners[(k + 1) % 5]])
-	return _triangles(tris, tex, DAMP)
+	return GroundMesh.triangles(_track, tris, tex, DAMP)
 
 
 ## A round pool of radius `r` at `at`, its edge a little uneven.
@@ -250,33 +250,4 @@ func _disc(at: Vector2, r: float, tex: Texture2D, tint: Color) -> MeshInstance2D
 		var a := TAU * i / 24.0
 		rim.append(at + Vector2.from_angle(a) * r * (1.0 + 0.08 * sin(a * 3.0 + r)))
 		middle.append(at)
-	return _mesh(rim, middle, tex, tint)
-
-
-## The strip between two lines of points, as triangles.
-func _mesh(left: PackedVector2Array, right: PackedVector2Array, tex: Texture2D, tint: Color) -> MeshInstance2D:
-	var tris := PackedVector2Array()
-	for i in left.size() - 1:
-		tris.append_array([left[i], right[i], left[i + 1], left[i + 1], right[i], right[i + 1]])
-	return _triangles(tris, tex, tint)
-
-
-func _triangles(verts: PackedVector2Array, tex: Texture2D, tint: Color) -> MeshInstance2D:
-	# The ground's texture is drawn at the ground's scale and tint (Track._build_ground), so a bank matches it.
-	var ground: bool = tex == _track.ground_look.texture
-	var uv := Vector2.ONE * (float(_track.ground_look.scale) if ground else 1.0) / tex.get_size()
-	var uvs := PackedVector2Array()
-	for v in verts:
-		uvs.append(v * uv)
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var mi := MeshInstance2D.new()
-	mi.mesh = mesh
-	mi.texture = tex
-	mi.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-	mi.modulate = tint * (_track.ground_look.tint as Color if ground else Color.WHITE)
-	return mi
+	return GroundMesh.strip(_track, rim, middle, tex, tint)

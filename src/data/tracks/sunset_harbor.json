@@ -103,6 +103,7 @@
    "radius": 40
   }
  ],
+ "coast": {"towards": [0.896, 0.445], "shore": "quay", "beach": 130},
  "decor": {
   "seed": 29,
   "count": 140,
@@ -116,7 +117,6 @@
    "cones",
    "crates",
    "pallets",
-   "container",
    "transporter",
    "gazebo",
    "toilets",

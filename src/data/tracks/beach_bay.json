@@ -36,6 +36,7 @@
   {"surface": "sand", "at": 0.15, "lat": -12, "radius": 38},
   {"surface": "dirt", "at": 0.55, "lat": 14, "radius": 32}
  ],
+ "coast": {"towards": [0, 1], "shore": "beach", "beach": 24},
  "decor": {
   "seed": 21,
   "count": 150,
