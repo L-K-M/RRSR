@@ -549,6 +549,44 @@ func test_side_sections_cover_one_side() -> void:
 	check(count >= 8, "only %d one-sided sections" % count)
 
 
+## Landmarks stand clear of the walls. Set beside their own stretch of road, some landed on a wall on the inside
+## of a tight bend, or in the runoff of another stretch of road close by.
+func test_landmarks_stand_clear_of_the_walls() -> void:
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var marks := _landmarks(t)
+		for mark in marks:
+			check(not t.inside_walls(mark.pos), "%s: landmark inside the walls" % id)
+			var wall := _distance_to_walls(t, mark.pos)
+			check(wall >= 30.0, "%s: landmark %.0f px from a wall" % [id, wall])
+		if str(t.data.get("theme", "")) != "":
+			check(marks.size() >= 15, "%s: only %d landmarks left" % [id, marks.size()])
+		t.free()
+
+
+func _landmarks(t: Track) -> Array:
+	for child in t.get_children():
+		if "landmarks" in child:
+			return child.landmarks
+	return []
+
+
+## Distance from `p` to the nearest wall, measured on the walls' collision polygons.
+func _distance_to_walls(t: Track, p: Vector2) -> float:
+	var best := INF
+	for body in t.get_children():
+		if not body is StaticBody2D:
+			continue
+		for shape in body.get_children():
+			if not shape is CollisionPolygon2D:
+				continue
+			var loop: PackedVector2Array = shape.polygon
+			for k in loop.size():
+				best = minf(best, p.distance_to(Geometry2D.get_closest_point_to_segment(p, loop[k], loop[(k + 1) % loop.size()])))
+	return best
+
+
 ## Rockets stop at the drawn walls all the way round. Checked against the nearest stretch of road instead, they
 ## flew on through the inside walls of bends, where the walls swing in.
 func test_rockets_stop_at_walls() -> void:

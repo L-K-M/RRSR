@@ -12,7 +12,7 @@ const NO_RUNOFF_THEMES := ["heaven", "sci_fi"]   ## roads in the sky: the wall s
 const WALL_GAP := 3.0           ## wall distance outside the verge where there is no runoff
 const WALL_SLOPE := 0.7         ## how quickly a wall may swing in or out along the track
 const WALL_CELL_BUFFER := 24.0  ## a wall stays this much nearer its own road than any other part of the track
-const WALL_GRID_CELL := 64.0    ## cell size of the grid that finds the wall segments near a shot
+const WALL_GRID_CELL := 64.0    ## cell size of the grid that finds the wall segments near a shot or a landmark
 const FEATURE_GUARD := 70.0     ## walls hug the verge this far around gaps, gates and level crossings
 const SIDE_SECTION_GROW := 0.25  ## a one-sided section grows to full cover over this share of its length
 const OFF_TRACK_SPEED := 0.62
@@ -304,6 +304,17 @@ func inside_walls(pos: Vector2, margin := 0.0) -> bool:
 	return absf(lat) + margin <= edge_reach(o, lat)
 
 
+## Whether a drawn wall passes within `radius` of `pos`.
+func near_wall(pos: Vector2, radius: float) -> bool:
+	var r := Vector2(radius, radius)
+	for cell in _cells_along(pos - r, pos + r):
+		for idx in _wall_cells.get(cell, []):
+			var q := Geometry2D.get_closest_point_to_segment(pos, _wall_segments[idx], _wall_segments[idx + 1])
+			if pos.distance_squared_to(q) < radius * radius:
+				return true
+	return false
+
+
 func _section_edges(section: Dictionary, lateral: float, corridor_width := -1.0) -> Vector2:
 	# A skewed, uneven boundary lets the unpaved surface spill into the verge.
 	var width := corridor_width if corridor_width > 0.0 else half_width + verge
@@ -551,6 +562,11 @@ func _compute_walls() -> void:
 			for i in range(n - 1, -1, -1):
 				m[i] = minf(m[i], m[(i + 1) % n] + WALL_SLOPE * step)
 		wall_margins.append(m)
+	# File the walls' segments now: the scenery is placed against them before the walls are built.
+	_wall_segments = PackedVector2Array()
+	_wall_cells = {}
+	for side in [1.0, -1.0]:
+		_index_wall(_wall_loop(side))
 
 
 ## How far beyond the road edge (up to `most`) the wall at sample `i` may stand before it gets as close to
@@ -707,7 +723,6 @@ func _build_walls() -> void:
 	var wall_tex: Texture2D = Art.tex(data.get("wall", "tyrewall"))
 	for side in [1.0, -1.0]:
 		var loop := _wall_loop(side)
-		_index_wall(loop)
 		var cp := CollisionPolygon2D.new()
 		cp.build_mode = CollisionPolygon2D.BUILD_SEGMENTS
 		cp.polygon = loop
@@ -726,7 +741,7 @@ func _build_walls() -> void:
 		add_child(w)
 
 
-## Files a closed wall's segments in a grid so that blocks_shot can test a shot against the nearby ones.
+## Files a closed wall's segments in a grid so that blocks_shot and near_wall test only the nearby ones.
 func _index_wall(loop: PackedVector2Array) -> void:
 	for k in loop.size():
 		var a := loop[k]
