@@ -25,6 +25,7 @@ const WALL_SLOPE := 0.7         ## how quickly a wall may swing in or out along 
 const WALL_CELL_BUFFER := 24.0  ## a wall stays this much nearer its own road than any other part of the track
 const WALL_GRID_CELL := 64.0    ## cell size of the grid that finds the wall segments near a shot or a landmark
 const WALL_WIDTH := 8.0         ## the drawn wall line
+const GAP_WATER := 6.0          ## how far past the verge the water of a gap is drawn
 const FEATURE_GUARD := 70.0     ## walls hug the verge this far around gaps, gates and level crossings
 const SIDE_SECTION_GROW := 0.25  ## a one-sided section grows to full cover over this share of its length
 ## Scenery. Shapes and heights (a share of the prop's size) for props that stand up; the rest lie flat.
@@ -1573,7 +1574,7 @@ func _build_features() -> void:
 		var r := PackedVector2Array()
 		var o: float = g.from
 		while o <= g.to + 0.1:
-			var w := half_width_at(o) + verge + 6.0
+			var w := half_width_at(o) + verge + GAP_WATER
 			var c := point_at(o)
 			var t := tangent_at(o)
 			var n := Vector2(-t.y, t.x)

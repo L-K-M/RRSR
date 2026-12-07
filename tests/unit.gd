@@ -2063,6 +2063,46 @@ func test_surface_dressing_keeps_off_boost_pads() -> void:
 		t.free()
 
 
+## The dressing stays inside the walls: up to half the drawn wall's width past its planned line lies under the
+## wall, but a clump beyond that would lie outside the circuit.
+func test_surface_dressing_stays_inside_the_walls() -> void:
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var out := 0
+		for v in _dressing_corners(t):
+			if not t.inside_walls(v, -Track.WALL_WIDTH / 2.0):
+				out += 1
+		check(out == 0, "%s: %d corners of the dressing lie outside the walls" % [id, out])
+		t.free()
+
+
+## Nor does it lie on the water of a gap.
+func test_surface_dressing_keeps_off_the_water() -> void:
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var wet := 0
+		for g: Dictionary in t.gaps:
+			var mid: float = (g.from + g.to) / 2.0
+			for v in _dressing_corners(t):
+				if v.distance_to(t.point_at(mid)) > 200.0:
+					continue
+				var o := t.offset_near(v, mid)
+				var lat := t.lateral_of(v, o)
+				if o >= g.from and o <= g.to and absf(lat) <= t.half_width_at(o) + t.verge + Track.GAP_WATER:
+					wet += 1
+		check(wet == 0, "%s: %d corners of the dressing lie on the water of a gap" % [id, wet])
+		t.free()
+
+
+func _dressing_corners(t: Track) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for layer in t.dressing.get_children():
+		out.append_array((layer as MeshInstance2D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+	return out
+
+
 ## A patch from the track file has a ragged outline, and cars drive on the patch exactly where it is drawn: just
 ## inside the outline is the patch, just outside it is whatever the patch lies on.
 func test_patches_are_driven_as_drawn() -> void:

@@ -21,6 +21,7 @@ const RUBBLE_REACH := 30.0    ## how far into a stretch broken pieces of the roa
 const WHEEL_TRACK := 11.0     ## between a car's left and right wheels (the cars are 11 to 19 px wide)
 const TRACK_STEP := 4.0       ## length of a piece of tyre track
 const VERGE_STEP := 6.0       ## spacing along the road of the pieces that fray a verge into the ground
+const CLUMP_REACH := 1.25     ## how far a clump's corners reach from its middle, as a share of its size
 const RUT := Color(0.78, 0.78, 0.78)   ## a rut: the same ground, pressed down, in shadow
 const RIM := Color(0.5, 0.5, 0.5)      ## the broken edge of a piece of road
 const LOOSE := ["dirt", "sand", "snow", "packed_snow", "grass"]
@@ -166,7 +167,7 @@ func _dress_patch(p: Dictionary) -> void:
 		var d := minf(-6.0 * log(1.0 - _rng.randf()), 24.0)
 		var size := lerpf(2.8, 0.8, d / 24.0) * _rng.randf_range(0.6, 1.3)
 		var at: Vector2 = p.pos + Vector2.from_angle(angle) * (_track.patch_reach(p, angle) + d - 1.0)
-		if _clear(at, size * 1.3):
+		if _clear(at, size * 1.3) and _track.inside_walls(at, size * CLUMP_REACH):
 			_clump(loose, at, size)
 	var o := _track.offset_of(p.pos)
 	var lat := _track.lateral_of(p.pos, o)
@@ -226,7 +227,7 @@ func _wheel(paint: _Paint, inside: Callable, from: float, to: float, lat: float,
 				return
 			keep = 0.9 * pow(1.0 - t, 1.8)
 			shade = Color.WHITE
-		if keep > 0.0 and _rng.randf() < keep and not _track.near_crossing(o):
+		if keep > 0.0 and _rng.randf() < keep and not _track.near_crossing(o) and not _over_water(o, w, TRACK_STEP):
 			var a := _at(o, w)
 			var b := _at(next, lat + _wander(next, phase))
 			if _clear(a, 3.0) and _clear(b, 3.0):
@@ -257,6 +258,16 @@ func _at(o: float, lat: float) -> Vector2:
 	return _track.point_at(o) + _track.right_at(o) * lat
 
 
+## Whether a piece reaching `reach` round `lat` at offset `o` would lie on the water of a gap.
+func _over_water(o: float, lat: float, reach: float) -> bool:
+	if absf(lat) - reach > _track.half_width_at(o) + _track.verge + Track.GAP_WATER:
+		return false
+	for g in _track.gaps:
+		if fposmod(o + reach - g.from, _track.length) <= g.to - g.from + 2.0 * reach:
+			return true
+	return false
+
+
 ## Whether a piece reaching `r` from `at` keeps off every boost pad on the ground.
 func _clear(at: Vector2, r: float) -> bool:
 	for pad in _track.pads:
@@ -268,9 +279,20 @@ func _clear(at: Vector2, r: float) -> bool:
 	return true
 
 
-## An irregular clump of `paint` round the spot `lat` across the road at offset `o`.
+## An irregular clump of `paint` round the spot `lat` across the road at offset `o`, moved in from the walls far
+## enough to keep inside them, and left out over the water of a gap.
 func _blob(paint: _Paint, o: float, lat: float, r: float) -> void:
-	if _track.near_crossing(o):
+	var reach := r * CLUMP_REACH
+	# The walls step in and out between the track's samples, and inside a bend the offset runs faster than the
+	# ground beside the road: look twice the clump's reach either way.
+	var walls := INF
+	for k in [-2.0, -1.0, 0.0, 1.0, 2.0]:
+		walls = minf(walls, _track.edge_reach(o + k * reach, lat))
+	var room := walls - reach
+	if room <= 0.0 or _track.near_crossing(o):
+		return
+	lat = clampf(lat, -room, room)
+	if _over_water(o, lat, reach):
 		return
 	var at := _at(o, lat)
 	if _clear(at, r * 1.3):
@@ -283,7 +305,8 @@ func _clump(paint: _Paint, at: Vector2, r: float) -> void:
 	var first := Vector2.ZERO
 	var prev := Vector2.ZERO
 	for i in sides:
-		var p := at + Vector2.from_angle(turn + TAU * (i + _rng.randf_range(-0.3, 0.3)) / sides) * r * _rng.randf_range(0.6, 1.25)
+		var corner := Vector2.from_angle(turn + TAU * (i + _rng.randf_range(-0.3, 0.3)) / sides)
+		var p := at + corner * r * _rng.randf_range(0.6, CLUMP_REACH)
 		if i == 0:
 			first = p
 		else:
@@ -295,7 +318,7 @@ func _clump(paint: _Paint, at: Vector2, r: float) -> void:
 
 ## A broken piece of road lying in a stretch, its broken edge darker.
 func _rubble(o: float, lat: float, r: float) -> void:
-	if _track.near_crossing(o):
+	if _track.near_crossing(o) or _over_water(o, lat, r + 1.0):
 		return
 	var at := _at(o, lat)
 	if not _clear(at, r * 1.3 + 1.0):
@@ -305,7 +328,8 @@ func _rubble(o: float, lat: float, r: float) -> void:
 	var turn := _rng.randf() * TAU
 	var shape := PackedVector2Array()
 	for i in sides:
-		shape.append(Vector2.from_angle(turn + TAU * (i + _rng.randf_range(-0.25, 0.25)) / sides) * r * _rng.randf_range(0.7, 1.15))
+		var corner := Vector2.from_angle(turn + TAU * (i + _rng.randf_range(-0.25, 0.25)) / sides)
+		shape.append(corner * r * _rng.randf_range(0.7, 1.15))
 	var grow := (r + 1.0) / r
 	for i in sides:
 		road.tri(at, at + shape[i] * grow, at + shape[(i + 1) % sides] * grow, RIM)
