@@ -10,6 +10,11 @@ var fire_wait := 1.5
 var lane := 0.0
 var swerve := 0.0
 
+## Computer drivers this good drift through long bends to earn the boost, as a player would.
+const DRIFT_SKILL := 0.9
+const DRIFT_BEND := 0.45      ## how sharp the bend ahead must be to start a drift
+const DRIFT_EXIT_BEND := 0.18 ## let go once the road ahead straightens out
+
 
 func _init(seed_value: int, preferred_lane: float) -> void:
 	rng.seed = seed_value
@@ -56,6 +61,8 @@ func think(car: Car, cars: Array, dt: float) -> void:
 		waiting = corner < 20.0
 	if waiting:
 		c.brake = 1.0 if spd > 4.0 else 0.0
+	elif car.drift_dir != 0 and spd <= corner + 45.0:
+		c.throttle = 1.0   # the slide scrubs speed; braking would throw the drift away
 	elif spd > corner + 12.0:
 		c.brake = clampf((spd - corner) / 90.0, 0.25, 1.0)
 	else:
@@ -70,6 +77,7 @@ func think(car: Car, cars: Array, dt: float) -> void:
 		var side := rel.dot(n)
 		if fwd_d > 0.0 and fwd_d < 46.0 and absf(side) < 16.0 and o.speed() < spd:
 			swerve = clampf(swerve - signf(side + 0.01) * dt * 2.5, -0.5, 0.5)
+	_drift(car, bend, waiting)
 	_weapons(car, cars, dt, absf(bend))
 	# Stuck against something: back out.
 	if absf(spd) < 14.0 and car.race.racing() and not waiting:
@@ -79,6 +87,26 @@ func think(car: Car, cars: Array, dt: float) -> void:
 	if stuck_time > 1.1:
 		stuck_time = 0.0
 		reverse_time = 0.7
+
+
+func _drift(car: Car, bend: float, waiting: bool) -> void:
+	var c := car.controls
+	if car.driver.skill < DRIFT_SKILL or waiting or c.brake > 0.0:
+		return
+	# c.steer is the turn the line wants, as a share of full steering. A drift always turns its own way, between
+	# DRIFT_TURN_WIDE and DRIFT_TURN_TIGHT of full steering; find the stick position that gives the wanted turn.
+	var dir := car.drift_dir if car.drift_dir != 0 else int(signf(bend))
+	var want := c.steer * dir
+	if car.drift_dir == 0:
+		if absf(bend) < DRIFT_BEND or want < Car.DRIFT_TURN_WIDE or car.speed() < Car.DRIFT_START_SPEED + 20.0:
+			return
+	elif absf(bend) < DRIFT_EXIT_BEND or signf(bend) != dir or want < Car.DRIFT_TURN_WIDE - 0.1:
+		return   # the road straightens or turns back: let go and take the boost
+	var into := clampf((want - Car.DRIFT_TURN_WIDE) / (Car.DRIFT_TURN_TIGHT - Car.DRIFT_TURN_WIDE), 0.0, 1.0)
+	c.drift = true
+	c.steer = (into * 2.0 - 1.0) * dir
+	if car.drift_dir == 0:
+		c.steer = dir * maxf(absf(c.steer), Car.DRIFT_START_STEER)
 
 
 func _weapons(car: Car, cars: Array, dt: float, bend: float) -> void:

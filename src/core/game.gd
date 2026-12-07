@@ -2,6 +2,8 @@ extends Node
 ## Season state: who plays, the field of drivers, the series and round, settings. Scenes read and change it.
 
 const SAVE_PATH := "user://settings.cfg"
+## Maximum local humans in one race: two keyboard layouts, joypads and one touch player.
+const MAX_HUMANS := 8
 ## The full name (the project name, used for files and folders, is the short "RRSR").
 const TITLE := "RRSR: Radical Ramming Speed Racing"
 
@@ -60,7 +62,7 @@ func join(device: String) -> Driver:
 	for h in humans:
 		if h.device == device:
 			return null
-	if humans.size() >= 4:
+	if humans.size() >= MAX_HUMANS:
 		return null
 	var d := Driver.new()
 	d.human = true
@@ -78,7 +80,7 @@ func leave(device: String) -> void:
 
 
 func _free_slot() -> int:
-	for i in 4:
+	for i in MAX_HUMANS:
 		if not humans.any(func(h): return h.slot == i):
 			return i
 	return 0

@@ -1,14 +1,15 @@
 # RRSR: Radical Ramming Speed Racing — design
 
-An original top-down 2D combat racer for one to four players on one screen, in the style of early-1990s
+An original top-down 2D combat racer for one to eight players on one screen, in the style of early-1990s
 home-computer racers. It follows the classic loop of the genre (race a cup, win prize money, arm and upgrade the
-car between races), with new content, rules for four humans, and a camera that zooms to keep
+car between races), with new content, rules for eight humans, and a camera that zooms to keep
 everybody in view. No names, characters, tracks, graphics, sounds or music from any existing game.
 
 ## Loop
 
 1. **Title → join.** Each player presses A/Start on a controller, a key on one of two keyboard layouts, or taps the
-   screen (Android) to join. One to four humans; the field is filled with computer drivers up to eight cars.
+   screen (Android) to join. One to eight humans; computer drivers fill the field up to nine cars, and every
+   race keeps at least one computer car.
 2. **Pick a cup** (Horizon, Mythic, Wild Scale or Hyperspace; four distinct races each), then **pick a car** from
    the garage, everyone at once in their own panel. The cup caps the class.
 3. **Race.** Standing start, four laps (setting). Weapons, damage, jumps, gates, trains, tunnels, surfaces.
@@ -25,6 +26,12 @@ everybody in view. No names, characters, tracks, graphics, sounds or music from 
 
 - Arcade physics with a fixed 60 Hz step: throttle, brake/reverse, speed-dependent steering, lateral grip that
   depends on the surface (asphalt, dirt, grass, snow, ice, shallow water, oil).
+- Drifting: hold the drift control while steering above a minimum speed. The car slides through the bend in
+  that direction, keeping most of its speed; steering into the slide tightens it and steering out widens it,
+  but it always turns its own way. Sparks from the rear wheels show the charge in three tiers (yellow, orange,
+  blue-white); charging is faster when steering into the slide and slower on loose ground. Letting go pays a
+  boost of 0.45, 0.85 or 1.3 s (20% over top speed); braking, slowing down, a hard wall hit or a wreck ends the
+  drift for nothing. Computer drivers in the later cups drift through long bends.
 - **108 cars** (`src/data/cars.gd`): 27 original body styles (hatchback, saloon, pickup, van, muscle car, buggy,
   rally car, wedge, prototype, open wheeler, monster truck, limousine, microcar, banger, streamliner and more),
   four models each, in five classes D, C, B, A, S. Stats come from the class (base speed, acceleration, grip,
@@ -63,16 +70,19 @@ edge, so the short way round is also the slippery one.
 Worlds include the beach, Alps, heaven, hell, fantasy, oversized and miniaturized scenery, and a neon skyway.
 Some circuits add crosswinds or longer low-gravity jumps.
 
-## Four players and the camera
+## Eight players and the camera
 
 - One shared screen. The camera frames the bounding box of all human cars plus look-ahead and padding, smooths
   position and zoom, and stays between a closest and a farthest zoom.
+- The join screen shows eight slots in two rows of four. In a race the per-player panels use the four corners,
+  with the extra four stacked inward so they never overlap.
 - If the humans spread out past the farthest zoom, the camera keeps the leading group; a player off screen sees an
   arrow at the edge and is put back on the road near the pack after three seconds (no position gain).
 - Option: split screen (two halves, or four quarters) for players who prefer it.
 - Controllers: any number Godot sees (SDL on desktop, Android's own input on Android), hot-plug, a "press to join"
   screen, per-player device. Two keyboard layouts on desktop. On Android phones, on-screen touch controls for one
-  player (steer, gas, brake, fire front, fire rear), hidden when a controller is in use.
+  player (steer, gas, brake, fire front, fire rear, item, drift), hidden when a controller is in use. Drift is RB
+  on a controller and left or right SHIFT on the two keyboard layouts.
 
 ## Look
 
@@ -83,7 +93,13 @@ Some circuits add crosswinds or longer low-gravity jumps.
   slices, so their walls show and they lean away from the middle of the screen as the camera passes, over the
   cars behind them. Side-on landmarks lean about their base, and the sky under the roads in the clouds drifts
   behind them. Most scenery stands close to the track, with grandstands along the start and tyre stacks outside
-  sharp bends. Loose surfaces throw up expanding, lingering clouds behind the cars.
+  sharp bends.
+- Loose surfaces throw up dense, expanding clouds from both rear wheels, coloured by surface and scaled by speed
+  and sideways sliding. The clouds inherit the car's velocity, hang in the air for 1.5 to 3 seconds, and sit above
+  the road but below the cars, so a pack on dirt leaves a wall of dust. Landing a jump on loose ground or hitting a
+  wall hard bursts dust; wrecks throw debris and smoke over the cars. Effects stay chunky and quantised, draw in
+  two batches (dust under the cars, explosions, smoke and debris over them) under a hard cap each, and use their
+  own random stream so race replays stay identical.
 - Art comes from Codex image generation, then a script cuts out, scales down and quantises it to the palette so
   every sprite has the same pixel size. Prompts never name an existing game; they describe our own designs.
 - Sound effects from CC0 sources; music from public-domain or CC-BY tracker modules (credited), or none.

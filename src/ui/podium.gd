@@ -35,9 +35,17 @@ func _draw_screen(size: Vector2) -> void:
 		draw_texture(tex, -tex.get_size() / 2.0)
 		draw_set_transform(Vector2.ZERO)
 		UI.text(self, Vector2(block.position.x - 30, top.y - 48), d.name, UI.S, d.color, HORIZONTAL_ALIGNMENT_CENTER, 150)
-	var y := 284.0
-	for h in Game.humans:
-		var place := st.find(h) + 1
-		centre("%s (%s): %s WITH %d POINTS, %s IN THE BANK" % [h.name, h.label(), UI.ordinal(place), h.points, UI.money(h.money)], y, h.color)
-		y += 13
+	if Game.humans.size() <= 4:
+		var y := 284.0
+		for h in Game.humans:
+			var place := st.find(h) + 1
+			centre("%s (%s): %s WITH %d POINTS, %s IN THE BANK" % [h.name, h.label(), UI.ordinal(place), h.points, UI.money(h.money)], y, h.color)
+			y += 13
+	else:
+		for i in Game.humans.size():
+			var h: Driver = Game.humans[i]
+			var place := st.find(h) + 1
+			var x := 30.0 + (i % 2) * 300.0
+			var y := 280.0 + (i / 2) * 13.0
+			UI.text(self, Vector2(x, y), "%s: %s, %d PTS, %s" % [h.label(), UI.ordinal(place), h.points, UI.money(h.money)], UI.S, h.color, HORIZONTAL_ALIGNMENT_CENTER, 280)
 	centre("PRESS A / ENTER", size.y - 12, UI.DIM)

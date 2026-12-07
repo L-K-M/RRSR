@@ -201,6 +201,84 @@ func test_settings_type_check() -> void:
 	Game.settings = keep
 
 
+func test_eight_humans_join_and_ninth_is_refused() -> void:
+	check(Game.MAX_HUMANS == 8, "maximum is %d, not 8" % Game.MAX_HUMANS)
+	for i in 8:
+		check(Game.join("joy:%d" % i) != null, "player %d could not join" % (i + 1))
+	check(Game.humans.size() == 8, "%d humans joined" % Game.humans.size())
+	check(Game.join("joy:8") == null, "a ninth human joined")
+	var slots := {}
+	for h in Game.humans:
+		check(h.slot >= 0 and h.slot < 8, "player slot %d out of range" % h.slot)
+		slots[h.slot] = true
+	check(slots.size() == 8, "player slots are not unique")
+
+
+func _color_distance(a: Color, b: Color) -> float:
+	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
+
+
+func test_eight_distinct_player_colours() -> void:
+	check(Catalog.PLAYER_COLORS.size() == 8, "%d player colours" % Catalog.PLAYER_COLORS.size())
+	for i in Catalog.PLAYER_COLORS.size():
+		for j in range(i + 1, Catalog.PLAYER_COLORS.size()):
+			check(_color_distance(Catalog.PLAYER_COLORS[i], Catalog.PLAYER_COLORS[j]) > 0.25, "player colours %d and %d too close" % [i + 1, j + 1])
+		for ai in Catalog.AI_COLORS:
+			check(_color_distance(Catalog.PLAYER_COLORS[i], ai) > 0.25, "player colour %d too close to a computer colour" % (i + 1))
+
+
+func test_eight_human_grid_places_every_car_on_road() -> void:
+	for i in 8:
+		_human("joy:%d" % i)
+	Game.start_quick("storm_spire")
+	check(Game.field.size() == 9, "%d cars in an eight-human race" % Game.field.size())
+	check(Game.field.filter(func(d): return not d.human).size() == 1, "eight humans did not get a computer rival")
+	var r := Race.new()
+	r.headless = true
+	add_child(r)
+	r.setup(Game.track_id(), Game.grid_order(), 1)
+	check(r.cars.size() == 9, "%d cars placed" % r.cars.size())
+	for c in r.cars:
+		var margin := r.track.half_width_at(c.offset) - absf(c.lateral) - c.size.x * 0.5
+		check(margin >= 0.0, "%s starts %.1f px beyond the road edge" % [c.driver.name, -margin])
+	var longest := 0.0
+	for id in Cars.ids():
+		longest = maxf(longest, Cars.get_car(id).size.y)
+	check(Track.GRID_ROW_SPACING > longest, "grid rows overlap the longest car")
+	_drop(r)
+
+
+## A full nine-car grid faces along the road at each slot, and even nine of the longest cars do not overlap,
+## on every track. (Every car used to face the start line's heading, so the back rows of the grid pointed
+## across a nearby bend.)
+func test_full_grid_faces_the_road_without_overlaps() -> void:
+	var longest := ""
+	for id in Cars.ids():
+		if longest == "" or Cars.get_car(id).size.y > Cars.get_car(longest).size.y:
+			longest = id
+	for track_id in Catalog.all_tracks():
+		Game.humans.clear()
+		for i in 8:
+			_human("joy:%d" % i)
+		Game.start_quick(track_id)
+		for d in Game.field:
+			d.model = longest
+		var r := Race.new()
+		r.headless = true
+		add_child(r)
+		r.setup(track_id, Game.grid_order(), 1)
+		var boxes: Array[PackedVector2Array] = []
+		for c in r.cars:
+			var off := rad_to_deg(absf(angle_difference(c.rotation, r.track.heading_at(c.offset))))
+			check(off < 12.0, "%s: a grid car starts %.0f degrees off the road" % [track_id, off])
+			var half := c.size * Vector2(0.9, 0.92) * 0.5
+			boxes.append(c.global_transform * PackedVector2Array([-half, Vector2(half.x, -half.y), half, Vector2(-half.x, half.y)]))
+		for i in boxes.size():
+			for j in range(i + 1, boxes.size()):
+				check(Geometry2D.intersect_polygons(boxes[i], boxes[j]).is_empty(), "%s: grid slots %d and %d overlap" % [track_id, i, j])
+		_drop(r)
+
+
 # --- Input --------------------------------------------------------------------
 
 ## A pad that comes back with a new id (or a spare pad) takes over for the player whose pad is gone.
@@ -324,6 +402,61 @@ func test_shots_hit_gates_and_trains() -> void:
 	tr.head = -INF
 	check(not t.blocks_shot(tr.centre - tr.along * 12.0, tr.centre), "no train, but the shot stopped")
 	_drop(r)
+
+
+## The batched particle system keeps a hard cap and drops older particles when it is full.
+func test_particle_cap() -> void:
+	var fx := ParticleFx.new()
+	add_child(fx)
+	for i in ParticleFx.MAX_PARTICLES + 80:
+		fx.spawn(ParticleFx.Kind.PUFF, Vector2(i, 0), Vector2.ZERO, 2.0, 4.0, 12.0, Color.WHITE)
+	check(fx.particles.size() == ParticleFx.MAX_PARTICLES, "particle cap not respected: %d" % fx.particles.size())
+	check(fx.particles[0].pos == Vector2(80, 0), "oldest particle was not dropped first")
+	fx.free()
+
+
+## Dust, smoke and debris are cosmetic: they use their own RNG and must not change a race replay.
+func test_effects_do_not_change_race() -> void:
+	var runs := []
+	var rng_after := []
+	var spawned := 0
+	for enabled in [false, true]:
+		seed(9137)
+		var r := _race("greenfield")
+		r.effects_enabled = enabled
+		r.state = "racing"
+		var c: Car = r.cars[0]
+		var o := r.track.length * 0.335
+		c.place_at(r.track.point_at(o), r.track.heading_at(o))
+		c.velocity = c.forward() * 210.0 + c.forward().orthogonal() * 75.0
+		for step in 300:
+			r.step(1.0 / 60.0)
+		rng_after.append(randf())
+		var snapshot := []
+		for car in r.cars:
+			snapshot.append([car.global_position, car.velocity, car.heading, car.race_distance])
+		runs.append(snapshot)
+		if enabled:
+			spawned = r.particles.particles.size()
+		r.free()
+	check(spawned > 0, "effects enabled, but no particles spawned")
+	check(rng_after[0] == rng_after[1], "effects consumed the race RNG")
+	check(runs[0] == runs[1], "effects changed car positions or velocities")
+
+
+## A hard wall hit puts its dust under the cars with the other dust; only the fragments fly over them.
+func test_wall_hit_dust_stays_under_the_cars() -> void:
+	var r := _race("greenfield")
+	r.effects_enabled = true
+	r.particles.clear()
+	r.particles_air.clear()
+	r.impact(Vector2(100, 100), Vector2.UP, 200.0, "dirt")
+	var air_dust := r.particles_air.particles.filter(func(p): return p.kind == ParticleFx.Kind.PUFF).size()
+	var air_debris := r.particles_air.particles.filter(func(p): return p.kind == ParticleFx.Kind.DEBRIS).size()
+	check(r.particles.particles.size() >= 10, "wall hit threw no dust under the cars")
+	check(air_dust == 0, "wall-hit dust drawn over the cars")
+	check(air_debris >= 3, "wall hit threw no fragments over the cars")
+	r.free()
 
 
 # --- Input and HUD ----------------------------------------------------------------
@@ -547,6 +680,44 @@ func test_side_sections_cover_one_side() -> void:
 			check(mine < other, "%s: inside section on the outside of its bend" % id)
 		t.free()
 	check(count >= 8, "only %d one-sided sections" % count)
+
+
+## Landmarks stand clear of the walls. Set beside their own stretch of road, some landed on a wall on the inside
+## of a tight bend, or in the runoff of another stretch of road close by.
+func test_landmarks_stand_clear_of_the_walls() -> void:
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var marks := _landmarks(t)
+		for mark in marks:
+			check(not t.inside_walls(mark.pos), "%s: landmark inside the walls" % id)
+			var wall := _distance_to_walls(t, mark.pos)
+			check(wall >= 30.0, "%s: landmark %.0f px from a wall" % [id, wall])
+		if str(t.data.get("theme", "")) != "":
+			check(marks.size() >= 15, "%s: only %d landmarks left" % [id, marks.size()])
+		t.free()
+
+
+func _landmarks(t: Track) -> Array:
+	for child in t.get_children():
+		if "landmarks" in child:
+			return child.landmarks
+	return []
+
+
+## Distance from `p` to the nearest wall, measured on the walls' collision polygons.
+func _distance_to_walls(t: Track, p: Vector2) -> float:
+	var best := INF
+	for body in t.get_children():
+		if not body is StaticBody2D:
+			continue
+		for shape in body.get_children():
+			if not shape is CollisionPolygon2D:
+				continue
+			var loop: PackedVector2Array = shape.polygon
+			for k in loop.size():
+				best = minf(best, p.distance_to(Geometry2D.get_closest_point_to_segment(p, loop[k], loop[(k + 1) % loop.size()])))
+	return best
 
 
 ## Rockets stop at the drawn walls all the way round. Checked against the nearest stretch of road instead, they
@@ -983,6 +1154,181 @@ func test_mass_in_collisions() -> void:
 	check(results[0].a_lost < results[1].a_lost, "heavy rammer slowed as much as a light one")
 	check(results[0].b_dmg > results[1].b_dmg and results[0].a_dmg < results[1].a_dmg, "damage not shared by mass: %s" % [results])
 	_drop(r)
+
+
+# --- Drifting --------------------------------------------------------------------
+
+func _drifter(speed: float) -> Car:
+	var c := Car.new()
+	c.velocity = Vector2(0, -speed)
+	c.controls.throttle = 1.0
+	c.controls.drift = true
+	c.controls.steer = 1.0
+	return c
+
+
+func _drive_for(c: Car, secs: float) -> void:
+	for i in int(secs * 60.0):
+		c._drive(1.0 / 60.0)
+
+
+## Holding drift while steering at speed slides the car into the turn; the longer the slide, the higher the
+## spark tier, and letting go cashes the tier in as a boost.
+func test_drift_charges_and_pays_a_boost() -> void:
+	var c := _drifter(220.0)
+	c._drive(1.0 / 60.0)
+	check(c.drift_dir == 1, "no drift to the right when holding drift and steering right at speed")
+	_drive_for(c, 1.6)
+	check(c.drift_tier() == 2, "1.6 s of tight drift should reach tier 2, got %d" % c.drift_tier())
+	check(c.speed() > Car.DRIFT_KEEP_SPEED, "drift bled off too much speed: %.0f" % c.speed())
+	c.controls.drift = false
+	c._drive(1.0 / 60.0)
+	check(c.drift_dir == 0, "drift did not end on release")
+	check(is_equal_approx(c.drift_boost, Car.DRIFT_BOOSTS[1]), "release did not pay the tier 2 boost: %.2f" % c.drift_boost)
+	check(c.drift_boosts == 1, "drift boost not counted")
+	c.free()
+
+
+## A drift released in mid-air still pays on landing, even if the brake goes on before the wheels touch.
+func test_drift_released_in_the_air_pays_on_landing() -> void:
+	var r := _race("greenfield")   # landing needs a car with a track and sprites
+	var c: Car = r.cars[0]
+	c.place_at(c.global_position, 0.0)
+	c.velocity = Vector2(0, -220.0)
+	c.controls.throttle = 1.0
+	c.controls.drift = true
+	c.controls.steer = 1.0
+	_drive_for(c, 1.6)
+	check(c.drift_tier() >= 1, "no spark tier before the jump")
+	c.airborne = 0.2
+	c.controls.drift = false
+	c._drive(1.0 / 60.0)
+	c.controls.brake = 1.0
+	c.controls.throttle = 0.0
+	c.airborne = 1.0 / 60.0
+	c._drive(1.0 / 60.0)
+	c._drive(1.0 / 60.0)
+	check(c.drift_dir == 0 and c.drift_boost > 0.0, "a drift let go in the air paid nothing on landing")
+	_drop(r)
+
+
+## A drift boost earned while a turbo runs waits for the turbo instead of running out under it.
+func test_drift_boost_waits_for_a_turbo() -> void:
+	var c := Car.new()
+	c.boost_timer = 0.5
+	c.drift_boost = 0.45
+	for i in 30:
+		c._count_down(1.0 / 60.0)
+	check(is_equal_approx(c.drift_boost, 0.45), "drift boost ran out under the turbo: %.2f left" % c.drift_boost)
+	for i in 12:
+		c._count_down(1.0 / 60.0)
+	check(c.boost_timer == 0.0 and c.drift_boost < 0.45 and c.drift_boost > 0.0, "drift boost did not follow the turbo")
+	c.free()
+
+
+## Braking, a hard wall hit or a short drift give nothing.
+func test_drift_without_reward() -> void:
+	var c := _drifter(220.0)
+	_drive_for(c, 1.0)
+	c.controls.brake = 1.0
+	c._drive(1.0 / 60.0)
+	check(c.drift_dir == 0 and c.drift_boost == 0.0, "braking out of a drift still paid a boost")
+	c.free()
+	c = _drifter(220.0)
+	_drive_for(c, 1.0)
+	c._hit_wall(-c.velocity.normalized())
+	check(c.drift_dir == 0 and c.drift_boost == 0.0, "hard wall hit kept the drift or paid a boost")
+	c.free()
+	c = _drifter(220.0)
+	_drive_for(c, 0.3)
+	c.controls.drift = false
+	c._drive(1.0 / 60.0)
+	check(c.drift_dir == 0 and c.drift_boost == 0.0, "drift shorter than the first tier paid a boost")
+	c.free()
+
+
+func test_drift_needs_speed_and_steering() -> void:
+	var c := _drifter(60.0)
+	c._drive(1.0 / 60.0)
+	check(c.drift_dir == 0, "drift started at walking pace")
+	c.free()
+	c = _drifter(220.0)
+	c.controls.steer = 0.0
+	c._drive(1.0 / 60.0)
+	check(c.drift_dir == 0, "drift started without steering")
+	c.free()
+
+
+## In a drift the car always turns its own way: steering out widens the arc, steering in tightens it.
+func test_drift_steering_widens_and_tightens() -> void:
+	var turns := []
+	for steer in [-1.0, 1.0]:
+		var c := _drifter(220.0)
+		c._drive(1.0 / 60.0)
+		c.controls.steer = steer
+		var h0 := c.heading
+		_drive_for(c, 0.25)
+		turns.append(c.heading - h0)
+		c.free()
+	check(turns[0] > 0.0, "counter-steering turned the drift the other way")
+	check(turns[1] > turns[0] * 3.0, "steering into the drift does not tighten it enough: %s" % [turns])
+
+
+func test_drift_boost_beats_top_speed() -> void:
+	var plain := Car.new()
+	var boosted := Car.new()
+	for c in [plain, boosted]:
+		c.velocity = Vector2(0, -c.max_speed)
+		c.controls.throttle = 1.0
+	boosted.drift_boost = 1.0
+	_drive_for(plain, 0.5)
+	_drive_for(boosted, 0.5)
+	check(boosted.speed() > plain.speed() * 1.08, "drift boost does not raise the speed")
+	plain.free()
+	boosted.free()
+
+
+## The two keyboard layouts drift on different shift keys.
+func test_drift_shift_keys() -> void:
+	var out := Controls.new()
+	var e := InputEventKey.new()
+	e.physical_keycode = KEY_SHIFT
+	e.keycode = KEY_SHIFT
+	e.location = KEY_LOCATION_RIGHT
+	e.pressed = true
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+	Devices.read("kb_b", out)
+	check(out.drift, "right shift does not drift for the arrow keys layout")
+	Devices.read("kb_a", out)
+	check(not out.drift, "right shift drifts for the WASD layout")
+	e = e.duplicate()
+	e.pressed = false
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+	Devices.read("kb_b", out)
+	check(not out.drift, "drift stuck after releasing shift")
+
+
+func test_touch_drift_button() -> void:
+	var t: CanvasLayer = preload("res://src/race/touch_controls.gd").new()
+	add_child(t)
+	t._layout()
+	var drift: Dictionary = t._buttons.filter(func(b): return b.role == "drift")[0]
+	for b in t._buttons:
+		if b != drift:
+			check(b.pos.distance_to(drift.pos) > b.r + drift.r + 12.0, "DRIFT button crowds %s" % b.role)
+	var e := InputEventScreenTouch.new()
+	e.index = 0
+	e.position = drift.pos
+	e.pressed = true
+	t._input(e)
+	check(Devices.touch.drift, "DRIFT button not held")
+	e.pressed = false
+	t._input(e)
+	check(not Devices.touch.drift, "DRIFT still held after release")
+	t.free()
+	Devices.touch.clear()
 
 
 ## Off-road cars lose less on rough ground, but nothing on ice.

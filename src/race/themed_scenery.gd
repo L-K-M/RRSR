@@ -7,6 +7,10 @@ const UPRIGHT_BASE := {"alps": 28.0, "castle": 35.0, "fantasy": 34.0, "storm": 4
 const MAX_LEAN := 0.45
 const SKY_DEPTH := -500.0   ## the clouds and stars under a road in the sky, which drift behind it
 
+## A landmark stands about 40 px beyond its own wall (70 on the toy tracks). On the inside of a tight bend, or
+## beside another stretch of road, that spot can be nearer a wall, or inside one: no landmark goes there.
+const WALL_CLEARANCE := 30.0
+
 var theme := ""
 var landmarks: Array[Dictionary] = []
 var background: Array[Vector2] = []   ## moon craters on the ground, or clouds and stars far below a sky road
@@ -33,7 +37,10 @@ func setup(track: Track) -> void:
 		var o := track.length * (float(i) + 0.1) / 20.0
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var distance := track.edge_reach(o, side) + (100.0 if theme in ["tiny", "toys"] else 68.0) - track.verge - Track.WALL_GAP
-		landmarks.append({"pos": track.point_at(o) + track.right_at(o) * side * distance, "variant": i % 3})
+		var pos := track.point_at(o) + track.right_at(o) * side * distance
+		if track.inside_walls(pos) or track.near_wall(pos, WALL_CLEARANCE):
+			continue
+		landmarks.append({"pos": pos, "variant": i % 3})
 
 
 ## Only upright landmarks change with the camera; the sky below a road moves with its Elevation level.

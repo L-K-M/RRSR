@@ -39,31 +39,36 @@ func _on_tap(pos: Vector2) -> void:
 
 func _draw_screen(size: Vector2) -> void:
 	title("CUP - JOIN IN" if not Game.quick else "QUICK RACE - JOIN IN")
-	var w := (size.x - 50) / 4.0
-	for i in 4:
-		var r := Rect2(10 + i * (w + 10), 70, w, 170)
+	var cols := 4
+	var gap := 8.0
+	var w := (size.x - 20.0 - gap * (cols - 1)) / cols
+	var hgt := 112.0
+	for i in Game.MAX_HUMANS:
+		var row := i / cols
+		var col := i % cols
+		var r := Rect2(10 + col * (w + gap), 52 + row * (hgt + gap), w, hgt)
 		var h: Driver = null
 		for x in Game.humans:
 			if x.slot == i:
 				h = x
 		panel(r, Catalog.PLAYER_COLORS[i] if h != null else Color.TRANSPARENT)
-		UI.text(self, r.position + Vector2(0, 24), "PLAYER %d" % (i + 1), UI.M, Catalog.PLAYER_COLORS[i] if h != null else UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, w)
+		UI.text(self, r.position + Vector2(0, 20), "PLAYER %d" % (i + 1), UI.M, Catalog.PLAYER_COLORS[i] if h != null else UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, w)
 		if h == null:
 			var blink := int(t * 2.0) % 2 == 0
-			UI.text(self, r.position + Vector2(0, 90), "PRESS A" if blink else "", UI.S, UI.INK, HORIZONTAL_ALIGNMENT_CENTER, w)
-			UI.text(self, r.position + Vector2(0, 104), "SPACE / ENTER", UI.S, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, w)
+			UI.text(self, r.position + Vector2(0, 54), "PRESS A" if blink else "", UI.S, UI.INK, HORIZONTAL_ALIGNMENT_CENTER, w)
+			UI.text(self, r.position + Vector2(0, 68), "SPACE / ENTER", UI.S, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, w)
 			if DisplayServer.is_touchscreen_available():
-				UI.text(self, r.position + Vector2(0, 118), "OR TAP", UI.S, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, w)
+				UI.text(self, r.position + Vector2(0, 82), "OR TAP", UI.S, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, w)
 		else:
 			var tex := Art.painted_car("hatch", h.color)
-			var k := 3.0
-			var sz := tex.get_size() * k
-			draw_set_transform(r.position + Vector2(w / 2.0, 90), 0.0, Vector2(k, k))
+			var k := 2.0
+			draw_set_transform(r.position + Vector2(w / 2.0, 58), 0.0, Vector2(k, k))
 			draw_texture(tex, -tex.get_size() / 2.0)
 			draw_set_transform(Vector2.ZERO)
-			UI.text(self, r.position + Vector2(0, 150), Devices.label(h.device), UI.S, UI.INK, HORIZONTAL_ALIGNMENT_CENTER, w)
-			UI.text(self, r.position + Vector2(0, 164), "B: LEAVE", UI.S, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, w)
+			UI.text(self, r.position + Vector2(0, 92), Devices.label(h.device), UI.S, UI.INK, HORIZONTAL_ALIGNMENT_CENTER, w)
+			UI.text(self, r.position + Vector2(0, 105), "B: LEAVE", UI.S, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, w)
 	if Game.humans.size() > 0:
-		centre("START OR A: GO ON" + ("   (TAP HERE)" if DisplayServer.is_touchscreen_available() else ""), size.y - 40, UI.GOLD)
-	centre("KEYS WASD: W/S GAS BRAKE, A/D STEER, SPACE FIRE, C MINE, V ITEM", size.y - 22, UI.DIM)
-	centre("KEYS ARROWS: L FIRE, K MINE, J ITEM   PADS: RT/A GAS, LT/B BRAKE, X FIRE, LB MINE, Y ITEM", size.y - 10, UI.DIM)
+		centre("START OR A: GO ON" + ("   (TAP HERE)" if DisplayServer.is_touchscreen_available() else ""), size.y - 50, UI.GOLD)
+	centre("WASD: W/S GAS BRAKE, A/D STEER, SPACE FIRE, C MINE, V ITEM, LEFT SHIFT DRIFT", size.y - 34, UI.DIM)
+	centre("ARROWS: UP/DOWN GAS BRAKE, L FIRE, K MINE, J ITEM, RIGHT SHIFT DRIFT", size.y - 22, UI.DIM)
+	centre("PADS: RT/A GAS, LT/B BRAKE, X FIRE, LB MINE, Y ITEM, RB DRIFT", size.y - 10, UI.DIM)
