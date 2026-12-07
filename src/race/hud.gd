@@ -142,10 +142,9 @@ func _on_draw() -> void:
 			UI.text(ci, edge - dir * 14 + Vector2(-6, 3), tag, UI.S, car.driver.color)
 			if car.offscreen_time > 0.0:
 				UI.text(ci, edge - dir * 26 + Vector2(-2, 3), str(maxi(ceili(Race.OFFSCREEN_LIMIT - car.offscreen_time), 0)), UI.S, UI.GOLD)
-	# Player panels in the corners.
-	var corners := [Vector2(4, 4), Vector2(size.x - 124, 4), Vector2(4, size.y - 44), Vector2(size.x - 124, size.y - 44)]
+	# Player panels in the corners. Slots 1-4 keep their original corners; slots 5-8 stack beside them.
 	for car in race.humans:
-		_panel(ci, corners[car.driver.slot], car)
+		_panel(ci, _panel_position(car.driver.slot, size), car)
 	if race.humans.is_empty():
 		UI.text(ci, Vector2(4, 12), "ATTRACT  %s" % race.track.display_name, UI.S, UI.DIM)
 	# Countdown and finish.
@@ -174,6 +173,19 @@ func _on_draw() -> void:
 				col = Color(UI.DIM, 0.4)
 			var label: String = ("> %s <" if i == _pause_index else "%s") % PAUSE_ITEMS[i]
 			UI.text(ci, Vector2(0, size.y / 2.0 - 8 + i * 14), label, UI.S, col, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+
+
+## Corner position for a player slot. Extra slots stack inward without covering the centre of the screen.
+func _panel_position(slot: int, size: Vector2) -> Vector2:
+	var side := slot % 2
+	var rank := slot / 2
+	var top := rank % 2 == 0
+	var extra := rank / 2 == 1
+	var x := 4.0 + side * (size.x - 128.0)
+	var y := 4.0 if top else size.y - 44.0
+	if extra:
+		y += 44.0 if top else -44.0
+	return Vector2(x, y)
 
 
 func _panel(ci: Control, at: Vector2, car: Car) -> void:

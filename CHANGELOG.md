@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Drifting with a charged boost: hold drift (RB, left or right SHIFT, or the DRIFT
+  touch button) through a bend, watch the sparks heat up, and let go for a boost.
+- Dense dust: cars on dirt, sand, grass and snow throw up thick, light clouds
+  that hang behind the pack; landings on loose ground, wall hits and wrecks
+  burst dust, debris and smoke.
+- Up to eight local players can join a race. Every field keeps at least
+  one computer car, and the menus, shop, HUD and podium have compact
+  layouts for five to eight players.
 - Cars can leave the road: the walls stand back from the verge where there is
   room, and the runoff slows every car (off-road cars less). Ten tracks have
   new dirt or sand sections, some only on the inside line of a bend.

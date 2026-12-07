@@ -17,7 +17,8 @@ var humans: Array[Car] = []
 var ai := {}                     ## Car -> AIDriver
 var weapons: Array[Weapon] = []
 var pickups: Node2D
-var fx: Array[Dictionary] = []
+var particles: ParticleFx        ## ground effects under the cars: dust
+var particles_air: ParticleFx    ## over the cars: explosions, smoke, debris
 var camera: RaceCamera
 var hud: Node
 var state := "countdown"         ## countdown, racing, done
@@ -28,10 +29,15 @@ var finish_order: Array[Car] = []
 var end_timer := -1.0
 var headless := false            ## tests: no camera, HUD or scene change
 var attract := false             ## title-screen background: computer cars only, restarts itself
+var effects_enabled := true:
+	set(value):
+		effects_enabled = value
+		if particles != null:
+			particles.active = value
+			particles_air.active = value
 
 var _car_layer: Node2D
 var _weapon_layer: Node2D
-var _fx_layer: Node2D
 
 
 func _ready() -> void:
@@ -54,16 +60,23 @@ func setup(track_id: String, order: Array[Driver], lap_count: int) -> void:
 	world.add_child(pickups)
 	_weapon_layer = Node2D.new()
 	_car_layer = Node2D.new()
-	_fx_layer = Node2D.new()
+	particles = ParticleFx.new()
+	particles_air = ParticleFx.new()
+	particles_air.rng.seed = particles.rng.seed + 1
+	if headless:
+		effects_enabled = false
+	particles.active = effects_enabled
+	particles_air.active = effects_enabled
+	world.add_child(particles)     # after the road, before weapons and cars
 	world.add_child(_weapon_layer)
 	world.add_child(_car_layer)
-	world.add_child(_fx_layer)
+	world.add_child(particles_air)
 	for i in order.size():
 		var d := order[i]
 		var car := Car.new()
 		_car_layer.add_child(car)
 		car.setup(d, track, self)
-		car.place_at(track.grid_slot(i), track.heading_at(0.0))
+		car.place_at(track.grid_slot(i), track.heading_at(track.grid_offset(i)))
 		car.place = i + 1     # grid position until the race starts
 		car.race_distance = car.offset - track.length if car.offset > track.length * 0.5 else car.offset
 		car.wrecked.connect(_on_wrecked)
@@ -262,7 +275,7 @@ func spawn_weapon(car: Car, kind: String) -> void:
 
 
 func explode(pos: Vector2, radius: float, dmg: float, by: Car, spin: bool) -> void:
-	_add_fx("boom", pos, Vector2.ZERO, 0.45, 1.0, 2.2, Color.WHITE)
+	particles_air.explosion(pos)
 	_sound("boom", pos)
 	for car in cars:
 		if not car.active() or car.airborne > 0.0:
@@ -281,58 +294,30 @@ func explode(pos: Vector2, radius: float, dmg: float, by: Car, spin: bool) -> vo
 
 
 func puff(pos: Vector2, c: Color) -> void:
-	if headless or fx.size() > 220:
-		return
-	_add_fx("puff", pos, Vector2(randf_range(-8, 8), randf_range(-8, 8)), 0.5, 0.6, 1.6, c)
+	particles_air.puff(pos, c)
 
 
 func dust(pos: Vector2, forward: Vector2, velocity: Vector2, size: Vector2, surface: String) -> void:
-	if headless or fx.size() >= 218:
-		return
-	var color := Color("d6bd91")
-	if surface in ["snow", "packed_snow"]:
-		color = Color("d9e5e8")
-	elif surface == "grass":
-		color = Color("a89569")
-	color.a = 0.68
-	var side := forward.orthogonal()
-	for sign_side in [-1.0, 1.0]:
-		var origin: Vector2 = pos - forward * size.y * 0.48 + side * size.x * 0.32 * sign_side
-		var drift := velocity * 0.12 - forward * randf_range(14.0, 28.0) + side * randf_range(-20.0, 20.0)
-		_add_fx("puff", origin, drift, randf_range(0.9, 1.2), 1.0, randf_range(3.5, 4.5), color)
+	particles.dust(pos, forward, velocity, size, surface)
 
 
-func _add_fx(tex_name: String, pos: Vector2, vel: Vector2, life: float, s0: float, s1: float, c: Color) -> void:
-	if headless:
-		return
-	var s := Sprite2D.new()
-	s.texture = Art.tex(tex_name)
-	s.position = pos
-	s.modulate = c
-	s.rotation = randf() * TAU
-	var base := (10.0 if tex_name == "puff" else 34.0) / maxf(s.texture.get_size().x, 1.0)
-	s.scale = Vector2.ONE * base * s0
-	_fx_layer.add_child(s)
-	fx.append({"node": s, "vel": vel, "life": life, "max": life, "s0": s0 * base, "s1": s1 * base, "a": c.a})
+func landing(pos: Vector2, velocity: Vector2, surface: String) -> void:
+	particles.landing(pos, velocity, surface)
+
+
+## Wall-hit dust stays under the cars like all dust; the fragments fly over them.
+func impact(pos: Vector2, normal: Vector2, strength: float, surface: String) -> void:
+	particles.impact(pos, normal, strength, surface)
+	particles_air.impact_debris(pos, normal, strength)
 
 
 func _step_fx(dt: float) -> void:
-	for i in range(fx.size() - 1, -1, -1):
-		var f := fx[i]
-		f.life -= dt
-		var s: Sprite2D = f.node
-		if f.life <= 0.0:
-			s.queue_free()
-			fx.remove_at(i)
-			continue
-		var t: float = 1.0 - f.life / f.max
-		s.position += f.vel * dt
-		s.scale = Vector2.ONE * lerpf(f.s0, f.s1, t)
-		s.modulate.a = f.a * (1.0 - t)
+	particles.step(dt)
+	particles_air.step(dt)
 
 
 func _on_wrecked(car: Car, by: Car) -> void:
-	_add_fx("boom", car.global_position, Vector2.ZERO, 0.7, 1.2, 3.0, Color.WHITE)
+	particles_air.wreck(car.global_position, car.velocity)
 	_sound("splash" if car.surface == "gap" else "wreck", car.global_position)
 	if car.driver.human:
 		Devices.rumble(car.driver.device, 0.8, 1.0, 0.6)
@@ -345,6 +330,8 @@ func _on_fired(car: Car, kind: String) -> void:
 		"rocket", "homing": _sound("rocket", car.global_position, -4.0)
 		"mine", "oil": _sound("mine", car.global_position)
 		"boost": _sound("boost", car.global_position, -2.0)
+		"drift": _sound("skid", car.global_position, -8.0)
+		"drift_boost": _sound("boost", car.global_position, -6.0)
 
 
 ## A sound for something in the world: quieter when it happens off screen, silent in tests and attract mode.

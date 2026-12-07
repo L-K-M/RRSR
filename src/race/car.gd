@@ -13,6 +13,26 @@ const AIR_TIME_MAX := 0.9
 const WRECK_TIME := 3.0
 const REVERSE_SPEED := 90.0
 const BRAKE_DECEL := 520.0
+## Drifting: hold the drift control while steering at speed. The car holds a sliding arc in that direction
+## (steering into it tightens the arc, steering out widens it), and the longer the slide, the hotter the
+## sparks. Letting go of the control at a spark tier gives a short boost; braking or slowing ends it for nothing.
+const DRIFT_START_SPEED := 120.0
+const DRIFT_KEEP_SPEED := 85.0
+const DRIFT_START_STEER := 0.35
+const DRIFT_TURN_WIDE := 0.2      ## turn rate, relative to full steering, when steering out of the drift
+const DRIFT_TURN_TIGHT := 1.3     ## … and when steering into it
+const DRIFT_GRIP := 0.8           ## a little sideways slide while drifting
+const DRIFT_CARRY := 0.85         ## share of the turn the car's momentum follows, so a drift keeps its speed
+const DRIFT_TOP := 0.97           ## the slide costs a little top speed; the boost pays it back
+const DRIFT_TIERS: Array[float] = [0.7, 1.5, 2.4]       ## seconds of charge for each spark tier
+const DRIFT_BOOSTS: Array[float] = [0.45, 0.85, 1.3]    ## boost seconds for each tier
+const DRIFT_BOOST_SPEED := 1.2
+const DRIFT_SLIP := 0.38          ## radians the body turns into the slide (drawn only)
+const DRIFT_HOP := 0.12
+const DUST_MIN_SPEED := 45.0
+const DUST_INTERVAL_SLOW := 0.16
+const DUST_INTERVAL_FAST := 0.06
+const IMPACT_FX_SPEED := 110.0
 
 var driver: Driver
 var race: Node            ## Race (untyped to avoid a cycle)
@@ -56,9 +76,16 @@ var hits := 0
 var wrecks_caused := 0
 var wrecks := 0           ## times this car was wrecked
 var offscreen_time := 0.0
+var drift_dir := 0        ## -1 drifting left, 1 drifting right, 0 not drifting
+var drift_charge := 0.0   ## seconds of charge in this drift
+var drift_boost := 0.0    ## seconds of drift boost left
+var drift_boosts := 0     ## drift boosts earned this race
+var hop := 0.0
+var slip := 0.0           ## drawn body angle relative to the heading
 
 var body: Sprite2D
 var shadow: Sprite2D
+var sparks: Node2D
 var smoke_timer := 0.0
 var dust_timer := 0.0
 
@@ -93,6 +120,9 @@ func setup(d: Driver, t: Track, r: Node) -> void:
 	shadow.modulate = Color(0, 0, 0, 0.35)
 	shadow.position = Vector2(2, 3)
 	add_child(shadow)
+	sparks = Node2D.new()
+	sparks.draw.connect(_draw_sparks)
+	add_child(sparks)
 	body = Sprite2D.new()
 	body.texture = shadow.texture
 	body.material = Art.paint_material(d.color)
@@ -114,6 +144,9 @@ func place_at(pos: Vector2, h: float) -> void:
 	velocity = Vector2.ZERO
 	offset = track.offset_of(pos)
 	lateral = track.lateral_of(pos, offset)
+	drift_dir = 0
+	drift_charge = 0.0
+	drift_boost = 0.0
 
 
 func forward() -> Vector2:
@@ -129,9 +162,7 @@ func active() -> bool:
 
 
 func step(dt: float) -> void:
-	fire_cooldown = maxf(0.0, fire_cooldown - dt)
-	boost_timer = maxf(0.0, boost_timer - dt)
-	spin_timer = maxf(0.0, spin_timer - dt)
+	_count_down(dt)
 	if wreck_timer > 0.0:
 		wreck_timer -= dt
 		if wreck_timer <= 0.0:
@@ -148,12 +179,25 @@ func step(dt: float) -> void:
 	_prev.copy_from(controls)
 
 
+## Per-step timers. A drift boost earned during a turbo waits for the turbo to run out: the turbo's speed wins
+## while both are on, so counting both down together would waste the drift boost.
+func _count_down(dt: float) -> void:
+	fire_cooldown = maxf(0.0, fire_cooldown - dt)
+	boost_timer = maxf(0.0, boost_timer - dt)
+	if boost_timer <= 0.0:
+		drift_boost = maxf(0.0, drift_boost - dt)
+	hop = maxf(0.0, hop - dt)
+	spin_timer = maxf(0.0, spin_timer - dt)
+
+
 func _drive(dt: float) -> void:
 	var c := controls
 	var s := surface_handling()
 	var top: float = max_speed * s.speed * (1.0 - 0.3 * clampf((damage - 40.0) / 60.0, 0.0, 1.0))
 	if boost_timer > 0.0:
 		top *= 1.35
+	elif drift_boost > 0.0:
+		top *= DRIFT_BOOST_SPEED
 	var fwd := forward()
 	var vf := velocity.dot(fwd)
 	if airborne > 0.0:
@@ -161,6 +205,9 @@ func _drive(dt: float) -> void:
 		if airborne <= 0.0:
 			_land()
 		return
+	_update_drift(dt, vf)
+	if drift_dir != 0:
+		top *= DRIFT_TOP
 	# Steering: needs speed, reverses when going backwards, a bit slower at full speed.
 	var steer := c.steer
 	if spin_timer > 0.0:
@@ -168,16 +215,22 @@ func _drive(dt: float) -> void:
 	var grip_now: float = grip * s.grip
 	var speed_k := clampf(absf(vf) / 70.0, 0.0, 1.0) * lerpf(1.0, 0.8, clampf(absf(vf) / max_speed, 0.0, 1.0))
 	var turn := steer * steer_rate * speed_k * (1.0 if vf >= -5.0 else -1.0)
+	if drift_dir != 0:
+		var into := (c.steer * drift_dir + 1.0) * 0.5
+		turn = drift_dir * steer_rate * speed_k * lerpf(DRIFT_TURN_WIDE, DRIFT_TURN_TIGHT, into)
+		grip_now *= DRIFT_GRIP
 	if spin_timer > 0.0:
 		turn = 9.0
 	heading = wrapf(heading + turn * dt, -PI, PI)
+	if drift_dir != 0:
+		velocity = velocity.rotated(turn * dt * DRIFT_CARRY)
 	fwd = forward()
 	var right := fwd.orthogonal() * -1.0
 	vf = velocity.dot(fwd)
 	var vl := velocity.dot(right)
 	# Engine, brakes, drag.
 	var gas := c.throttle
-	if boost_timer > 0.0:
+	if boost_timer > 0.0 or drift_boost > 0.0:
 		gas = 1.0
 	if c.brake > 0.05 and vf > 8.0:
 		vf = move_toward(vf, 0.0, BRAKE_DECEL * c.brake * dt)
@@ -186,7 +239,7 @@ func _drive(dt: float) -> void:
 	elif gas > 0.01:
 		var target := top * gas
 		if vf < target:
-			var a := accel * (1.6 if boost_timer > 0.0 else 1.0)
+			var a := accel * (1.6 if boost_timer > 0.0 or drift_boost > 0.0 else 1.0)
 			vf = move_toward(vf, target, a * (1.0 - 0.55 * clampf(vf / top, 0.0, 1.0)) * dt)
 		else:
 			vf = move_toward(vf, target, s.drag * dt)
@@ -201,6 +254,56 @@ func _drive(dt: float) -> void:
 		var wind := float(track.data.get("crosswind", 0.0))
 		if wind != 0.0:
 			velocity += track.tangent_at(offset).orthogonal() * sin(track.time * 1.3) * wind * dt
+
+
+## Start, charge, cash in or drop a drift. Called each tick on the ground, before steering.
+func _update_drift(dt: float, vf: float) -> void:
+	var c := controls
+	if drift_dir == 0:
+		if c.drift and absf(c.steer) >= DRIFT_START_STEER and vf >= DRIFT_START_SPEED and c.brake < 0.05 \
+				and spin_timer <= 0.0 and not finished:
+			drift_dir = 1 if c.steer > 0.0 else -1
+			drift_charge = 0.0
+			hop = DRIFT_HOP
+			fired.emit(self, "drift")
+		return
+	if spin_timer > 0.0 or finished:
+		end_drift(false)
+		return
+	# A release counts before the brake: a drift let go in the air is settled on landing, and braking for the
+	# landing must not cancel it.
+	if not c.drift:
+		end_drift(true)
+		return
+	if c.brake >= 0.05 or vf < DRIFT_KEEP_SPEED:
+		end_drift(false)
+		return
+	# Steering into the slide charges faster; loose ground charges slower.
+	var into := (c.steer * drift_dir + 1.0) * 0.5
+	var rough: bool = Track.SURFACES.get(surface, Track.SURFACES.asphalt).get("rough", false)
+	drift_charge += dt * lerpf(0.6, 1.25, into) * (0.6 if rough else 1.0)
+
+
+## The spark tier reached in this drift: 0 (none yet) to 3.
+func drift_tier() -> int:
+	var tier := 0
+	for t in DRIFT_TIERS:
+		if drift_charge >= t:
+			tier += 1
+	return tier
+
+
+## Stop drifting; with `cash_in`, a reached spark tier turns into a boost.
+func end_drift(cash_in: bool) -> void:
+	if drift_dir == 0:
+		return
+	var tier := drift_tier()
+	drift_dir = 0
+	drift_charge = 0.0
+	if cash_in and tier > 0:
+		drift_boost = maxf(drift_boost, DRIFT_BOOSTS[tier - 1])
+		drift_boosts += 1
+		fired.emit(self, "drift_boost")
 
 
 ## The surface under the car as this car feels it: off-road cars lose less on rough ground. Off the track (in the
@@ -260,8 +363,11 @@ func _hit_wall(n: Vector2) -> void:
 	velocity *= 0.92
 	var impact := -vn
 	if impact > 70.0:
+		end_drift(false)
 		take_damage((impact - 70.0) * 0.09, null)
 		bumped.emit(self, impact)
+	if impact > IMPACT_FX_SPEED and race != null:
+		race.impact(global_position, n, impact, surface)
 	# Glancing hits turn the car along the wall a little.
 	var along := n.orthogonal()
 	if along.dot(forward()) < 0.0:
@@ -311,6 +417,7 @@ func take_damage(amount: float, by: Car) -> void:
 
 func _wreck() -> void:
 	wrecks += 1
+	end_drift(false)
 	wreck_timer = WRECK_TIME
 	airborne = 0.0
 	velocity = Vector2.ZERO
@@ -380,6 +487,9 @@ func _land() -> void:
 	body.scale = shadow.scale
 	if track.is_gap(offset, lateral):
 		_splash()
+		return
+	if race != null:
+		race.landing(global_position, velocity, track.surface_at(global_position, offset, lateral))
 
 
 func _splash() -> void:
@@ -435,6 +545,27 @@ func _fire(kind: String) -> void:
 	fired.emit(self, kind)
 
 
+## Sparks from the rear wheels while drifting, in the colour of the tier reached: a few grey flecks while
+## charging, then yellow, orange and finally a hot blue-white.
+func _draw_sparks() -> void:
+	if drift_dir == 0 or airborne > 0.0:
+		return
+	var colours := [Color(0.85, 0.85, 0.8, 0.6), Color("ffe25a"), Color("ff7b2a"), Color("8fe8ff")]
+	var tier := drift_tier()
+	var col: Color = colours[tier]
+	var count := 2 + tier * 2
+	var frame := Engine.get_physics_frames()
+	for side in [-1.0, 1.0]:
+		var wheel := Vector2(side * size.x * 0.42, size.y * 0.42)
+		for i in count:
+			var h := float(hash(frame * 31 + i * 7 + int(side)) % 1000) / 1000.0
+			var dir := Vector2(side * lerpf(0.1, 0.9, h) - drift_dir * 0.4, 1.0).normalized()
+			var reach := lerpf(3.0, 6.0 + tier * 2.0, fposmod(h * 7.3, 1.0))
+			sparks.draw_line(wheel, wheel + dir * reach, col, 1.0 if tier < 2 else 2.0)
+			if tier > 0:
+				sparks.draw_rect(Rect2(wheel + dir * (reach + 1.0), Vector2.ONE), col.lightened(0.6))
+
+
 func _update_visuals(dt: float) -> void:
 	if airborne > 0.0:
 		var t := 1.0 - airborne / air_total
@@ -443,11 +574,19 @@ func _update_visuals(dt: float) -> void:
 		shadow.position = Vector2(2, 3) + Vector2(6, 9) * lift
 	else:
 		shadow.position = Vector2(2, 3)
-	if airborne <= 0.0 and surface in ["dirt", "sand", "grass", "snow", "packed_snow"] and velocity.length() > 45.0:
+		body.scale = shadow.scale * (1.0 + 0.6 * hop)
+	slip = move_toward(slip, DRIFT_SLIP * drift_dir, dt * 3.0)
+	body.rotation = slip
+	shadow.rotation = slip
+	sparks.rotation = slip
+	sparks.queue_redraw()
+	if airborne <= 0.0 and ParticleFx.loose(surface) and velocity.length() > DUST_MIN_SPEED:
 		dust_timer -= dt
 		if dust_timer <= 0.0:
-			dust_timer = lerpf(0.12, 0.065, clampf(velocity.length() / max_speed, 0.0, 1.0))
-			race.dust(global_position, forward(), velocity, size, surface)
+			var fwd := forward()
+			var intensity := ParticleFx.dust_intensity(fwd, velocity)
+			dust_timer = lerpf(DUST_INTERVAL_SLOW, DUST_INTERVAL_FAST, intensity)
+			race.dust(global_position, fwd, velocity, size, surface)
 	else:
 		dust_timer = 0.0
 	if damage > 60.0:

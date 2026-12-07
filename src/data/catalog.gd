@@ -27,8 +27,8 @@ const LICENCE_PRICE := 5000
 const START_MONEY := 1500
 const START_AMMO := {"rocket": 4, "mine": 3, "homing": 0, "oil": 0, "boost": 1}
 
-const PRIZES := [2200, 1500, 1050, 750, 520, 360, 240, 150]
-const POINTS := [10, 8, 6, 5, 4, 3, 2, 1]
+const PRIZES := [2200, 1500, 1050, 750, 520, 360, 240, 150, 100]
+const POINTS := [10, 8, 6, 5, 4, 3, 2, 1, 0]
 const FASTEST_LAP_BONUS := 400   ## times the series prize factor
 const MOST_HITS_BONUS := 300     ## most rivals wrecked, no bonus on a tie
 
@@ -49,8 +49,12 @@ static func all_tracks() -> Array:
 	return tracks
 const DEFAULT_CAR := "doorstop"
 
-const PLAYER_COLORS := [Color("d8323c"), Color("2f6fe0"), Color("f2c230"), Color("3cb34a")]
-const AI_COLORS := [Color("f08a24"), Color("8e44c8"), Color("2ec4c4"), Color("e8e8e8"), Color("e85aa8"), Color("6b6b6b"), Color("8a5a2b"), Color("b0e040")]
+const PLAYER_COLORS := [
+	Color("ff3030"), Color("3060ff"), Color("ffcc22"), Color("30c050"),
+	Color("9930ff"), Color("20c8d8"), Color("e84090"), Color("f0f0e8"),
+]
+## Muted computer colours: the saturated player colours above stay recognizable beside them.
+const AI_COLORS := [Color("b85c18"), Color("a88628"), Color("667828"), Color("3c7860"), Color("397078"), Color("8a5570"), Color("6f4630"), Color("606878"), Color("35415f")]
 const AI_NAMES := [
 	"DASH MERCER", "ROSA QUILL", "OTTO KLANK", "VIC VORTEX", "JUNO BLAZE", "HANK PISTON",
 	"MIKA RALLO", "TESS TORQUE", "BRUNO GASKET", "LOLA SPROCKET", "IKE THROTTLE", "NINA VOLT",

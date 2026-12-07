@@ -8,6 +8,7 @@ var brake := 0.0        ## 0 … 1 (reverses when stopped)
 var fire_front := false
 var fire_rear := false
 var item := false       ## turbo / oil, whatever the car carries
+var drift := false      ## held: slide through the bend and charge a short boost
 
 
 func clear() -> void:
@@ -17,6 +18,7 @@ func clear() -> void:
 	fire_front = false
 	fire_rear = false
 	item = false
+	drift = false
 
 
 func copy_from(o: Controls) -> void:
@@ -26,3 +28,4 @@ func copy_from(o: Controls) -> void:
 	fire_front = o.fire_front
 	fire_rear = o.fire_rear
 	item = o.item
+	drift = o.drift

@@ -1,16 +1,21 @@
 # RRSR: plan and status
 
-**RRSR: Radical Ramming Speed Racing** is an original top-down combat racer for one to four players on one shared,
+**RRSR: Radical Ramming Speed Racing** is an original top-down combat racer for one to eight players on one shared,
 zooming screen. It is inspired by the gameplay loop of early-1990s home-computer racers, but nothing in it comes
 from an existing game: no names, characters, tracks, graphics, sounds or music. Keep it that way. DESIGN.md is the
 specification, README.md covers controls and builds, and this file tracks the work.
 
 ## Current work (2026-12-06)
 
+- Up to eight local humans can join one race; menus, HUD, shop, grid and colours support the larger field.
 - Four cups of four distinct races replace the three qualifying series. Every racer remains in the cup through
   all four rounds. Quick Race exposes all 16 tracks in pages.
 - Tracks now have smooth width profiles used by the road, walls, surfaces, hazards and AI. The new worlds use
   original code-drawn scenery; some have crosswinds, longer jumps, oversized props or miniature scenery.
+- Drifting with a charged boost (hold drift through a bend, sparks show three tiers, let go to boost). Computer
+  drivers in the later three cups drift too. Not yet tuned by hand on real controllers or touch.
+- Loose surfaces now raise dense batched dust clouds with surface colours, landing and impact bursts, wreck
+  debris and smoke, an 800-particle cap per layer, and regression tests for replay determinism.
 - Cars can leave the road into a runoff before the walls, at a speed penalty. Ten tracks have one or two unpaved
   sections: across the whole road, or only on the inside line of a bend.
 - The 2026-12-05 notes below are historical and describe the earlier three-track build.
@@ -27,7 +32,7 @@ Done and verified:
     and off-road stats; a garage collection (20 to start, more won on the podium of season races, a prize car
     for the series champion) saved in `user://garage.cfg`; a car pick before each season or quick race; the
     shop sells any garage car with a trade-in; GARAGE on the title screen.
-  - Computer drivers, rockets, homing missiles, mines and oil. Up to four humans on keyboards (two layouts),
+  - Computer drivers, rockets, homing missiles, mines and oil. Up to eight humans on keyboards (two layouts),
     gamepads or touch.
   - A shared camera that zooms to fit everyone; laggards off screen for 3 s respawn next to the pack.
   - Auto-pause when a joined controller disconnects. Android Back acts as back/pause, never quit.

@@ -16,6 +16,8 @@ const KB_B := {
 	"item": [KEY_J, KEY_SLASH], "accept": [KEY_ENTER, KEY_KP_ENTER, KEY_L], "back": [KEY_BACKSPACE, KEY_K],
 	"start": [KEY_P], "pause": [KEY_P, KEY_ESCAPE],
 }
+## Drift sits on a shift key: the left one for the WASD layout, the right one for the arrow layout.
+const DRIFT_SHIFT := {"kb_a": KEY_LOCATION_LEFT, "kb_b": KEY_LOCATION_RIGHT}
 const MENU_ACTIONS := ["left", "right", "up", "down", "accept", "back", "start", "pause"]
 const DEADZONE := 0.18
 
@@ -28,11 +30,25 @@ var touch_active := false       ## a finger touched the screen recently
 var _injected := {}             ## device -> {action: frames left}: Android Back and other one-shot presses
 var _prev := {}                 ## device -> {action: bool}
 var _now := {}
+var _shift_down := {}           ## KeyLocation -> bool; Input alone cannot tell left from right shift
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	process_priority = -100     # poll before everyone else this frame
+
+
+func _input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key == null or key.physical_keycode != KEY_SHIFT or key.echo:
+		return
+	var where := key.location if key.location != KEY_LOCATION_UNSPECIFIED else KEY_LOCATION_LEFT
+	_shift_down[where] = key.pressed
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_shift_down.clear()
 
 
 func _process(_dt: float) -> void:
@@ -108,6 +124,7 @@ func read(device: String, out: Controls) -> void:
 		out.fire_front = _keys(m.fire_front)
 		out.fire_rear = _keys(m.fire_rear)
 		out.item = _keys(m.item)
+		out.drift = _shift_down.get(DRIFT_SHIFT[device], false) and Input.is_physical_key_pressed(KEY_SHIFT)
 	elif device.begins_with("joy:"):
 		var id := int(device.substr(4))
 		var x := Input.get_joy_axis(id, JOY_AXIS_LEFT_X)
@@ -119,7 +136,8 @@ func read(device: String, out: Controls) -> void:
 		var lt := Input.get_joy_axis(id, JOY_AXIS_TRIGGER_LEFT)
 		out.throttle = maxf(rt if rt > 0.08 else 0.0, 1.0 if Input.is_joy_button_pressed(id, JOY_BUTTON_A) else 0.0)
 		out.brake = maxf(lt if lt > 0.08 else 0.0, 1.0 if Input.is_joy_button_pressed(id, JOY_BUTTON_B) else 0.0)
-		out.fire_front = Input.is_joy_button_pressed(id, JOY_BUTTON_X) or Input.is_joy_button_pressed(id, JOY_BUTTON_RIGHT_SHOULDER)
+		out.fire_front = Input.is_joy_button_pressed(id, JOY_BUTTON_X)
+		out.drift = Input.is_joy_button_pressed(id, JOY_BUTTON_RIGHT_SHOULDER)
 		out.fire_rear = Input.is_joy_button_pressed(id, JOY_BUTTON_LEFT_SHOULDER)
 		out.item = Input.is_joy_button_pressed(id, JOY_BUTTON_Y)
 	elif device == "touch":
