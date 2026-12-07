@@ -607,7 +607,7 @@ func test_dirt_sections_cover_the_road() -> void:
 		var section: Dictionary = t.sections[0]
 		var reach := t.edge_reach(section.from, 1.0)
 		var frac := t.half_width_at(section.from) * 0.5 / reach
-		var edge := t._section_edges(section, frac, 1.0)
+		var edge := t.section_edges(section, frac, 1.0)
 		var before_lat := t.edge_reach(edge.x - 1, 1.0) * frac
 		var after_lat := t.edge_reach(edge.x + 1, 1.0) * frac
 		var before: Vector2 = t.point_at(edge.x - 1) + t.right_at(edge.x - 1) * before_lat
@@ -2024,6 +2024,115 @@ func _on_other_road(t: Track, p: Vector2, own: float) -> bool:
 		if t.point_at(other).distance_to(p) < t.half_width_at(other) + t.verge:
 			return true
 	return false
+
+
+# --- Where surfaces meet ----------------------------------------------------------
+
+## The look of where surfaces meet comes from the track's own random stream: building a track again lays exactly
+## the same pieces, and a track with unpaved stretches gets plenty.
+func test_surface_dressing_is_the_same_every_build() -> void:
+	var a := Track.new()
+	a.build(Track.load_file("red_mesa"))
+	var b := Track.new()
+	b.build(Track.load_file("red_mesa"))
+	check(a.dressing.pieces > 500, "red_mesa's stretches got only %d pieces of dressing" % a.dressing.pieces)
+	check(a.dressing.pieces == b.dressing.pieces,
+		"the dressing changed between builds: %d pieces, then %d" % [a.dressing.pieces, b.dressing.pieces])
+	var ma := a.dressing.get_children()
+	var mb := b.dressing.get_children()
+	check(ma.size() == mb.size(), "the dressing has %d layers, then %d" % [ma.size(), mb.size()])
+	for i in mini(ma.size(), mb.size()):
+		var va: PackedVector2Array = (ma[i] as MeshInstance2D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var vb: PackedVector2Array = (mb[i] as MeshInstance2D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		check(va == vb, "layer %d of the dressing changed between builds" % i)
+	a.free()
+	b.free()
+
+
+## Nothing laid where surfaces meet covers a boost pad, which must stay plain to see.
+func test_surface_dressing_keeps_off_boost_pads() -> void:
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var on := 0
+		for layer in t.dressing.get_children():
+			for v: Vector2 in (layer as MeshInstance2D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				if t.pad_at(v, 0):
+					on += 1
+		check(on == 0, "%s: %d corners of the dressing lie on a boost pad" % [id, on])
+		t.free()
+
+
+## The dressing stays inside the walls: up to half the drawn wall's width past its planned line lies under the
+## wall, but a clump beyond that would lie outside the circuit.
+func test_surface_dressing_stays_inside_the_walls() -> void:
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var out := 0
+		for v in _dressing_corners(t):
+			if not t.inside_walls(v, -Track.WALL_WIDTH / 2.0):
+				out += 1
+		check(out == 0, "%s: %d corners of the dressing lie outside the walls" % [id, out])
+		t.free()
+
+
+## Nor does it lie on the water of a gap.
+func test_surface_dressing_keeps_off_the_water() -> void:
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var wet := 0
+		for g: Dictionary in t.gaps:
+			var mid: float = (g.from + g.to) / 2.0
+			for v in _dressing_corners(t):
+				if v.distance_to(t.point_at(mid)) > 200.0:
+					continue
+				var o := t.offset_near(v, mid)
+				var lat := t.lateral_of(v, o)
+				if o >= g.from and o <= g.to and absf(lat) <= t.half_width_at(o) + t.verge + Track.GAP_WATER:
+					wet += 1
+		check(wet == 0, "%s: %d corners of the dressing lie on the water of a gap" % [id, wet])
+		t.free()
+
+
+func _dressing_corners(t: Track) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for layer in t.dressing.get_children():
+		out.append_array((layer as MeshInstance2D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+	return out
+
+
+## A patch from the track file has a ragged outline, and cars drive on the patch exactly where it is drawn: just
+## inside the outline is the patch, just outside it is whatever the patch lies on.
+func test_patches_are_driven_as_drawn() -> void:
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var fixed := t.patches.filter(func(p: Dictionary) -> bool: return p.ttl < 0.0)
+		for p: Dictionary in fixed:
+			if fixed.any(func(q: Dictionary) -> bool: return q != p and q.pos.distance_to(p.pos) < (q.radius + p.radius) * 1.2):
+				continue   # overlapping patches: one covers the other
+			var wrong := 0
+			for k in 24:
+				var angle := TAU * k / 24.0
+				var reach := t.patch_reach(p, angle)
+				var inside: Vector2 = p.pos + Vector2.from_angle(angle) * (reach - 1.5)
+				var outside: Vector2 = p.pos + Vector2.from_angle(angle) * (reach + 1.5)
+				var i := t.patches.find(p)
+				t.patches.remove_at(i)
+				var under := _surface_here(t, outside)
+				t.patches.insert(i, p)
+				if _surface_here(t, inside) != p.surface or _surface_here(t, outside) != under:
+					wrong += 1
+			check(wrong == 0, "%s: the %s patch at %s is driven on differently from its outline in %d of 24 directions"
+				% [id, p.surface, p.pos.round(), wrong])
+		t.free()
+
+
+func _surface_here(t: Track, pos: Vector2) -> String:
+	var o := t.offset_of(pos)
+	return t.surface_at(pos, o, t.lateral_of(pos, o), 0)
 
 
 # --- Quitting -------------------------------------------------------------------

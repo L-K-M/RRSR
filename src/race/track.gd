@@ -25,6 +25,7 @@ const WALL_SLOPE := 0.7         ## how quickly a wall may swing in or out along 
 const WALL_CELL_BUFFER := 24.0  ## a wall stays this much nearer its own road than any other part of the track
 const WALL_GRID_CELL := 64.0    ## cell size of the grid that finds the wall segments near a shot or a landmark
 const WALL_WIDTH := 8.0         ## the drawn wall line
+const GAP_WATER := 6.0          ## how far past the verge the water of a gap is drawn
 const FEATURE_GUARD := 70.0     ## walls hug the verge this far around gaps, gates and level crossings
 const SIDE_SECTION_GROW := 0.25  ## a one-sided section grows to full cover over this share of its length
 ## Scenery. Shapes and heights (a share of the prop's size) for props that stand up; the rest lie flat.
@@ -52,6 +53,7 @@ const OFF_TRACK_SPEED := 0.62
 const OFF_TRACK_SPEED_OFFROAD := 0.8
 const OFF_TRACK_DRAG := 130.0
 const OFF_TRACK_DRAG_OFFROAD := 70.0
+const PATCH_RAG := 0.135         ## the most a ragged patch outline strays from its radius, as a share of it
 ## rough: off-road cars (Car.offroad) lose less speed and grip there.
 const SURFACES := {
 	"asphalt": {"grip": 1.0, "drag": 40.0, "speed": 1.0},
@@ -105,6 +107,8 @@ var pad_hits := 0                    ## times a car drove onto a pad (tests)
 var elevation: Elevation            ## scenery at a height, in perspective about the camera
 var scenery: Node2D                 ## the world's landmarks (themed_scenery.gd)
 var props: Array[Dictionary] = []   ## placed decoration: {kind, pos, size, height, turn}
+var ground_look := {}               ## how the ground is drawn: {texture (null for a plain colour), tint, scale}
+var dressing: SurfaceDressing       ## where the surfaces meet (surface_dressing.gd)
 var _largest_prop := 0.0            ## while placing decoration: the biggest prop so far
 
 var _patch_layer: Node2D
@@ -180,6 +184,10 @@ func build(d: Dictionary) -> void:
 	_patch_layer = Node2D.new()
 	add_child(_patch_layer)
 	_build_patches()
+	# Over the unpaved stretches and patches it dresses, under the oil dropped during the race.
+	dressing = SurfaceDressing.new()
+	dressing.build(self)
+	_patch_layer.add_child(dressing)
 	_build_walls()
 	_build_pads(1)   # on the bridge decks, which _build_walls lays
 	_build_start()
@@ -481,7 +489,13 @@ func surface_at(pos: Vector2, o: float, lat: float, level := 0) -> String:
 	if is_gap(o, lat):
 		return "gap"
 	for p in patches:
-		if p.level == level and pos.distance_squared_to(p.pos) < p.radius * p.radius:
+		if p.level != level:
+			continue
+		var d2 := pos.distance_squared_to(p.pos)
+		if d2 >= p.radius * p.radius * (1.0 + PATCH_RAG) * (1.0 + PATCH_RAG):
+			continue
+		var reach := patch_reach(p, (pos - p.pos).angle())
+		if d2 < reach * reach:
 			return p.surface
 	if level > 0:
 		return road_surface
@@ -512,7 +526,7 @@ func section_at(o: float, lat: float) -> String:
 			if lat * section.side >= side_section_inner(section, o):
 				return section.surface
 			continue
-		var edge := _section_edges(section, lat, reach)
+		var edge := section_edges(section, lat, reach)
 		if _in_span(o, edge.x, edge.y):
 			return section.surface
 	return ""
@@ -593,7 +607,7 @@ func near_wall(pos: Vector2, radius: float) -> bool:
 	return false
 
 
-func _section_edges(section: Dictionary, lateral: float, corridor_width := -1.0) -> Vector2:
+func section_edges(section: Dictionary, lateral: float, corridor_width := -1.0) -> Vector2:
 	# A skewed, uneven boundary lets the unpaved surface spill into the verge.
 	var width := corridor_width if corridor_width > 0.0 else half_width + verge
 	var across := clampf(lateral / width, -1.0, 1.0)
@@ -738,6 +752,21 @@ func _signed_gap(a: float, b: float) -> float:
 func _in_span(o: float, a: float, b: float) -> bool:
 	var d := fposmod(o - a, length)
 	return d <= b - a
+
+
+## How far a patch reaches from its centre towards `angle`. A patch from the track file has a ragged outline,
+## the same for the cars on it as for the drawing; oil dropped during the race stays round.
+func patch_reach(p: Dictionary, angle: float) -> float:
+	if p.ttl >= 0.0:
+		return p.radius
+	var s: float = p.pos.x * 0.031 + p.pos.y * 0.017
+	return p.radius * (1.0 + 0.07 * sin(3.0 * angle + s) + 0.04 * sin(7.0 * angle + 2.1 * s)
+		+ 0.025 * sin(13.0 * angle + 3.7 * s))
+
+
+## The colour the road texture is drawn in: a cold blue-grey under the night and storm skies.
+func road_tint() -> Color:
+	return Color("a0c5d8") if data.get("theme", "") in ["sci_fi", "moon", "storm"] else Color.WHITE
 
 
 ## A temporary surface patch (oil) on `level`: oil dropped on a bridge stays on the deck.
@@ -976,26 +1005,25 @@ func _runs(points: PackedVector2Array, keep: Array[bool]) -> Array[Dictionary]:
 
 
 func _build_ground() -> void:
+	var theme: String = data.get("theme", "")
+	var palettes := {"heaven": Color("a7d8f5"), "hell": Color("8e382b"), "fantasy": Color("af7bc9"),
+		"tiny": Color("dfbb8e"), "toys": Color("d9b788"), "clockwork": Color("b2916c"),
+		"sci_fi": Color("313b76"), "moon": Color("788399"), "storm": Color("6b6d9a"), "harbor": Color("e2aa7d")}
+	ground_look = {"texture": Art.tex("concrete" if theme == "toys" else ground_surface),
+		"tint": palettes.get(theme, Color.WHITE),
+		"scale": 2.4 if theme in ["tiny", "toys"] else (0.4 if theme == "giant" else 1.0)}
 	var g := Polygon2D.new()
 	# Much bigger than the circuit so a zoomed-out camera never sees past the edge of the world.
 	var r := bounds.grow(1600.0)
 	g.polygon = PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
-	g.texture = Art.tex(ground_surface)
-	if data.get("theme", "") == "toys":
-		g.texture = Art.tex("concrete")
-	g.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-	if data.get("theme", "") in ["tiny", "toys"]:
-		g.texture_scale = Vector2.ONE * 2.4
-	elif data.get("theme", "") == "giant":
-		g.texture_scale = Vector2.ONE * 0.4
-	var palettes := {"heaven": Color("a7d8f5"), "hell": Color("8e382b"), "fantasy": Color("af7bc9"),
-		"tiny": Color("dfbb8e"), "toys": Color("d9b788"), "clockwork": Color("b2916c"),
-		"sci_fi": Color("313b76"), "moon": Color("788399"), "storm": Color("6b6d9a"), "harbor": Color("e2aa7d")}
-	g.modulate = palettes.get(data.get("theme", ""), Color.WHITE)
-	if data.get("theme", "") in ["heaven", "sci_fi", "moon"]:
-		g.texture = null
-		g.modulate = Color.WHITE
-		g.color = Color("8fc5eb") if data.theme == "heaven" else (Color("697587") if data.theme == "moon" else Color("11152f"))
+	if theme in ["heaven", "sci_fi", "moon"]:
+		ground_look.texture = null
+		g.color = Color("8fc5eb") if theme == "heaven" else (Color("697587") if theme == "moon" else Color("11152f"))
+	else:
+		g.texture = ground_look.texture
+		g.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+		g.texture_scale = Vector2.ONE * ground_look.scale
+		g.modulate = ground_look.tint
 	add_child(g)
 
 
@@ -1036,8 +1064,7 @@ func _build_road() -> void:
 		l.append(centre[i] + normals[i] * width)
 		r.append(centre[i] - normals[i] * width)
 	var road := _textured_strip(l, r, Art.tex(road_surface))
-	if data.get("theme", "") in ["sci_fi", "moon", "storm"]:
-		road.modulate = Color("a0c5d8")
+	road.modulate = road_tint()
 	add_child(road)
 	for c in crossings:
 		_build_box_junction(c)
@@ -1055,7 +1082,7 @@ func _build_road() -> void:
 						unpaved = true
 						break
 					continue
-				var edge := _section_edges(section, side * width, edge_reach(o, side))
+				var edge := section_edges(section, side * width, edge_reach(o, side))
 				if _in_span(o, edge.x - STEP, edge.y + STEP):
 					unpaved = true
 					break
@@ -1547,7 +1574,7 @@ func _build_features() -> void:
 		var r := PackedVector2Array()
 		var o: float = g.from
 		while o <= g.to + 0.1:
-			var w := half_width_at(o) + verge + 6.0
+			var w := half_width_at(o) + verge + GAP_WATER
 			var c := point_at(o)
 			var t := tangent_at(o)
 			var n := Vector2(-t.y, t.x)
@@ -1569,8 +1596,8 @@ func _build_patches() -> void:
 			var right := PackedVector2Array()
 			var a := lerpf(-1.0, 1.0, float(band) / 12.0)
 			var b := lerpf(-1.0, 1.0, float(band + 1) / 12.0)
-			var edge_a := _section_edges(section, a, 1.0)
-			var edge_b := _section_edges(section, b, 1.0)
+			var edge_a := section_edges(section, a, 1.0)
+			var edge_b := section_edges(section, b, 1.0)
 			for i in count + 1:
 				var t := float(i) / count
 				var oa := lerpf(edge_a.x, edge_a.y, t)
@@ -1581,8 +1608,9 @@ func _build_patches() -> void:
 	for p in patches:
 		var poly := Polygon2D.new()
 		var pts := PackedVector2Array()
-		for i in 20:
-			pts.append(p.pos + Vector2.from_angle(TAU * i / 20.0) * p.radius)
+		for i in 48:
+			var angle := TAU * i / 48.0
+			pts.append(p.pos + Vector2.from_angle(angle) * patch_reach(p, angle))
 		poly.polygon = pts
 		poly.texture = Art.tex(p.surface)
 		poly.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
