@@ -7,6 +7,10 @@ extends Node2D
 ## The centre line may cross itself (a figure of eight). Where it does, the walls and kerbs of each stretch are
 ## cut so both roads stay open, and cars follow their own stretch with offset_near() instead of the global
 ## closest point, which would jump to the other road in the middle of the crossing.
+##
+## A bridge feature raises a stretch of road to level 1. Where a bridge passes over the other road of a crossing
+## the roads do not meet (an overpass): each level has its own walls and car collision layer, the deck is drawn
+## over the road below, and weapons, explosions and oil only touch cars on their own level.
 
 const STEP := 8.0
 ## How far along the road offset_near() looks from the previous offset; far less than the loop of any crossing.
@@ -84,6 +88,9 @@ var gaps: Array[Dictionary] = []       ## {from, to}
 var gates: Array[Dictionary] = []    ## {at, open, closed, phase, shut, body, shape, bar, lights}
 var trains: Array[Dictionary] = []   ## {at, period, phase, speed, cars, reach, head, node, lights, hit}
 var crossings: Array[Dictionary] = []  ## {pos, a, b, busy_a, busy_b, lamps}: the centre line passes `pos` at offsets a < b
+var bridges: Array[Dictionary] = []   ## {from, to, rail_segments}: raised road (level 1)
+var overpasses: Array[Dictionary] = []  ## {pos, a, b, upper}: crossings where a bridge passes over the other road
+var _rail_segments := PackedVector2Array()   ## pairs of points: every bridge rail, which only bridge shots meet
 var cars: Array = []                 ## set by the race; trains need to know who is on the crossing
 var time := 0.0
 var train_hits := 0                  ## for tests
@@ -132,7 +139,8 @@ func build(d: Dictionary) -> void:
 			var po := float(p.at) * length
 			var t := tangent_at(po)
 			pos = point_at(po) + Vector2(-t.y, t.x) * float(p.get("lat", 0))
-		patches.append({"surface": p.surface, "pos": pos, "radius": float(p.radius), "ttl": -1.0})
+		# Surface patches from the data file lie on the ground (level 0).
+		patches.append({"surface": p.surface, "pos": pos, "radius": float(p.radius), "ttl": -1.0, "level": 0})
 	for f in d.get("features", []):
 		var o: float = float(f.at) * length + float(f.get("skip", 0))
 		match f.type:
@@ -146,6 +154,9 @@ func build(d: Dictionary) -> void:
 			"train":
 				trains.append({"at": o, "period": float(f.get("period", 9.0)), "phase": float(f.get("phase", 0.0)),
 					"speed": float(f.get("speed", 260.0)), "cars": int(f.get("cars", 3)), "head": -INF, "hit": {}})
+			"bridge":
+				bridges.append({"from": o, "to": o + float(f.get("len", 400))})
+	_split_overpasses()
 	_compute_walls()
 	_build_ground()
 	elevation = Elevation.new()
@@ -230,6 +241,19 @@ func _find_crossings() -> void:
 				crossings.append({"pos": p, "a": (i + centre[i].distance_to(p) / step) * step,
 					"b": (j + centre[j].distance_to(p) / step) * step, "busy_a": false, "busy_b": false, "lamps": []})
 	crossings.sort_custom(func(c1: Dictionary, c2: Dictionary) -> bool: return c1.a < c2.a)
+
+
+## Crossings where exactly one pass is on a bridge are overpasses, not crossings: the roads never meet there.
+func _split_overpasses() -> void:
+	for c in crossings.duplicate():
+		var la := level_at(c.a)
+		var lb := level_at(c.b)
+		if la == lb:
+			if la > 0:
+				push_error("%s: two bridges cross at %s; treated as a crossing on the bridge level" % [id, c.pos])
+			continue
+		crossings.erase(c)
+		overpasses.append({"pos": c.pos, "a": c.a, "b": c.b, "upper": c.a if la > 0 else c.b})
 
 
 ## The widest the road gets anywhere on the lap.
@@ -324,6 +348,23 @@ func offset_near(pos: Vector2, hint: float) -> float:
 	return fposmod(best, length)
 
 
+## 1 on a bridge, 0 on the ground.
+func level_at(o: float) -> int:
+	for b in bridges:
+		if _in_span(o, b.from, b.to):
+			return 1
+	return 0
+
+
+## Is offset `o` close enough to an overpass that the other road passes over or under it?
+func near_overpass(o: float) -> bool:
+	var reach := _crossing_reach()
+	for ov in overpasses:
+		if absf(_signed_gap(o, ov.a)) < reach or absf(_signed_gap(o, ov.b)) < reach:
+			return true
+	return false
+
+
 ## Is offset `o` close enough to a crossing that a car there might be on (or turn onto) the other road?
 func near_crossing(o: float) -> bool:
 	var reach := _crossing_reach()
@@ -360,13 +401,16 @@ func lateral_of(pos: Vector2, o: float) -> float:
 	return (pos - c).dot(right)
 
 
-func surface_at(pos: Vector2, o: float, lat: float) -> String:
+## The surface at `pos` for a car on `level` (1 on a bridge deck, which is paved from rail to rail).
+func surface_at(pos: Vector2, o: float, lat: float, level := 0) -> String:
 	# Gaps first: an oil slick dropped over the water must not bridge it.
 	if is_gap(o, lat):
 		return "gap"
 	for p in patches:
-		if pos.distance_squared_to(p.pos) < p.radius * p.radius:
+		if p.level == level and pos.distance_squared_to(p.pos) < p.radius * p.radius:
 			return p.surface
+	if level > 0:
+		return road_surface
 	# Off this stretch but maybe on the other road of a crossing.
 	var at := _stretch_at(pos, o, lat)
 	o = at.x
@@ -583,8 +627,14 @@ func respawn_clear(o: float) -> bool:
 	return true
 
 
-## Does a shot moving from `a` to `b` hit a wall, a closed gate or a train?
-func blocks_shot(a: Vector2, b: Vector2) -> bool:
+## Does a shot moving from `a` to `b` on `level` hit a wall, a closed gate or a train? On a bridge only its rails
+## are in the way; on the ground the rails pass overhead.
+func blocks_shot(a: Vector2, b: Vector2, level := 0) -> bool:
+	if level > 0:
+		for i in range(0, _rail_segments.size(), 2):
+			if Geometry2D.segment_intersects_segment(a, b, _rail_segments[i], _rail_segments[i + 1]) != null:
+				return true
+		return false
 	if _crosses_wall(a, b):
 		return true
 	for g in gates:
@@ -616,9 +666,11 @@ func _in_span(o: float, a: float, b: float) -> bool:
 	return d <= b - a
 
 
-func add_patch(surface: String, pos: Vector2, radius: float, ttl: float) -> void:
-	var p := {"surface": surface, "pos": pos, "radius": radius, "ttl": ttl}
+## A temporary surface patch (oil) on `level`: oil dropped on a bridge stays on the deck.
+func add_patch(surface: String, pos: Vector2, radius: float, ttl: float, level := 0) -> void:
+	var p := {"surface": surface, "pos": pos, "radius": radius, "ttl": ttl, "level": level}
 	var s := Sprite2D.new()
+	s.z_index = DECK_Z + 1 if level > 0 else 0
 	s.texture = Art.tex("oil")
 	s.position = pos
 	s.rotation = randf() * TAU
@@ -722,6 +774,8 @@ func _offset_loop(side: float, margin: float, prune := true) -> PackedVector2Arr
 ## Where the walls go. Each wall stands `runoff` beyond the verge, except:
 ## - around gaps, gates and level crossings it hugs the verge, so nobody drives round them, and around the
 ##   crossings of the road with itself, where it opens for the other road (see _wall_runs);
+## - along a bridge there is none: the bridge has its own rails, and near its ends the wall hugs the verge so the
+##   rails meet it;
 ## - on the inside of tight bends it stays short of the bend's centre;
 ## - near another part of the track it stops short of the half-way line, so a car never gets closer to the
 ##   other road's centre line than to its own and lap counting cannot jump across.
@@ -747,6 +801,8 @@ func _compute_walls() -> void:
 	for c in crossings:
 		for at in [c.a, c.b]:
 			guards.append(Vector2(at - clear - FEATURE_GUARD, at + clear + FEATURE_GUARD))
+	for b in bridges:
+		guards.append(Vector2(b.from - FEATURE_GUARD, b.to + FEATURE_GUARD))
 	var least := verge + WALL_GAP
 	wall_margins = []
 	for side in [1.0, -1.0]:
@@ -805,8 +861,8 @@ func _wall_room(i: int, side: float, w: float, most: float, grid: Dictionary, ce
 	return best - w
 
 
-## A wall as runs of points ({points, closed}): one closed loop, or, on a track that crosses itself, open runs
-## that stop a little inside the other road's verge, so the corners of the crossing close up.
+## A ground wall as runs of points ({points, closed}): one closed loop, or open runs that stop a little inside
+## the other road's verge at a crossing, so its corners close up, and along bridges, which have their own rails.
 func _wall_runs(side: float) -> Array[Dictionary]:
 	var n := centre.size()
 	var m: PackedFloat32Array = wall_margins[0 if side > 0.0 else 1]
@@ -817,7 +873,7 @@ func _wall_runs(side: float) -> Array[Dictionary]:
 	for i in n:
 		var o := float(i) * length / n
 		points[i] = centre[i] + normals[i] * side * (half_width_at(o) + m[i])
-		keep[i] = crossings.is_empty() or not _near_other_road(points[i], o, verge - 2.0)
+		keep[i] = level_at(o) == 0 and (crossings.is_empty() or not _near_other_road(points[i], o, verge - 2.0))
 	return _runs(points, keep)
 
 
@@ -1013,6 +1069,90 @@ func _build_walls() -> void:
 			w.texture = null
 			w.default_color = Color("4666a4")
 		add_child(w)
+	for b in bridges:
+		_build_bridge(b)
+
+
+## Drawn above ground cars (z 0) and the scenery standing over them, below cars on the bridge (DECK_Z + 1).
+const DECK_Z := 5
+## Over this distance at each end the rails close in from the wall line to the deck edge.
+const BRIDGE_TAPER := 70.0
+const BRIDGE_RAIL := 8.0       ## rails this far outside the road edge, mid-span
+
+
+## Distance of the bridge rails from the centre line at offset `o` of bridge `b`.
+func bridge_rail(b: Dictionary, o: float) -> float:
+	var into := minf(fposmod(o - b.from, length), fposmod(b.to - o, length))
+	var k := smoothstep(0.0, BRIDGE_TAPER, into)
+	var w := half_width_at(o)
+	return lerpf(w + verge + WALL_GAP, w + BRIDGE_RAIL, k)
+
+
+## Deck (concrete with the road on it), its shadow on the ground, and rails that only bridge cars hit.
+func _build_bridge(b: Dictionary) -> void:
+	var span: float = fposmod(b.to - b.from, length)
+	var deck_l := PackedVector2Array()
+	var deck_r := PackedVector2Array()
+	var road_l := PackedVector2Array()
+	var road_r := PackedVector2Array()
+	var rails := [PackedVector2Array(), PackedVector2Array()]
+	var d := -STEP
+	while d <= span + STEP + 0.1:
+		var o: float = b.from + d
+		var c := point_at(o)
+		var n := right_at(o)
+		var w := half_width_at(o)
+		var rail := bridge_rail(b, clampf(d, 0.0, span) + b.from)
+		deck_l.append(c + n * (rail + 4.0))
+		deck_r.append(c - n * (rail + 4.0))
+		road_l.append(c + n * w)
+		road_r.append(c - n * w)
+		rails[0].append(c + n * rail)
+		rails[1].append(c - n * rail)
+		d += 4.0
+	var shadow := _textured_strip(deck_l, deck_r, Art.tex("concrete"), false)
+	shadow.position = Vector2(8, 12)
+	shadow.modulate = Color(0, 0, 0, 0.45)
+	shadow.z_index = DECK_Z - 1
+	add_child(shadow)
+	var deck := _textured_strip(deck_l, deck_r, Art.tex("concrete"), false)
+	deck.modulate = Color(0.72, 0.76, 0.86)
+	deck.z_index = DECK_Z
+	add_child(deck)
+	var road := _textured_strip(road_l, road_r, Art.tex(road_surface), false)
+	road.z_index = DECK_Z
+	add_child(road)
+	for edge in [deck_l, deck_r]:
+		var e := Line2D.new()
+		e.points = edge
+		e.width = 3.0
+		e.default_color = Color("23232b")
+		e.z_index = DECK_Z
+		add_child(e)
+	var body := StaticBody2D.new()
+	body.collision_layer = 1 << (Car.BRIDGE_WALL_LAYER - 1)
+	body.collision_mask = 0
+	add_child(body)
+	var segs := PackedVector2Array()
+	for pts in rails:
+		for i in pts.size() - 1:
+			segs.append(pts[i])
+			segs.append(pts[i + 1])
+		var w := Line2D.new()
+		w.points = pts
+		w.width = 6.0
+		w.texture = Art.tex(data.get("wall", "tyrewall"))
+		w.texture_mode = Line2D.LINE_TEXTURE_TILE
+		w.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+		w.z_index = DECK_Z
+		add_child(w)
+	b["rail_segments"] = segs
+	_rail_segments.append_array(segs)
+	var shape := ConcavePolygonShape2D.new()
+	shape.segments = segs
+	var cs := CollisionShape2D.new()
+	cs.shape = shape
+	body.add_child(cs)
 
 
 ## Files a wall's segments in a grid so that blocks_shot and near_wall test only the nearby ones.

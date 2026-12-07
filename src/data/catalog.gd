@@ -43,7 +43,7 @@ const SERIES := [
 
 
 ## Circuits raced only in a quick race: each cup is a set of four tracks in themed worlds.
-const QUICK_RACE_TRACKS := ["scissor_junction"]
+const QUICK_RACE_TRACKS := ["scissor_junction", "pretzel_flyover"]
 
 
 ## Every circuit: the cups' in order, then the quick-race-only ones.

@@ -21,6 +21,10 @@
   lamps flash when traffic is coming on the other road, and cars keep to their
   own road through it. New quick-race circuit: Scissor Junction, a lopsided
   figure of eight.
+- Bridges: a raised stretch of road can pass over the track. Cars above and
+  below do not collide, the deck hides the cars under it, and weapons, blasts,
+  dust and oil stay on their level. New quick-race circuit: Pretzel Flyover, a
+  three-lobed knot with a flyover and two crossings.
 - docs/TRACK_DESIGN.md: research on what makes races and tracks fun, and the
   plan for track features.
 - `scripts/build.sh` finds Godot outside PATH (`GODOT_BIN`, `/Applications/Godot*.app`)

@@ -19,6 +19,8 @@ var weapons: Array[Weapon] = []
 var pickups: Node2D
 var particles: ParticleFx        ## ground effects under the cars: dust
 var particles_air: ParticleFx    ## over the cars: explosions, smoke, debris
+var particles_deck: ParticleFx      ## the same two for a bridge deck: over the deck, under the cars on it,
+var particles_deck_air: ParticleFx  ## and over them
 var camera: RaceCamera
 var hud: Node
 var state := "countdown"         ## countdown, racing, done
@@ -33,8 +35,8 @@ var effects_enabled := true:
 	set(value):
 		effects_enabled = value
 		if particles != null:
-			particles.active = value
-			particles_air.active = value
+			for fx in [particles, particles_air, particles_deck, particles_deck_air]:
+				fx.active = value
 
 var _car_layer: Node2D
 var _weapon_layer: Node2D
@@ -63,14 +65,22 @@ func setup(track_id: String, order: Array[Driver], lap_count: int) -> void:
 	particles = ParticleFx.new()
 	particles_air = ParticleFx.new()
 	particles_air.rng.seed = particles.rng.seed + 1
+	particles_deck = ParticleFx.new()
+	particles_deck.rng.seed = particles.rng.seed + 2
+	particles_deck.z_index = Track.DECK_Z
+	particles_deck_air = ParticleFx.new()
+	particles_deck_air.rng.seed = particles.rng.seed + 3
+	particles_deck_air.z_index = Track.DECK_Z + 2
 	if headless:
 		effects_enabled = false
-	particles.active = effects_enabled
-	particles_air.active = effects_enabled
+	for fx in [particles, particles_air, particles_deck, particles_deck_air]:
+		fx.active = effects_enabled
 	world.add_child(particles)     # after the road, before weapons and cars
 	world.add_child(_weapon_layer)
 	world.add_child(_car_layer)
 	world.add_child(particles_air)
+	world.add_child(particles_deck)       # after the track, so over its deck at the same z
+	world.add_child(particles_deck_air)
 	for i in order.size():
 		var d := order[i]
 		var car := Car.new()
@@ -266,7 +276,7 @@ func _on_pickup(car: Car, item: String) -> void:
 
 func spawn_weapon(car: Car, kind: String) -> void:
 	if kind == "oil":
-		track.add_patch("oil", car.global_position - car.forward() * (car.size.y * 0.5 + 16.0), 15.0, 14.0)
+		track.add_patch("oil", car.global_position - car.forward() * (car.size.y * 0.5 + 16.0), 15.0, 14.0, car.level)
 		return
 	var w := Weapon.new()
 	_weapon_layer.add_child(w)
@@ -274,11 +284,12 @@ func spawn_weapon(car: Car, kind: String) -> void:
 	weapons.append(w)
 
 
-func explode(pos: Vector2, radius: float, dmg: float, by: Car, spin: bool) -> void:
-	particles_air.explosion(pos)
+## Only cars on `level` are hurt: a blast on a bridge does not reach the road below, nor the other way round.
+func explode(pos: Vector2, radius: float, dmg: float, by: Car, spin: bool, level := 0) -> void:
+	_fx(level, true).explosion(pos)
 	_sound("boom", pos)
 	for car in cars:
-		if not car.active() or car.airborne > 0.0:
+		if not car.active() or car.airborne > 0.0 or car.level != level:
 			continue
 		var d := car.global_position.distance_to(pos)
 		if d > radius + car.size.x * 0.5:
@@ -293,31 +304,38 @@ func explode(pos: Vector2, radius: float, dmg: float, by: Car, spin: bool) -> vo
 			Devices.rumble(car.driver.device, 0.5, 0.9 * k, 0.3)
 
 
-func puff(pos: Vector2, c: Color) -> void:
-	particles_air.puff(pos, c)
+## The effects layer for `level` (1 on a bridge deck): under the cars there, or over them (`air`).
+func _fx(level: int, air: bool) -> ParticleFx:
+	if level > 0:
+		return particles_deck_air if air else particles_deck
+	return particles_air if air else particles
 
 
-func dust(pos: Vector2, forward: Vector2, velocity: Vector2, size: Vector2, surface: String) -> void:
-	particles.dust(pos, forward, velocity, size, surface)
+func puff(pos: Vector2, c: Color, level := 0) -> void:
+	_fx(level, true).puff(pos, c)
 
 
-func landing(pos: Vector2, velocity: Vector2, surface: String) -> void:
-	particles.landing(pos, velocity, surface)
+func dust(pos: Vector2, forward: Vector2, velocity: Vector2, size: Vector2, surface: String, level := 0) -> void:
+	_fx(level, false).dust(pos, forward, velocity, size, surface)
+
+
+func landing(pos: Vector2, velocity: Vector2, surface: String, level := 0) -> void:
+	_fx(level, false).landing(pos, velocity, surface)
 
 
 ## Wall-hit dust stays under the cars like all dust; the fragments fly over them.
-func impact(pos: Vector2, normal: Vector2, strength: float, surface: String) -> void:
-	particles.impact(pos, normal, strength, surface)
-	particles_air.impact_debris(pos, normal, strength)
+func impact(pos: Vector2, normal: Vector2, strength: float, surface: String, level := 0) -> void:
+	_fx(level, false).impact(pos, normal, strength, surface)
+	_fx(level, true).impact_debris(pos, normal, strength)
 
 
 func _step_fx(dt: float) -> void:
-	particles.step(dt)
-	particles_air.step(dt)
+	for fx in [particles, particles_air, particles_deck, particles_deck_air]:
+		fx.step(dt)
 
 
 func _on_wrecked(car: Car, by: Car) -> void:
-	particles_air.wreck(car.global_position, car.velocity)
+	_fx(car.level, true).wreck(car.global_position, car.velocity)
 	_sound("splash" if car.surface == "gap" else "wreck", car.global_position)
 	if car.driver.human:
 		Devices.rumble(car.driver.device, 0.8, 1.0, 0.6)

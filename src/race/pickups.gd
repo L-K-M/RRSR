@@ -5,6 +5,7 @@ signal collected(car: Car, item: String)
 
 const RESPAWN := 8.0
 const ITEMS := ["rocket", "mine", "homing", "oil", "boost"]
+const BRIDGE_CLEARANCE := 40.0   ## how far beacons keep from the ends of a bridge deck: a car length
 var boxes: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
 var _time := 0.0
@@ -13,10 +14,29 @@ var _time := 0.0
 func setup(track: Track) -> void:
 	_rng.seed = 11819
 	for fraction in [0.18, 0.38, 0.78]:
-		var offset: float = track.length * fraction
+		var offset := _on_the_ground(track, track.length * fraction)
 		var side := track.tangent_at(offset).orthogonal()
 		for lane in [-0.6, 0.0, 0.6]:
 			boxes.append({"pos": track.point_at(offset) + side * track.half_width_at(offset) * lane, "cooldown": 0.0, "inside": {}})
+
+
+## Beacons stand on the ground, clear of where a bridge passes over the road: one on a deck would be drawn under
+## it, and one below an overpass could be reached from above. A group that would stand there moves on down the road.
+func _on_the_ground(track: Track, offset: float) -> float:
+	var step := 16.0
+	for i in int(track.length / step):
+		if _on_ground_at(track, offset):
+			return offset
+		offset = fposmod(offset + step, track.length)
+	push_error("%s: no stretch of road on the ground for a supply beacon" % track.id)
+	return offset
+
+
+func _on_ground_at(track: Track, offset: float) -> bool:
+	for d in [-BRIDGE_CLEARANCE, 0.0, BRIDGE_CLEARANCE]:
+		if track.level_at(fposmod(offset + d, track.length)) > 0:
+			return false
+	return not track.near_overpass(offset)
 
 
 func tick(dt: float, cars: Array) -> void:

@@ -9,6 +9,9 @@ signal bumped(car: Car, strength: float)
 
 const WALL_LAYER := 1
 const CAR_LAYER := 2
+## Cars on a bridge (level 1) only meet the bridge rails and each other, never the road below.
+const BRIDGE_WALL_LAYER := 3
+const BRIDGE_CAR_LAYER := 4
 const AIR_TIME_MAX := 0.9
 const WRECK_TIME := 3.0
 const REVERSE_SPEED := 90.0
@@ -64,6 +67,7 @@ var finished := false
 var finish_time := 0.0
 var place := 0
 var airborne := 0.0
+var level := 0            ## 0 on the ground, 1 on a bridge (Track.level_at)
 var air_total := 0.0
 var wreck_timer := 0.0
 var boost_timer := 0.0
@@ -107,8 +111,7 @@ func setup(d: Driver, t: Track, r: Node) -> void:
 	if not d.human:
 		max_speed *= d.skill
 		accel *= lerpf(0.9, 1.0, d.skill)
-	collision_layer = 1 << (CAR_LAYER - 1)
-	collision_mask = (1 << (WALL_LAYER - 1)) | (1 << (CAR_LAYER - 1))
+	_set_layers()
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	var shape := CollisionShape2D.new()
 	var rect := RectangleShape2D.new()
@@ -149,6 +152,25 @@ func place_at(pos: Vector2, h: float, o := NAN) -> void:
 	drift_dir = 0
 	drift_charge = 0.0
 	drift_boost = 0.0
+	level = track.level_at(offset)
+	_set_layers()
+
+
+## Collision layers for the car's state and level: wrecked cars touch nothing, cars in the air only walls
+## (cars on the ground pass under them), others walls and cars of their own level.
+func _set_layers() -> void:
+	var wall := BRIDGE_WALL_LAYER if level > 0 else WALL_LAYER
+	var cars := BRIDGE_CAR_LAYER if level > 0 else CAR_LAYER
+	if wreck_timer > 0.0:
+		collision_layer = 0
+		collision_mask = 0
+	elif airborne > 0.0:
+		collision_layer = 0
+		collision_mask = 1 << (wall - 1)
+	else:
+		collision_layer = 1 << (cars - 1)
+		collision_mask = (1 << (wall - 1)) | (1 << (cars - 1))
+	z_index = Track.DECK_Z + 1 if level > 0 else 0
 
 
 func forward() -> Vector2:
@@ -369,7 +391,7 @@ func _hit_wall(n: Vector2) -> void:
 		take_damage((impact - 70.0) * 0.09, null)
 		bumped.emit(self, impact)
 	if impact > IMPACT_FX_SPEED and race != null:
-		race.impact(global_position, n, impact, surface)
+		race.impact(global_position, n, impact, surface, level)
 	# Glancing hits turn the car along the wall a little.
 	var along := n.orthogonal()
 	if along.dot(forward()) < 0.0:
@@ -423,8 +445,7 @@ func _wreck() -> void:
 	wreck_timer = WRECK_TIME
 	airborne = 0.0
 	velocity = Vector2.ZERO
-	collision_layer = 0
-	collision_mask = 0
+	_set_layers()
 	body.modulate = Color(0.25, 0.25, 0.25)
 	if last_hit_by != null:
 		last_hit_by.wrecks_caused += 1
@@ -438,8 +459,7 @@ func _respawn() -> void:
 	race_distance += _unwrap(offset - old)
 	damage = 45.0
 	last_hit_by = null
-	collision_layer = 1 << (CAR_LAYER - 1)
-	collision_mask = (1 << (WALL_LAYER - 1)) | (1 << (CAR_LAYER - 1))
+	_set_layers()
 	body.modulate = Color.WHITE
 	body.scale = shadow.scale
 
@@ -457,9 +477,7 @@ func respawn_behind(target: Car, gap: float) -> bool:
 	lap_timed = false
 	airborne = 0.0
 	body.scale = shadow.scale
-	if active():
-		collision_layer = 1 << (CAR_LAYER - 1)
-		collision_mask = (1 << (WALL_LAYER - 1)) | (1 << (CAR_LAYER - 1))
+	_set_layers()
 	return true
 
 
@@ -477,21 +495,18 @@ func launch(strength: float) -> void:
 	var jump_scale := clampf(float(track.data.get("jump_scale", 1.0)), 0.5, 1.5) if track != null else 1.0
 	air_total = clampf(strength / 420.0, 0.35, AIR_TIME_MAX) * jump_scale
 	airborne = air_total
-	# In the air: off the car layer both ways, so cars on the ground pass under it.
-	collision_layer = 0
-	collision_mask = 1 << (WALL_LAYER - 1)
+	_set_layers()
 
 
 func _land() -> void:
 	airborne = 0.0
-	collision_layer = 1 << (CAR_LAYER - 1)
-	collision_mask = (1 << (WALL_LAYER - 1)) | (1 << (CAR_LAYER - 1))
+	_set_layers()
 	body.scale = shadow.scale
 	if track.is_gap(offset, lateral):
 		_splash()
 		return
 	if race != null:
-		race.landing(global_position, velocity, track.surface_at(global_position, offset, lateral))
+		race.landing(global_position, velocity, track.surface_at(global_position, offset, lateral, level), level)
 
 
 func _splash() -> void:
@@ -514,9 +529,13 @@ func _track_progress() -> void:
 	race_distance += _unwrap(o - offset)
 	offset = o
 	lateral = lat
+	var lv := track.level_at(offset)
+	if lv != level:
+		level = lv
+		_set_layers()
 	if airborne <= 0.0:
-		surface = track.surface_at(global_position, offset, lateral)
-		off_track = track.off_track(offset, lateral, global_position)
+		surface = track.surface_at(global_position, offset, lateral, level)
+		off_track = level == 0 and track.off_track(offset, lateral, global_position)
 		if surface == "gap":
 			_splash()
 			return
@@ -599,11 +618,11 @@ func _update_visuals(dt: float) -> void:
 			var fwd := forward()
 			var intensity := ParticleFx.dust_intensity(fwd, velocity)
 			dust_timer = lerpf(DUST_INTERVAL_SLOW, DUST_INTERVAL_FAST, intensity)
-			race.dust(global_position, fwd, velocity, size, surface)
+			race.dust(global_position, fwd, velocity, size, surface, level)
 	else:
 		dust_timer = 0.0
 	if damage > 60.0:
 		smoke_timer -= dt
 		if smoke_timer <= 0.0:
 			smoke_timer = lerpf(0.25, 0.06, (damage - 60.0) / 40.0)
-			race.puff(global_position - forward() * size.y * 0.4, Color(0.3, 0.3, 0.3, 0.8))
+			race.puff(global_position - forward() * size.y * 0.4, Color(0.3, 0.3, 0.3, 0.8), level)

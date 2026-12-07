@@ -71,8 +71,13 @@ The centre line may cross itself. The builder finds each crossing, opens the wal
 paints a yellow box and puts a warning lamp on each approach that flashes when cars are coming on the other road.
 Around a crossing the walls hug the verge, so its corners close up. Cars follow their own stretch of road through
 a crossing; a car that turns onto the other road follows that one, and the switch adds no race distance. Scissor
-Junction, a lopsided figure of eight, is raced in quick races. docs/TRACK_DESIGN.md explains why tracks are built
-this way and what comes next.
+Junction, a lopsided figure of eight, is raced in quick races.
+A bridge feature (`{"type": "bridge", "at": …, "len": …}`) raises a stretch of road to level 1. Where it passes over
+another part of the track the roads do not meet: cars on the bridge collide only with its rails and with each other,
+cars below drive under the deck (which hides them), and rockets, mines, blasts, dust and oil stay on their own level;
+a rocket fired on a bridge comes back to the ground past its end. Along a bridge the ground walls give way to its
+rails, and around its ends they hug the verge. Pretzel Flyover, a three-lobed knot with a flyover and two crossings,
+is raced in quick races. docs/TRACK_DESIGN.md explains why tracks are built this way and what comes next.
 Worlds include the beach, Alps, heaven, hell, fantasy, oversized and miniaturized scenery, and a neon skyway.
 Some circuits add crosswinds or longer low-gravity jumps.
 
