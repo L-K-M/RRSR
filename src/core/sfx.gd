@@ -4,7 +4,7 @@ extends Node
 const NAMES := ["engine", "skid", "rocket", "boom", "wreck", "mine", "bump", "beep", "go", "move", "select",
 	"buy", "error", "splash", "boost", "fanfare"]
 const POOL := 10
-const QUIT_WAIT_USEC := 500_000   ## longest the game waits at exit for the audio thread
+const QUIT_WAIT_USEC := 500_000   ## about the longest the game waits for the audio thread at exit
 const MIX_STEP_FRAMES := 512      ## the audio server mixes in steps of this many frames (its buffer_size)
 
 var _streams := {}
@@ -42,8 +42,10 @@ func _exit_tree() -> void:
 	if AudioServer.get_time_since_last_mix() * 1_000_000.0 > QUIT_WAIT_USEC:
 		return   # the audio thread is not mixing: waiting would not help
 	# The driver asks for sound in batches of its own size, and a mix step runs only once the frames of the last
-	# step are used up, so a batch can pass without one. Count frames instead: once the batches begun since the
-	# stop have covered a step's worth of sound, a step has run after the stop.
+	# step are used up, so a batch can pass without one. Wait instead until the batches begun since the stop span
+	# a step's worth of time. That takes at least two of them, and two batches of the drivers' usual sizes (441
+	# frames or more) use up a step. Smaller batches, from an output latency set below about 5 ms, can fall short
+	# if the audio thread stalls between them; the warning then comes back, nothing worse.
 	var step_usec := MIX_STEP_FRAMES * 1_000_000.0 / AudioServer.get_mix_rate()
 	var first := -1.0
 	while Time.get_ticks_usec() - stopped < QUIT_WAIT_USEC:
