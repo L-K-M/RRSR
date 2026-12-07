@@ -24,7 +24,9 @@
  ],
  "features": [
   {"type": "ramp", "at": 0.3},
-  {"type": "gate", "at": 0.62, "open": 4.0, "closed": 2.5, "phase": 1.0}
+  {"type": "gate", "at": 0.62, "open": 4.0, "closed": 2.5, "phase": 1.0},
+  {"type": "boost", "at": 0.271, "lat": 14},
+  {"type": "boost", "at": 0.925, "lat": 16}
  ],
  "sections": [
   {"surface": "sand", "from": 0.33, "to": 0.46},

@@ -1818,16 +1818,14 @@ func test_car_keeps_its_road_under_bridge() -> void:
 
 # --- Boost pads -----------------------------------------------------------------
 
-## The tracks with boost pads.
-const PAD_TRACKS := ["greenfield", "red_mesa", "frostbite", "scissor_junction", "pretzel_flyover"]
-
-
-## Driving over a pad gives a short boost; next to it gives none. Pads on a bridge only work on the bridge.
+## Every track has two boost pads. Driving over a pad gives a short boost; next to it gives none. Pads on a bridge
+## only work on the bridge.
 func test_boost_pads() -> void:
-	for id in PAD_TRACKS:
-		var r := _race(id)
-		check(r.track.pads.size() >= 2, "%s has %d boost pads" % [id, r.track.pads.size()])
-		_drop(r)
+	for id in Catalog.all_tracks():
+		var track := Track.new()
+		track.build(Track.load_file(id))
+		check(track.pads.size() == 2, "%s has %d boost pads" % [id, track.pads.size()])
+		track.free()
 	var r := _race("greenfield")
 	var t := r.track
 	var car: Car = r.cars[0]
