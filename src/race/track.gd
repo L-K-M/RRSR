@@ -217,7 +217,9 @@ func _sample() -> void:
 
 
 ## Where the centre line crosses itself. Segment pairs closer than a few road widths along the track are
-## neighbours, not a crossing.
+## neighbours, not a crossing. A crossing that closes too short a loop (_shortest_crossing_loop) is a mistake in the
+## track data, reported here: a car in it could be put on the other road, and a very short one is not even taken
+## for a crossing.
 func _find_crossings() -> void:
 	var n := centre.size()
 	var step := length / n
@@ -235,19 +237,27 @@ func _find_crossings() -> void:
 					grid[key] = []
 				grid[key].append(i)
 	var min_sep := (_widest() + verge) * 4.0
+	var shortest := _shortest_crossing_loop()
+	var tight: Array[Vector2] = []
 	for key in grid:
 		var segs: Array = grid[key]
 		for x in segs.size():
 			for y in range(x + 1, segs.size()):
 				var i: int = mini(segs[x], segs[y])
 				var j: int = maxi(segs[x], segs[y])
-				var sep := (j - i) * step
-				if minf(sep, length - sep) < min_sep:
-					continue
+				if j - i <= 1 or i + n - j <= 1:
+					continue   # next to each other: they share an end
 				var hit: Variant = Geometry2D.segment_intersects_segment(centre[i], centre[(i + 1) % n], centre[j], centre[(j + 1) % n])
 				if hit == null:
 					continue
 				var p: Vector2 = hit
+				var sep := (j - i) * step
+				var loop := minf(sep, length - sep)
+				if loop < shortest and not tight.any(func(q: Vector2) -> bool: return q.distance_to(p) < 8.0):
+					tight.append(p)
+					push_error("%s: the road crosses itself at (%.0f, %.0f) after a loop of only %.0f px; it needs %.0f, or cars there can lose their road" % [id, p.x, p.y, loop, shortest])
+				if loop < min_sep:
+					continue
 				if crossings.any(func(c: Dictionary) -> bool: return c.pos.distance_to(p) < 8.0):
 					continue
 				crossings.append({"pos": p, "a": (i + centre[i].distance_to(p) / step) * step,
@@ -279,6 +289,13 @@ func _widest() -> float:
 ## How far along its own road from a crossing something can still be on, or in the way of, the other road.
 func _crossing_reach() -> float:
 	return (_widest() + verge) * 3.0 + 40.0
+
+
+## The shortest loop a crossing may close, either way round. A car follows its own road by looking TRACK_WINDOW
+## along it (offset_near), and from anywhere within reach of the crossing must not find the other road's stretch
+## within reach of it.
+func _shortest_crossing_loop() -> float:
+	return TRACK_WINDOW + 2.0 * _crossing_reach()
 
 
 ## Is `p` (beside the road at offset `own`) on the other road of a crossing, or within `margin` beyond its edge?

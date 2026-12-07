@@ -1509,6 +1509,29 @@ func test_crossings_found() -> void:
 		t.free()
 
 
+## A crossing must close a long enough loop either way round: a car follows its own road by looking TRACK_WINDOW
+## along it, and must not find the other road from anywhere near the crossing. A track that crosses itself sooner
+## is reported when it is built. Before, a loop shorter than four road widths was not even taken for a crossing
+## (walls ran across the other road), and a slightly longer one put cars on the other road.
+func test_crossing_loops_are_long_enough() -> void:
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		for c in t.crossings + t.overpasses:
+			var loop: float = c.b - c.a
+			check(minf(loop, t.length - loop) >= t._shortest_crossing_loop(), "%s: crossing loop of %.0f px" % [id, loop])
+		t.free()
+	for k in [0.12, 0.3]:
+		# Scissor Junction shrunk: its small loop is 218 and 536 px.
+		var points := []
+		for p in Track.load_file("scissor_junction").points:
+			points.append([p[0] * k, p[1] * k])
+		expect_error("crosses itself")
+		var t := Track.new()
+		t.build({"id": "small_scissor", "points": points})
+		t.free()
+
+
 ## No wall across either road of a crossing, but the walls are still there away from it.
 func test_crossing_roads_open() -> void:
 	var r := _race("scissor_junction")
