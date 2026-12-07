@@ -106,6 +106,7 @@ var crossing_meets := 0              ## ticks with traffic coming on both roads 
 var pad_hits := 0                    ## times a car drove onto a pad (tests)
 var elevation: Elevation            ## scenery at a height, in perspective about the camera
 var scenery: Node2D                 ## the world's landmarks (themed_scenery.gd)
+var marks: Array[TyreMarks] = []    ## tyre marks on the ground, then on the bridge decks if any (tyre_marks.gd)
 var props: Array[Dictionary] = []   ## placed decoration: {kind, pos, size, height, turn}
 var ground_look := {}               ## how the ground is drawn: {texture (null for a plain colour), tint, scale}
 var dressing: SurfaceDressing       ## where the surfaces meet (surface_dressing.gd)
@@ -188,10 +189,17 @@ func build(d: Dictionary) -> void:
 	dressing = SurfaceDressing.new()
 	dressing.build(self)
 	_patch_layer.add_child(dressing)
+	marks.append(_tyre_marks(0))
+	_patch_layer.add_child(marks[0])   # over the dressing, under the oil dropped during the race
 	_build_walls()
 	_build_pads(1)   # on the bridge decks, which _build_walls lays
 	_build_start()
 	_build_decor()
+	if not bridges.is_empty():
+		# Over the decks, under the oil and the cars on them (DECK_Z + 1).
+		marks.append(_tyre_marks(1))
+		marks[1].z_index = DECK_Z
+		add_child(marks[1])
 
 
 func _build_curve(points: Array) -> void:
@@ -767,6 +775,17 @@ func patch_reach(p: Dictionary, angle: float) -> float:
 ## The colour the road texture is drawn in: a cold blue-grey under the night and storm skies.
 func road_tint() -> Color:
 	return Color("a0c5d8") if data.get("theme", "") in ["sci_fi", "moon", "storm"] else Color.WHITE
+
+
+## The tyre marks on `level` (1: the bridge decks).
+func marks_on(level: int) -> TyreMarks:
+	return marks[mini(level, marks.size() - 1)]
+
+
+func _tyre_marks(level: int) -> TyreMarks:
+	var m := TyreMarks.new()
+	m.build(self, level)
+	return m
 
 
 ## A temporary surface patch (oil) on `level`: oil dropped on a bridge stays on the deck.
