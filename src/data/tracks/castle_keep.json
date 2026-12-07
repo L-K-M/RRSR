@@ -23,7 +23,9 @@
   [480, 820]
  ],
  "features": [
-  {"type": "gate", "at": 0.25, "open": 4.5, "closed": 2.0, "phase": 2.0}
+  {"type": "gate", "at": 0.25, "open": 4.5, "closed": 2.0, "phase": 2.0},
+  {"type": "boost", "at": 0.221, "lat": 14},
+  {"type": "boost", "at": 0.547, "lat": 23}
  ],
  "sections": [
   {"surface": "dirt", "from": 0.1, "to": 0.18},

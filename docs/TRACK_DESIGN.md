@@ -67,21 +67,19 @@ after the start, is a flyover; the other two are crossings at road level. It is 
 ### Boost pads (done)
 
 A pad is a short chevron strip on one line of the road that gives 0.9 s of boost: on the inside of a tight corner
-(hard to hit at speed), the run-up to the water jump, the approach to a crossing, or the bridge. Greenfield, Red
-Mesa, Frostbite, Scissor Junction and Pretzel Flyover have two each. Bolder computer drivers steer for a pad; in a
-two-lap sim with eight cars they took 14 to 25 of the 32 possible passes per track.
+(hard to hit at speed), the run-up to a jump, the approach to a gate or a crossing, or the bridge. Every track has
+two. Bolder computer drivers steer for a pad; in two-lap sims with eight cars they drove onto one 15 to 27 times
+out of the 32 possible passes per track, a pad that tops up a boost already running included.
 
 ## Next
 
 In order of value for the effort:
 
-1. **Boost pads on the other tracks.** Placing them is data only, and a unit test checks that each pad lies on
-   plain road.
-2. **Shortcuts and split routes** with a price: a narrow path past water, a rough-surface cut that suits
+1. **Shortcuts and split routes** with a price: a narrow path past water, a rough-surface cut that suits
    off-road cars, a gate that is only sometimes open.
-3. **Pickups on risky lines.** Supply pickups are on the track now; putting some on the riskier lines, and
+2. **Pickups on risky lines.** Supply pickups are on the track now; putting some on the riskier lines, and
    tying them into the shop economy, would give players behind something to aim for.
-4. **Variety within a lap:** chicanes, a long straight for weapons, a hairpin for ramming. Width changes and
+3. **Variety within a lap:** chicanes, a long straight for weapons, a hairpin for ramming. Width changes and
    unpaved sections are in.
 
 ## Checklist for a new track
@@ -91,6 +89,8 @@ In order of value for the effort:
 - A straight before every jump, and room after every hazard to recover.
 - An easy stretch where boosts and rockets are useful.
 - Two boost pads on the riskier lines, on plain road (`test_boost_pads_lie_on_clear_road` checks this).
+- A crossing or flyover closes a loop of at least about 630 px of road either way round (more on a wider road), so
+  that cars keep to their own road through it; building the track reports a shorter loop.
 - Check meetings and wrecks in the headless sim (`crossing_meet_ticks`, `train_hits`, `wrecks`), and look
   at a 2-player screenshot of each feature.
 

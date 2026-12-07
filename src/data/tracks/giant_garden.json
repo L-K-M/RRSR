@@ -24,7 +24,9 @@
   [360, 750]
  ],
  "features": [
-  {"type": "gate", "at": 0.35, "open": 3.5, "closed": 2.5, "phase": 1.0}
+  {"type": "gate", "at": 0.35, "open": 3.5, "closed": 2.5, "phase": 1.0},
+  {"type": "boost", "at": 0.435, "lat": 20},
+  {"type": "boost", "at": 0.936, "lat": 30}
  ],
  "patches": [
   {"surface": "sand", "at": 0.22, "lat": -10, "radius": 40},

@@ -23,7 +23,9 @@
   [520, 750]
  ],
  "features": [
-  {"type": "ramp", "at": 0.55}
+  {"type": "ramp", "at": 0.55},
+  {"type": "boost", "at": 0.334, "lat": 9},
+  {"type": "boost", "at": 0.522, "lat": 14}
  ],
  "patches": [
   {"surface": "grass", "at": 0.3, "lat": 10, "radius": 38},

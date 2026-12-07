@@ -72,6 +72,16 @@
    "phase": 5.0,
    "speed": 270,
    "cars": 4
+  },
+  {
+   "type": "boost",
+   "at": 0.249,
+   "lat": 0
+  },
+  {
+   "type": "boost",
+   "at": 0.891,
+   "lat": 12
   }
  ],
  "sections": [

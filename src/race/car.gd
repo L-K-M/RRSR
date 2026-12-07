@@ -71,6 +71,7 @@ var level := 0            ## 0 on the ground, 1 on a bridge (Track.level_at)
 var air_total := 0.0
 var wreck_timer := 0.0
 var boost_timer := 0.0
+var _on_pad := false      ## on a boost pad last step: a pad counts and sounds once each time a car drives onto it
 var spin_timer := 0.0
 var fire_cooldown := 0.0
 var surface := "asphalt"
@@ -152,6 +153,7 @@ func place_at(pos: Vector2, h: float, o := NAN) -> void:
 	drift_dir = 0
 	drift_charge = 0.0
 	drift_boost = 0.0
+	_on_pad = false   # a car put onto a pad arrives on it, like one that drives onto it
 	level = track.level_at(offset)
 	_set_layers()
 
@@ -533,20 +535,24 @@ func _track_progress() -> void:
 	if lv != level:
 		level = lv
 		_set_layers()
+	var on_pad := false
 	if airborne <= 0.0:
 		surface = track.surface_at(global_position, offset, lateral, level)
 		off_track = level == 0 and track.off_track(offset, lateral, global_position)
 		if surface == "gap":
+			_on_pad = false
 			_splash()
 			return
-		if track.pad_at(offset, lateral, level):
-			if boost_timer <= 0.0:
+		on_pad = track.pad_at(global_position, level)
+		if on_pad:
+			if not _on_pad:
 				track.pad_hits += 1
 				fired.emit(self, "boost")
 			boost_timer = maxf(boost_timer, Track.PAD_BOOST)
 		var ramp := track.ramp_at(offset, lateral)
 		if ramp and speed() > 110.0:
 			launch(speed())
+	_on_pad = on_pad
 
 
 func _handle_weapons() -> void:

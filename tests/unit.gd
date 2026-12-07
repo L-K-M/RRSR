@@ -1,20 +1,55 @@
 extends Node
 ## Headless regression tests for game rules (season, money, press room, input), one function per bug.
 ## godot --headless res://tests/unit.tscn   → prints "UNIT DONE failures=0", exit code 1 on any failure.
+## An error logged while a test runs fails it too, unless the test expects it (expect_error). A script error stops
+## the test function and the runner goes on to the next, so without this a test that crashed passed, with its
+## remaining checks never run.
 
 var failures := 0
 var _name := ""
+var _errors := _ErrorLog.new()
+var _expected: Array[String] = []
+
+
+## Collects the errors Godot logs (script errors, push_error, engine errors), not warnings. Godot may log from
+## any thread.
+class _ErrorLog extends Logger:
+	var _mutex := Mutex.new()
+	var _seen: Array[String] = []
+
+	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool,
+			error_type: int, script_backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type == ERROR_TYPE_WARNING:
+			return
+		var at := "%s:%d in %s" % [file, line, function]
+		for bt in script_backtraces:
+			if bt.get_frame_count() > 0:
+				at = "%s:%d in %s" % [bt.get_frame_file(0), bt.get_frame_line(0), bt.get_frame_function(0)]
+				break
+		_mutex.lock()
+		_seen.append("%s%s (%s)" % [code, "" if rationale.is_empty() else ": " + rationale, at])
+		_mutex.unlock()
+
+	func take() -> Array[String]:
+		_mutex.lock()
+		var out := _seen
+		_seen = []
+		_mutex.unlock()
+		return out
 
 
 func _ready() -> void:
+	OS.add_logger(_errors)
 	for m in get_method_list():
 		var n: String = m.name
 		if n.begins_with("test_"):
 			_name = n
 			_reset()
 			call(n)
+			_check_errors()
 	print("UNIT DONE failures=%d" % failures)
 	_reset()
+	OS.remove_logger(_errors)
 	get_tree().quit(1 if failures > 0 else 0)
 
 
@@ -22,6 +57,29 @@ func check(ok: bool, what: String) -> void:
 	if not ok:
 		failures += 1
 		print("FAIL %s: %s" % [_name, what])
+
+
+## The test is about to cause an error whose message contains `what`. That error is not a failure, but it must
+## happen.
+func expect_error(what: String) -> void:
+	_expected.append(what)
+
+
+## Fails the test once for each error logged while it ran, other than the ones it expected, and once for each
+## expected error that never came.
+func _check_errors() -> void:
+	for e in _errors.take():
+		var i := _expected.find_custom(func(w: String) -> bool: return w in e)
+		if i >= 0:
+			_expected.remove_at(i)
+			print("EXPECTED %s: %s" % [_name, e])
+			continue
+		failures += 1
+		print("FAIL %s: error: %s" % [_name, e])
+	for w in _expected:
+		failures += 1
+		print("FAIL %s: expected an error about \"%s\"" % [_name, w])
+	_expected.clear()
 
 
 const TEST_GARAGE := "user://test_garage.cfg"
@@ -41,6 +99,15 @@ func _reset() -> void:
 
 func _human(device: String) -> Driver:
 	return Game.join(device)
+
+
+# --- Test runner ----------------------------------------------------------------
+
+## The runner sees the errors logged during a test: a test that stopped on a script error passed before. This
+## one expects its error, so it passes, and prints the error below.
+func test_runner_sees_errors() -> void:
+	expect_error("unit runner self-check")
+	push_error("unit runner self-check: this error is expected")
 
 
 # --- Season and money -----------------------------------------------------------
@@ -725,6 +792,43 @@ func test_scenery_keeps_off_the_railways() -> void:
 		t.free()
 
 
+## No scenery stands on a wall as drawn. Placed against the walls' planned line, a shed on Greenfield and the start
+## grandstand on Castle Keep stood across the drawn wall, which strays from that line. Each prop's footprint is
+## its sprite's box when it stands up as a box, else a disc.
+func test_scenery_keeps_clear_of_the_walls() -> void:
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		for prop in t.props:
+			var tex: Texture2D = Art.tex(prop.kind)
+			var half: Vector2 = tex.get_size() * (prop.size / maxf(tex.get_size().x, tex.get_size().y)) * 0.5
+			var box: bool = Track.PROP_SHAPES.get(prop.kind, [""])[0] == "box"
+			var gap := INF
+			for i in range(0, t._wall_segments.size(), 2):
+				var a: Vector2 = (t._wall_segments[i] - prop.pos).rotated(-prop.turn)
+				var b: Vector2 = (t._wall_segments[i + 1] - prop.pos).rotated(-prop.turn)
+				gap = minf(gap, _box_gap(a, b, half) if box else Geometry2D.get_closest_point_to_segment(Vector2.ZERO, a, b).length() - prop.size * 0.5)
+			check(gap > Track.WALL_WIDTH / 2.0, "%s: %s at (%.0f, %.0f) is %.1f px from a wall's centre line" % [id, prop.kind, prop.pos.x, prop.pos.y, gap])
+		t.free()
+
+
+## Distance between the segment a-b and the box of half size `half` about the origin; 0 if they meet.
+func _box_gap(a: Vector2, b: Vector2, half: Vector2) -> float:
+	var corners := [Vector2(-half.x, -half.y), Vector2(half.x, -half.y), Vector2(half.x, half.y), Vector2(-half.x, half.y)]
+	var gap := INF
+	for k in 4:
+		var c: Vector2 = corners[k]
+		if Geometry2D.segment_intersects_segment(a, b, c, corners[(k + 1) % 4]) != null:
+			return 0.0
+		gap = minf(gap, c.distance_to(Geometry2D.get_closest_point_to_segment(c, a, b)))
+	for p: Vector2 in [a, b]:
+		var out := (p.abs() - half).max(Vector2.ZERO)
+		if out == Vector2.ZERO:
+			return 0.0
+		gap = minf(gap, out.length())
+	return gap
+
+
 func _landmarks(t: Track) -> Array:
 	for child in t.get_children():
 		if "landmarks" in child:
@@ -1406,6 +1510,35 @@ func test_crossings_found() -> void:
 		t.free()
 
 
+## A crossing must close a long enough loop either way round: a car follows its own road by looking TRACK_WINDOW
+## along it, and must not find the other road from anywhere near the crossing. A track that crosses itself sooner
+## is reported when it is built. Before, a loop shorter than four road widths was not even taken for a crossing
+## (walls ran across the other road), and a slightly longer one put cars on the other road.
+func test_crossing_loops_are_long_enough() -> void:
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		for c in t.crossings + t.overpasses:
+			var loop: float = c.b - c.a
+			check(minf(loop, t.length - loop) >= t._shortest_crossing_loop(), "%s: crossing loop of %.0f px" % [id, loop])
+		t.free()
+	for k in [0.12, 0.3]:
+		# Scissor Junction shrunk: its small loop is 214 and 536 px.
+		var points := []
+		for p in Track.load_file("scissor_junction").points:
+			points.append([p[0] * k, p[1] * k])
+		expect_error("crosses itself")
+		var t := Track.new()
+		t.build({"id": "small_scissor", "points": points})
+		# The loop reported is the crossing's own, measured from where the roads meet.
+		for c in t.crossings:
+			expect_error("after a loop of only %.0f px" % minf(c.b - c.a, t.length - c.b + c.a))
+			var again := Track.new()
+			again.build({"id": "small_scissor", "points": points})
+			again.free()
+		t.free()
+
+
 ## No wall across either road of a crossing, but the walls are still there away from it.
 func test_crossing_roads_open() -> void:
 	var r := _race("scissor_junction")
@@ -1692,16 +1825,14 @@ func test_car_keeps_its_road_under_bridge() -> void:
 
 # --- Boost pads -----------------------------------------------------------------
 
-## The tracks with boost pads.
-const PAD_TRACKS := ["greenfield", "red_mesa", "frostbite", "scissor_junction", "pretzel_flyover"]
-
-
-## Driving over a pad gives a short boost; next to it gives none. Pads on a bridge only work on the bridge.
+## Every track has two boost pads. Driving over a pad gives a short boost; next to it gives none. Pads on a bridge
+## only work on the bridge.
 func test_boost_pads() -> void:
-	for id in PAD_TRACKS:
-		var r := _race(id)
-		check(r.track.pads.size() >= 2, "%s has %d boost pads" % [id, r.track.pads.size()])
-		_drop(r)
+	for id in Catalog.all_tracks():
+		var track := Track.new()
+		track.build(Track.load_file(id))
+		check(track.pads.size() == 2, "%s has %d boost pads" % [id, track.pads.size()])
+		track.free()
 	var r := _race("greenfield")
 	var t := r.track
 	var car: Car = r.cars[0]
@@ -1720,8 +1851,140 @@ func test_boost_pads() -> void:
 	t = r.track
 	var up: Dictionary = t.pads.filter(func(p: Dictionary) -> bool: return p.level > 0)[0]
 	o = (up.from + up.to) / 2.0
-	check(t.pad_at(o, up.lat, 1) and not t.pad_at(o, up.lat, 0), "bridge pad works below the bridge or not on it")
+	check(t.pad_at(up.centre, 1) and not t.pad_at(up.centre, 0), "bridge pad works below the bridge or not on it")
 	_drop(r)
+
+
+## A pad counts and sounds its boost each time a car drives onto it, also when it only tops up a boost already
+## running (before, only a boost started from none counted or made a sound). Driving the length of the pad is one
+## pass, so counts once.
+func test_boost_pads_count_every_pass() -> void:
+	var r := _race("greenfield")
+	var t := r.track
+	var car: Car = r.cars[0]
+	var pad: Dictionary = t.pads[0]
+	var sounds := [0]
+	var listen := func(_car: Car, kind: String) -> void:
+		if kind == "boost":
+			sounds[0] += 1
+	car.fired.connect(listen)
+	for running: float in [0.0, 0.5]:
+		var o: float = pad.from - 40.0
+		car.place_at(t.point_at(o) + t.right_at(o) * pad.lat, t.heading_at(o), o)
+		car.boost_timer = running
+		var hits := t.pad_hits
+		sounds[0] = 0
+		while o < pad.to + 40.0:
+			o += 4.0
+			car.global_position = t.point_at(o) + t.right_at(o) * pad.lat
+			car._track_progress()
+		check(t.pad_hits == hits + 1, "boost already %.1f s: %d pad hits counted" % [running, t.pad_hits - hits])
+		check(sounds[0] == 1, "boost already %.1f s: %d boost sounds" % [running, sounds[0]])
+		check(is_equal_approx(car.boost_timer, Track.PAD_BOOST), "boost already %.1f s: not topped up" % running)
+	# Put straight from one pad onto the other, as a respawn or a catch-up move can: that counts too.
+	for k in 2:
+		var on: Dictionary = t.pads[k]
+		var o: float = (on.from + on.to) / 2.0
+		car.place_at(t.point_at(o) + t.right_at(o) * on.lat, t.heading_at(o), o)
+		var hits := t.pad_hits
+		sounds[0] = 0
+		car._track_progress()
+		check(t.pad_hits == hits + 1 and sounds[0] == 1, "put on pad %d: %d hits, %d sounds" % [k, t.pad_hits - hits, sounds[0]])
+	_drop(r)
+
+
+## A pad is on the level of its middle, and one that runs off the end of a bridge is a mistake in the track data,
+## reported when the track is built: its ends are on different levels. The pad used to take the level of its start.
+func test_boost_pad_across_a_bridge_end() -> void:
+	var data := Track.load_file("pretzel_flyover")
+	var bridge: Dictionary = data.features.filter(func(f: Dictionary) -> bool: return f.type == "bridge")[0]
+	data.features.append({"type": "boost", "at": bridge.at, "skip": 10.0, "lat": 0})
+	expect_error("boost pad")
+	var t := Track.new()
+	t.build(data)
+	var pad: Dictionary = t.pads[-1]
+	check(pad.level == 1, "a pad mostly on the bridge is on level %d" % pad.level)
+	t.free()
+
+
+## Oil dropped on a pad shows on top of it: drawn under the pad, it still made cars slide there. On a bridge too.
+func test_oil_shows_on_boost_pads() -> void:
+	for id in ["greenfield", "pretzel_flyover"]:
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		for pad in t.pads:
+			var o: float = (pad.from + pad.to) / 2.0
+			t.add_patch("oil", t.point_at(o) + t.right_at(o) * pad.lat, 15.0, 14.0, pad.level)
+			var oil: Sprite2D = t.patches[-1].node
+			check(_draws_over(oil, pad.node), "%s: oil drawn under the pad at %.0f (level %d)" % [id, pad.from, pad.level])
+		t.free()
+
+
+## Whether `top` is drawn over `bottom` on the same canvas: a higher z index, or the same one and later in the
+## scene tree.
+func _draws_over(top: CanvasItem, bottom: CanvasItem) -> bool:
+	var zt := _z_index(top)
+	var zb := _z_index(bottom)
+	if zt != zb:
+		return zt > zb
+	var a := _tree_path(top)
+	var b := _tree_path(bottom)
+	for i in mini(a.size(), b.size()):
+		if a[i] != b[i]:
+			return a[i] > b[i]
+	return a.size() > b.size()   # a child is drawn after its parent
+
+
+func _z_index(item: CanvasItem) -> int:
+	var z := item.z_index
+	var node: CanvasItem = item
+	while node.z_as_relative and node.get_parent() is CanvasItem:
+		node = node.get_parent()
+		z += node.z_index
+	return z
+
+
+## The child indices from the top of the tree down to `node`.
+func _tree_path(node: Node) -> Array[int]:
+	var path: Array[int] = []
+	while node.get_parent() != null:
+		path.push_front(node.get_index())
+		node = node.get_parent()
+	return path
+
+
+## A pad boosts exactly where it is drawn. Measured in the road's own frame, the inside of a tight bend is
+## squeezed, and up to half of a plate drawn there gave no boost.
+func test_boost_pads_boost_where_drawn() -> void:
+	for id in Catalog.all_tracks():
+		var r := _race(id)
+		var t := r.track
+		var car: Car = r.cars[0]
+		for pad in t.pads:
+			var plate: PackedVector2Array = pad.node.polygon
+			var c: Vector2 = (plate[0] + plate[2]) / 2.0
+			var mid: float = (pad.from + pad.to) / 2.0
+			var wrong := 0
+			for x in range(-27, 28, 3):
+				for y in range(-27, 28, 3):
+					var p := c + Vector2(x, y)
+					if _distance_to_outline(p, plate) < 1.0:
+						continue
+					car.place_at(p, t.heading_at(mid), t.offset_near(p, mid))
+					car.boost_timer = 0.0
+					car._track_progress()
+					if (car.boost_timer > 0.0) != Geometry2D.is_point_in_polygon(p, plate):
+						wrong += 1
+			check(wrong == 0, "%s pad at %.0f: %d of 361 points boost where it is not drawn, or the other way" % [id, mid, wrong])
+		_drop(r)
+
+
+func _distance_to_outline(p: Vector2, outline: PackedVector2Array) -> float:
+	var best := INF
+	for k in outline.size():
+		var q := Geometry2D.get_closest_point_to_segment(p, outline[k], outline[(k + 1) % outline.size()])
+		best = minf(best, p.distance_to(q))
+	return best
 
 
 ## Every pad lies wholly on plain paved road, so the boost goes with what the driver sees: clear of the road edge,
@@ -1733,12 +1996,16 @@ func test_boost_pads_lie_on_clear_road() -> void:
 		t.build(Track.load_file(id))
 		for pad in t.pads:
 			var at := "%s pad at %.0f" % [id, pad.from]
+			var mid: float = (pad.from + pad.to) / 2.0
+			var along := Vector2.from_angle(pad.turn)
 			for k in 9:
-				var o: float = pad.from + Track.PAD_LENGTH * k / 8.0
-				var room := t.half_width_at(o) - absf(pad.lat) - Track.PAD_HALF_WIDTH
-				check(room >= 3.0, "%s: %.1f px from the road edge" % [at, room])
-				for lat: float in [pad.lat - Track.PAD_HALF_WIDTH, pad.lat, pad.lat + Track.PAD_HALF_WIDTH]:
-					var p: Vector2 = t.point_at(o) + t.right_at(o) * lat
+				for side: float in [-1.0, 0.0, 1.0]:
+					var p: Vector2 = pad.centre + along * Track.PAD_LENGTH * (k / 8.0 - 0.5) + along.orthogonal() * side * Track.PAD_HALF_WIDTH
+					var o := t.offset_near(p, mid)
+					var lat := t.lateral_of(p, o)
+					var room := t.half_width_at(o) - absf(lat)
+					check(room >= 3.0, "%s: %.1f px from the road edge" % [at, room])
+					check(t.level_at(o) == pad.level, "%s: partly on another level" % at)
 					var surface := t.surface_at(p, o, lat, pad.level)
 					check(surface == t.road_surface and not t.ramp_at(o, lat), "%s: on %s or a ramp" % [at, surface])
 					if pad.level == 0:

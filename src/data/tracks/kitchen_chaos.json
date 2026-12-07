@@ -25,7 +25,9 @@
  ],
  "features": [
   {"type": "train", "at": 0.4, "period": 7.0, "phase": 0.0, "speed": 320, "cars": 2},
-  {"type": "ramp", "at": 0.75}
+  {"type": "ramp", "at": 0.75},
+  {"type": "boost", "at": 0.454, "lat": 16},
+  {"type": "boost", "at": 0.725, "lat": 14}
  ],
  "sections": [
   {"surface": "sand", "from": 0.12, "to": 0.19},

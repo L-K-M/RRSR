@@ -71,6 +71,16 @@
    "open": 3.8,
    "closed": 1.8,
    "phase": 0.4
+  },
+  {
+   "type": "boost",
+   "at": 0.464,
+   "lat": 14
+  },
+  {
+   "type": "boost",
+   "at": 0.911,
+   "lat": 25
   }
  ],
  "sections": [

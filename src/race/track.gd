@@ -24,6 +24,7 @@ const WALL_GAP := 3.0           ## wall distance outside the verge where there i
 const WALL_SLOPE := 0.7         ## how quickly a wall may swing in or out along the track
 const WALL_CELL_BUFFER := 24.0  ## a wall stays this much nearer its own road than any other part of the track
 const WALL_GRID_CELL := 64.0    ## cell size of the grid that finds the wall segments near a shot or a landmark
+const WALL_WIDTH := 8.0         ## the drawn wall line
 const FEATURE_GUARD := 70.0     ## walls hug the verge this far around gaps, gates and level crossings
 const SIDE_SECTION_GROW := 0.25  ## a one-sided section grows to full cover over this share of its length
 ## Scenery. Shapes and heights (a share of the prop's size) for props that stand up; the rest lie flat.
@@ -39,6 +40,9 @@ const DECOR_DENSITY := 1.4       ## times each track's decor count
 const DECOR_NEAR_SHARE := 0.75   ## share of the scattered scenery placed near the walls
 const DECOR_NEAR_BAND := 280.0   ## how far beyond the walls "near" reaches
 const DECOR_CLEARANCE := 12.0    ## gap between a wall and the nearest scenery
+const DECOR_WALL_GAP := 4.0      ## the least gap left to the wall as drawn, which strays from its planned line
+const DECOR_PUSH := 4.0          ## trackside dressing too near a drawn wall moves out this far at a time,
+const DECOR_PUSHES := 8          ## at most this many times, or is left out
 const RAILWAY_HALF_WIDTH := 13.0  ## the sleepers either side of a railway line, which no scenery covers
 const DECOR_CELL := 64.0
 const DECOR_SPACING := 0.4       ## props keep this share of their summed sizes apart
@@ -88,7 +92,7 @@ var gaps: Array[Dictionary] = []       ## {from, to}
 var gates: Array[Dictionary] = []    ## {at, open, closed, phase, shut, body, shape, bar, lights}
 var trains: Array[Dictionary] = []   ## {at, period, phase, speed, cars, reach, head, node, lights, hit}
 var crossings: Array[Dictionary] = []  ## {pos, a, b, busy_a, busy_b, lamps}: the centre line passes `pos` at offsets a < b
-var pads: Array[Dictionary] = []      ## {from, to, lat, level}: boost pads
+var pads: Array[Dictionary] = []      ## {from, to, lat, level, centre, turn, node}: boost pads
 var bridges: Array[Dictionary] = []   ## {from, to, rail_segments}: raised road (level 1)
 var overpasses: Array[Dictionary] = []  ## {pos, a, b, upper}: crossings where a bridge passes over the other road
 var _rail_segments := PackedVector2Array()   ## pairs of points: every bridge rail, which only bridge shots meet
@@ -97,10 +101,10 @@ var time := 0.0
 var train_hits := 0                  ## for tests
 var gate_blocks := 0                 ## ticks a closed gate held somebody up (tests)
 var crossing_meets := 0              ## ticks with traffic coming on both roads of a crossing (tests)
-var pad_hits := 0                    ## boosts started by a pad (tests)
+var pad_hits := 0                    ## times a car drove onto a pad (tests)
 var elevation: Elevation            ## scenery at a height, in perspective about the camera
 var scenery: Node2D                 ## the world's landmarks (themed_scenery.gd)
-var props: Array[Dictionary] = []   ## placed decoration: {kind, pos, size, height}
+var props: Array[Dictionary] = []   ## placed decoration: {kind, pos, size, height, turn}
 var _largest_prop := 0.0            ## while placing decoration: the biggest prop so far
 
 var _patch_layer: Node2D
@@ -161,7 +165,7 @@ func build(d: Dictionary) -> void:
 			"boost":
 				pads.append({"from": o - PAD_LENGTH / 2.0, "to": o + PAD_LENGTH / 2.0, "lat": float(f.get("lat", 0)), "level": 0})
 	for pad in pads:
-		pad.level = level_at(pad.from)
+		_place_pad(pad)
 	_split_overpasses()
 	_compute_walls()
 	_build_ground()
@@ -172,11 +176,12 @@ func build(d: Dictionary) -> void:
 	add_child(scenery)
 	_build_road()
 	_build_features()
+	_build_pads(0)   # before the patch layer, so oil dropped on a pad shows on it
 	_patch_layer = Node2D.new()
 	add_child(_patch_layer)
 	_build_patches()
 	_build_walls()
-	_build_pads()
+	_build_pads(1)   # on the bridge decks, which _build_walls lays
 	_build_start()
 	_build_decor()
 
@@ -212,7 +217,9 @@ func _sample() -> void:
 
 
 ## Where the centre line crosses itself. Segment pairs closer than a few road widths along the track are
-## neighbours, not a crossing.
+## neighbours, not a crossing. A crossing that closes too short a loop (_shortest_crossing_loop) is a mistake in the
+## track data, reported here: a car in it could be put on the other road, and a very short one is not even taken
+## for a crossing.
 func _find_crossings() -> void:
 	var n := centre.size()
 	var step := length / n
@@ -230,23 +237,31 @@ func _find_crossings() -> void:
 					grid[key] = []
 				grid[key].append(i)
 	var min_sep := (_widest() + verge) * 4.0
+	var shortest := _shortest_crossing_loop()
+	var tight: Array[Vector2] = []
 	for key in grid:
 		var segs: Array = grid[key]
 		for x in segs.size():
 			for y in range(x + 1, segs.size()):
 				var i: int = mini(segs[x], segs[y])
 				var j: int = maxi(segs[x], segs[y])
-				var sep := (j - i) * step
-				if minf(sep, length - sep) < min_sep:
-					continue
+				if j - i <= 1 or i + n - j <= 1:
+					continue   # next to each other: they share an end
 				var hit: Variant = Geometry2D.segment_intersects_segment(centre[i], centre[(i + 1) % n], centre[j], centre[(j + 1) % n])
 				if hit == null:
 					continue
 				var p: Vector2 = hit
+				var a := (i + centre[i].distance_to(p) / step) * step
+				var b := (j + centre[j].distance_to(p) / step) * step
+				var loop := minf(b - a, length - (b - a))
+				if loop < shortest and not tight.any(func(q: Vector2) -> bool: return q.distance_to(p) < 8.0):
+					tight.append(p)
+					push_error("%s: the road crosses itself at (%.0f, %.0f) after a loop of only %.0f px; it needs %.0f, or cars there can lose their road" % [id, p.x, p.y, loop, shortest])
+				if loop < min_sep:
+					continue
 				if crossings.any(func(c: Dictionary) -> bool: return c.pos.distance_to(p) < 8.0):
 					continue
-				crossings.append({"pos": p, "a": (i + centre[i].distance_to(p) / step) * step,
-					"b": (j + centre[j].distance_to(p) / step) * step, "busy_a": false, "busy_b": false, "lamps": []})
+				crossings.append({"pos": p, "a": a, "b": b, "busy_a": false, "busy_b": false, "lamps": []})
 	crossings.sort_custom(func(c1: Dictionary, c2: Dictionary) -> bool: return c1.a < c2.a)
 
 
@@ -274,6 +289,13 @@ func _widest() -> float:
 ## How far along its own road from a crossing something can still be on, or in the way of, the other road.
 func _crossing_reach() -> float:
 	return (_widest() + verge) * 3.0 + 40.0
+
+
+## The shortest loop a crossing may close, either way round. A car follows its own road by looking TRACK_WINDOW
+## along it (offset_near), and from anywhere within reach of the crossing must not find the other road's stretch
+## within reach of it.
+func _shortest_crossing_loop() -> float:
+	return TRACK_WINDOW + 2.0 * _crossing_reach()
 
 
 ## Is `p` (beside the road at offset `own`) on the other road of a crossing, or within `margin` beyond its edge?
@@ -361,10 +383,29 @@ const PAD_HALF_WIDTH := 13.0
 const PAD_BOOST := 0.9
 
 
-## Is a car at offset `o`, lateral `lat` and `level` on a boost pad?
-func pad_at(o: float, lat: float, level: int) -> bool:
+## A pad is a rigid plate, square to the road at its middle, so it boosts exactly where it is drawn: measured in
+## the road's own frame (offset and lateral), the inside of a tight bend is squeezed. It is on the level of its
+## middle; one that runs off the end of a bridge is a mistake in the track data.
+func _place_pad(pad: Dictionary) -> void:
+	var mid: float = (pad.from + pad.to) / 2.0
+	pad.centre = point_at(mid) + right_at(mid) * pad.lat
+	pad.turn = tangent_at(mid).angle()
+	pad.level = level_at(mid)
+	var along := Vector2.from_angle(pad.turn)
+	for k in 9:
+		var p: Vector2 = pad.centre + along * PAD_LENGTH * (k / 8.0 - 0.5)
+		if level_at(offset_near(p, mid)) != pad.level:
+			push_error("%s: the boost pad at %.0f runs off the end of a bridge; put it wholly on or off the bridge" % [id, mid])
+			return
+
+
+## Is a car at `pos` on `level` on a boost pad?
+func pad_at(pos: Vector2, level: int) -> bool:
 	for pad in pads:
-		if pad.level == level and absf(lat - pad.lat) <= PAD_HALF_WIDTH and _in_span(o, pad.from, pad.to):
+		if pad.level != level:
+			continue
+		var local: Vector2 = (pos - pad.centre).rotated(-pad.turn)
+		if absf(local.x) <= PAD_LENGTH / 2.0 and absf(local.y) <= PAD_HALF_WIDTH:
 			return true
 	return false
 
@@ -1093,7 +1134,7 @@ func _build_walls() -> void:
 		var w := Line2D.new()
 		w.points = points
 		w.closed = run.closed
-		w.width = 8.0
+		w.width = WALL_WIDTH
 		w.texture = wall_tex
 		w.texture_mode = Line2D.LINE_TEXTURE_TILE
 		w.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
@@ -1218,14 +1259,15 @@ func _crosses_wall(a: Vector2, b: Vector2) -> bool:
 	return false
 
 
-## Orange chevrons pointing along the road on a dark plate.
-func _build_pads() -> void:
+## Orange chevrons pointing along the road on a dark plate, for the pads on `level`.
+func _build_pads(level: int) -> void:
 	for pad in pads:
-		var z := DECK_Z if pad.level > 0 else 0
-		var o: float = (pad.from + pad.to) / 2.0
-		var t := tangent_at(o)
-		var n := right_at(o)
-		var c: Vector2 = point_at(o) + n * pad.lat
+		if pad.level != level:
+			continue
+		var z := DECK_Z if level > 0 else 0
+		var t := Vector2.from_angle(pad.turn)
+		var n := Vector2(-t.y, t.x)
+		var c: Vector2 = pad.centre
 		var hl := PAD_LENGTH / 2.0
 		var hw := PAD_HALF_WIDTH
 		var plate := Polygon2D.new()
@@ -1233,6 +1275,7 @@ func _build_pads() -> void:
 		plate.color = Color(0.12, 0.1, 0.08, 0.85)
 		plate.z_index = z
 		add_child(plate)
+		pad["node"] = plate
 		for k in 3:
 			var tip: Vector2 = c + t * (hl - 4.0 - k * 11.0)
 			var chev := Polygon2D.new()
@@ -1584,6 +1627,8 @@ func _build_decor() -> void:
 		if kind in ["house", "shed", "stand"]:
 			# Buildings line up with the nearest stretch of road.
 			turn = tangent_at(curve.get_closest_offset(p)).angle() + (PI if rng.randf() < 0.5 else 0.0)
+		if _touches_wall(kind, p, size, turn):
+			continue
 		_place_prop(layer, grid, kind, p, size, turn)
 		placed += 1
 
@@ -1595,9 +1640,10 @@ func _build_trackside(layer: Node2D, kinds: Array, rng: RandomNumberGenerator, g
 			var o := fposmod(float(spot[0]), length)
 			var side: float = spot[1]
 			var size := float(Art.PROP_SIZE.stand) * scale_k
-			var p := point_at(o) + right_at(o) * side * (edge_reach(o, side) + DECOR_CLEARANCE + size * 0.3)
-			if not _crowded(grid, p, size) and not on_railway(p, size * 0.5):
-				_place_prop(layer, grid, "stand", p, size, tangent_at(o).angle())
+			var turn := tangent_at(o).angle()
+			var p := _trackside_spot("stand", o, side, edge_reach(o, side) + DECOR_CLEARANCE + size * 0.3, size, turn)
+			if p.is_finite() and not _crowded(grid, p, size) and not on_railway(p, size * 0.5):
+				_place_prop(layer, grid, "stand", p, size, turn)
 	if not "tyres" in kinds:
 		return
 	var n := centre.size()
@@ -1614,10 +1660,68 @@ func _build_trackside(layer: Node2D, kinds: Array, rng: RandomNumberGenerator, g
 		for k in 3:
 			var ok := o + (k - 1) * 22.0
 			var size := float(Art.PROP_SIZE.tyres) * rng.randf_range(0.9, 1.15) * scale_k
-			var p := point_at(ok) + right_at(ok) * side * (edge_reach(ok, side) + DECOR_CLEARANCE + size * 0.5)
-			if not _crowded(grid, p, size) and not on_railway(p, size * 0.5):
-				_place_prop(layer, grid, "tyres", p, size, rng.randf() * TAU)
+			var away := edge_reach(ok, side) + DECOR_CLEARANCE + size * 0.5
+			var p := point_at(ok) + right_at(ok) * side * away
+			if _crowded(grid, p, size) or on_railway(p, size * 0.5):
+				continue
+			var turn := rng.randf() * TAU
+			p = _trackside_spot("tyres", ok, side, away, size, turn)
+			if p.is_finite() and not _crowded(grid, p, size) and not on_railway(p, size * 0.5):
+				_place_prop(layer, grid, "tyres", p, size, turn)
 		i += int(TYRE_STACK_SPACING / step)
+
+
+## The first spot, from `away` beside offset `o` on `side` and moving out, where a trackside prop is clear of the
+## walls as drawn; Vector2.INF if there is none within DECOR_PUSHES, or it is within the walls of another stretch
+## of road.
+func _trackside_spot(kind: String, o: float, side: float, away: float, size: float, turn: float) -> Vector2:
+	for k in DECOR_PUSHES + 1:
+		var p := point_at(o) + right_at(o) * side * (away + k * DECOR_PUSH)
+		if not _touches_wall(kind, p, size, turn):
+			return Vector2.INF if inside_walls(p) else p
+	return Vector2.INF
+
+
+## Whether a prop would stand within DECOR_WALL_GAP of a wall as drawn. Scenery is placed against the walls'
+## planned line (edge_reach), but the drawn wall strays from it: it swings out within the length of a long prop,
+## curves round its ends on the inside of a bend, and follows other stretches of road. The prop's footprint is its
+## sprite's box when it stands up as a box, else a disc.
+func _touches_wall(kind: String, p: Vector2, size: float, turn: float) -> bool:
+	var tex: Texture2D = Art.tex(kind)
+	var half := tex.get_size() * (size / maxf(tex.get_size().x, tex.get_size().y)) * 0.5
+	var box: bool = PROP_SHAPES.get(kind, [""])[0] == "box"
+	var gap := DECOR_WALL_GAP + WALL_WIDTH / 2.0
+	var reach := (half.length() if box else size * 0.5) + gap
+	var r := Vector2(reach, reach)
+	for cell in _cells_along(p - r, p + r):
+		for idx in _wall_cells.get(cell, []):
+			var a := (_wall_segments[idx] - p).rotated(-turn)
+			var b := (_wall_segments[idx + 1] - p).rotated(-turn)
+			if box:
+				if _segment_meets_box(a, b, half + Vector2(gap, gap)):
+					return true
+			elif Geometry2D.get_closest_point_to_segment(Vector2.ZERO, a, b).length() < size * 0.5 + gap:
+				return true
+	return false
+
+
+## Whether the segment a-b meets the box of half size `half` about the origin (clipping the segment to the box).
+static func _segment_meets_box(a: Vector2, b: Vector2, half: Vector2) -> bool:
+	var t0 := 0.0
+	var t1 := 1.0
+	var d := b - a
+	for axis in 2:
+		if is_zero_approx(d[axis]):
+			if absf(a[axis]) > half[axis]:
+				return false
+			continue
+		var ta := (-half[axis] - a[axis]) / d[axis]
+		var tb := (half[axis] - a[axis]) / d[axis]
+		t0 = maxf(t0, minf(ta, tb))
+		t1 = minf(t1, maxf(ta, tb))
+		if t0 > t1:
+			return false
+	return true
 
 
 ## Too close to scenery already placed. The search reaches as many cells as the largest prop placed so far
@@ -1666,7 +1770,7 @@ func _place_prop(layer: Node2D, grid: Dictionary, kind: String, p: Vector2, size
 	if height > 0.0:
 		_raise(s, String(shape[0]), height, size)
 	_note_prop(grid, p, size)
-	props.append({"kind": kind, "pos": p, "size": size, "height": height})
+	props.append({"kind": kind, "pos": p, "size": size, "height": height, "turn": turn})
 
 
 func _note_prop(grid: Dictionary, p: Vector2, size: float) -> void:
