@@ -543,7 +543,7 @@ func _track_progress() -> void:
 			_on_pad = false
 			_splash()
 			return
-		on_pad = track.pad_at(offset, lateral, level)
+		on_pad = track.pad_at(global_position, level)
 		if on_pad:
 			if not _on_pad:
 				track.pad_hits += 1

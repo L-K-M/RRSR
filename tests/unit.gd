@@ -1851,7 +1851,7 @@ func test_boost_pads() -> void:
 	t = r.track
 	var up: Dictionary = t.pads.filter(func(p: Dictionary) -> bool: return p.level > 0)[0]
 	o = (up.from + up.to) / 2.0
-	check(t.pad_at(o, up.lat, 1) and not t.pad_at(o, up.lat, 0), "bridge pad works below the bridge or not on it")
+	check(t.pad_at(up.centre, 1) and not t.pad_at(up.centre, 0), "bridge pad works below the bridge or not on it")
 	_drop(r)
 
 
@@ -1953,6 +1953,40 @@ func _tree_path(node: Node) -> Array[int]:
 	return path
 
 
+## A pad boosts exactly where it is drawn. Measured in the road's own frame, the inside of a tight bend is
+## squeezed, and up to half of a plate drawn there gave no boost.
+func test_boost_pads_boost_where_drawn() -> void:
+	for id in Catalog.all_tracks():
+		var r := _race(id)
+		var t := r.track
+		var car: Car = r.cars[0]
+		for pad in t.pads:
+			var plate: PackedVector2Array = pad.node.polygon
+			var c: Vector2 = (plate[0] + plate[2]) / 2.0
+			var mid: float = (pad.from + pad.to) / 2.0
+			var wrong := 0
+			for x in range(-27, 28, 3):
+				for y in range(-27, 28, 3):
+					var p := c + Vector2(x, y)
+					if _distance_to_outline(p, plate) < 1.0:
+						continue
+					car.place_at(p, t.heading_at(mid), t.offset_near(p, mid))
+					car.boost_timer = 0.0
+					car._track_progress()
+					if (car.boost_timer > 0.0) != Geometry2D.is_point_in_polygon(p, plate):
+						wrong += 1
+			check(wrong == 0, "%s pad at %.0f: %d of 361 points boost where it is not drawn, or the other way" % [id, mid, wrong])
+		_drop(r)
+
+
+func _distance_to_outline(p: Vector2, outline: PackedVector2Array) -> float:
+	var best := INF
+	for k in outline.size():
+		var q := Geometry2D.get_closest_point_to_segment(p, outline[k], outline[(k + 1) % outline.size()])
+		best = minf(best, p.distance_to(q))
+	return best
+
+
 ## Every pad lies wholly on plain paved road, so the boost goes with what the driver sees: clear of the road edge,
 ## jumps, unpaved sections and surface patches. A pad at ground level also stays off the other road of a crossing
 ## (whose cars would drive over it without a boost) and out from under a bridge (whose deck would hide it).
@@ -1962,13 +1996,16 @@ func test_boost_pads_lie_on_clear_road() -> void:
 		t.build(Track.load_file(id))
 		for pad in t.pads:
 			var at := "%s pad at %.0f" % [id, pad.from]
+			var mid: float = (pad.from + pad.to) / 2.0
+			var along := Vector2.from_angle(pad.turn)
 			for k in 9:
-				var o: float = pad.from + Track.PAD_LENGTH * k / 8.0
-				var room := t.half_width_at(o) - absf(pad.lat) - Track.PAD_HALF_WIDTH
-				check(room >= 3.0, "%s: %.1f px from the road edge" % [at, room])
-				check(t.level_at(o) == pad.level, "%s: partly on another level" % at)
-				for lat: float in [pad.lat - Track.PAD_HALF_WIDTH, pad.lat, pad.lat + Track.PAD_HALF_WIDTH]:
-					var p: Vector2 = t.point_at(o) + t.right_at(o) * lat
+				for side: float in [-1.0, 0.0, 1.0]:
+					var p: Vector2 = pad.centre + along * Track.PAD_LENGTH * (k / 8.0 - 0.5) + along.orthogonal() * side * Track.PAD_HALF_WIDTH
+					var o := t.offset_near(p, mid)
+					var lat := t.lateral_of(p, o)
+					var room := t.half_width_at(o) - absf(lat)
+					check(room >= 3.0, "%s: %.1f px from the road edge" % [at, room])
+					check(t.level_at(o) == pad.level, "%s: partly on another level" % at)
 					var surface := t.surface_at(p, o, lat, pad.level)
 					check(surface == t.road_surface and not t.ramp_at(o, lat), "%s: on %s or a ramp" % [at, surface])
 					if pad.level == 0:

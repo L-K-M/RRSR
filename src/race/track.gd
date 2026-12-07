@@ -92,7 +92,7 @@ var gaps: Array[Dictionary] = []       ## {from, to}
 var gates: Array[Dictionary] = []    ## {at, open, closed, phase, shut, body, shape, bar, lights}
 var trains: Array[Dictionary] = []   ## {at, period, phase, speed, cars, reach, head, node, lights, hit}
 var crossings: Array[Dictionary] = []  ## {pos, a, b, busy_a, busy_b, lamps}: the centre line passes `pos` at offsets a < b
-var pads: Array[Dictionary] = []      ## {from, to, lat, level, node}: boost pads
+var pads: Array[Dictionary] = []      ## {from, to, lat, level, centre, turn, node}: boost pads
 var bridges: Array[Dictionary] = []   ## {from, to, rail_segments}: raised road (level 1)
 var overpasses: Array[Dictionary] = []  ## {pos, a, b, upper}: crossings where a bridge passes over the other road
 var _rail_segments := PackedVector2Array()   ## pairs of points: every bridge rail, which only bridge shots meet
@@ -165,7 +165,7 @@ func build(d: Dictionary) -> void:
 			"boost":
 				pads.append({"from": o - PAD_LENGTH / 2.0, "to": o + PAD_LENGTH / 2.0, "lat": float(f.get("lat", 0)), "level": 0})
 	for pad in pads:
-		_set_pad_level(pad)
+		_place_pad(pad)
 	_split_overpasses()
 	_compute_walls()
 	_build_ground()
@@ -383,21 +383,29 @@ const PAD_HALF_WIDTH := 13.0
 const PAD_BOOST := 0.9
 
 
-## A pad is on the level of its middle. One that runs off the end of a bridge is a mistake in the track data:
-## its two ends would be on different levels.
-func _set_pad_level(pad: Dictionary) -> void:
+## A pad is a rigid plate, square to the road at its middle, so it boosts exactly where it is drawn: measured in
+## the road's own frame (offset and lateral), the inside of a tight bend is squeezed. It is on the level of its
+## middle; one that runs off the end of a bridge is a mistake in the track data.
+func _place_pad(pad: Dictionary) -> void:
 	var mid: float = (pad.from + pad.to) / 2.0
+	pad.centre = point_at(mid) + right_at(mid) * pad.lat
+	pad.turn = tangent_at(mid).angle()
 	pad.level = level_at(mid)
+	var along := Vector2.from_angle(pad.turn)
 	for k in 9:
-		if level_at(pad.from + PAD_LENGTH * k / 8.0) != pad.level:
+		var p: Vector2 = pad.centre + along * PAD_LENGTH * (k / 8.0 - 0.5)
+		if level_at(offset_near(p, mid)) != pad.level:
 			push_error("%s: the boost pad at %.0f runs off the end of a bridge; put it wholly on or off the bridge" % [id, mid])
 			return
 
 
-## Is a car at offset `o`, lateral `lat` and `level` on a boost pad?
-func pad_at(o: float, lat: float, level: int) -> bool:
+## Is a car at `pos` on `level` on a boost pad?
+func pad_at(pos: Vector2, level: int) -> bool:
 	for pad in pads:
-		if pad.level == level and absf(lat - pad.lat) <= PAD_HALF_WIDTH and _in_span(o, pad.from, pad.to):
+		if pad.level != level:
+			continue
+		var local: Vector2 = (pos - pad.centre).rotated(-pad.turn)
+		if absf(local.x) <= PAD_LENGTH / 2.0 and absf(local.y) <= PAD_HALF_WIDTH:
 			return true
 	return false
 
@@ -1257,10 +1265,9 @@ func _build_pads(level: int) -> void:
 		if pad.level != level:
 			continue
 		var z := DECK_Z if level > 0 else 0
-		var o: float = (pad.from + pad.to) / 2.0
-		var t := tangent_at(o)
-		var n := right_at(o)
-		var c: Vector2 = point_at(o) + n * pad.lat
+		var t := Vector2.from_angle(pad.turn)
+		var n := Vector2(-t.y, t.x)
+		var c: Vector2 = pad.centre
 		var hl := PAD_LENGTH / 2.0
 		var hw := PAD_HALF_WIDTH
 		var plate := Polygon2D.new()
