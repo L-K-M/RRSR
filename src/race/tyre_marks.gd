@@ -44,11 +44,12 @@ var _ruts: _Stream
 var _last := {}   ## car instance id -> where its two rear wheels last laid a mark (INF: not marking)
 
 
-## A batch of pieces of mark drawn as one canvas item.
+## A batch of pieces of mark drawn as one canvas item, with a single command: a line of some width is a command
+## per piece, and the rubber laid with a track has thousands.
 class _Chunk extends Node2D:
 	var points := PackedVector2Array()
 	var colors := PackedColorArray()
-	var width := MARK_WIDTH
+	var width := MARK_WIDTH   ## 1 draws hairlines, which stay a pixel wide whatever the zoom
 
 	func add(a: Vector2, b: Vector2, col: Color) -> void:
 		points.append(a)
@@ -56,8 +57,37 @@ class _Chunk extends Node2D:
 		colors.append(col)
 
 	func _draw() -> void:
-		if not colors.is_empty():
-			draw_multiline_colors(points, colors, width)
+		if colors.is_empty():
+			return
+		if width <= 1.0:
+			draw_multiline_colors(points, colors, -1.0)
+			return
+		var n := colors.size()
+		var verts := PackedVector2Array()
+		var cols := PackedColorArray()
+		var tris := PackedInt32Array()
+		verts.resize(n * 4)
+		cols.resize(n * 4)
+		tris.resize(n * 6)
+		for i in n:
+			var a := points[i * 2]
+			var b := points[i * 2 + 1]
+			var side := (b - a).orthogonal().normalized() * width * 0.5
+			var v := i * 4
+			verts[v] = a - side
+			verts[v + 1] = a + side
+			verts[v + 2] = b + side
+			verts[v + 3] = b - side
+			for k in 4:
+				cols[v + k] = colors[i]
+			var t := i * 6
+			tris[t] = v
+			tris[t + 1] = v + 1
+			tris[t + 2] = v + 2
+			tris[t + 3] = v
+			tris[t + 4] = v + 2
+			tris[t + 5] = v + 3
+		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), tris, verts, cols)
 
 
 ## The marks laid during the race, in chunks. Past MAX_CHUNKS the oldest goes, and the older half fades out
@@ -158,7 +188,12 @@ func lay(car: Car) -> void:
 	for i in 2:
 		var w := wheels[i]
 		var d := w - car.global_position
-		var surface := _track.surface_at(w, car.offset + d.dot(along), car.lateral + d.dot(right), _level)
+		var o := car.offset + d.dot(along)
+		# A wheel still on the ground behind a bridge, or already past its end, is not on this level.
+		if _track.level_at(o) != _level:
+			last[i] = Vector2.INF
+			continue
+		var surface := _track.surface_at(w, o, car.lateral + d.dot(right), _level)
 		var s := strength(surface, fwd, car.velocity, car.drift_dir != 0, car.controls.brake, car.controls.throttle)
 		if s <= 0.0 or _track.pad_at(w, _level):
 			last[i] = Vector2.INF
@@ -170,7 +205,8 @@ func lay(car: Car) -> void:
 		var step := RUT_STEP if rut else MARK_STEP
 		if last[i].distance_squared_to(w) < step * step:
 			continue   # the mark goes on from where it last laid a piece
-		mark(last[i], w, s, rut)
+		if not _track.pad_at((last[i] + w) * 0.5, _level):   # nor across the corner of a pad
+			mark(last[i], w, s, rut)
 		last[i] = w
 	_last[key] = last
 

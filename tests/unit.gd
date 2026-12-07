@@ -548,7 +548,10 @@ func _plain_road_near(t: Track, p: Vector2, level: int) -> bool:
 	for d: Vector2 in [Vector2.ZERO, Vector2(1.5, 0), Vector2(-1.5, 0), Vector2(0, 1.5), Vector2(0, -1.5)]:
 		var q := p + d
 		var o := t.offset_of(q) if level == 0 else t.offset_near(q, t.bridges[0].from)
-		if t.surface_at(q, o, t.lateral_of(q, o), level) == t.road_surface and not t.pad_at(q, level):
+		var lat := t.lateral_of(q, o)
+		if level > 0 and absf(lat) > t.half_width_at(o):
+			continue   # surface_at takes a whole deck as road: off its side is off the bridge
+		if t.surface_at(q, o, lat, level) == t.road_surface and not t.pad_at(q, level):
 			return true
 	return false
 
@@ -571,7 +574,8 @@ func test_tyre_mark_strength() -> void:
 		check(TyreMarks.strength(s, up, slide, true, 1.0, 0.0) == 0.0, "a sliding car marked %s" % s)
 
 
-## A car sliding across the road leaves rubber behind its rear wheels; the same car driving straight leaves none.
+## A car sliding across the road leaves rubber exactly where its rear wheels were, as drawn; the same car driving
+## straight leaves none.
 func test_tyre_marks_follow_a_sliding_car() -> void:
 	for sideways in [0.0, 90.0]:
 		var r := _race("greenfield")
@@ -584,22 +588,52 @@ func test_tyre_marks_follow_a_sliding_car() -> void:
 		c.controls.clear()
 		c.controls.throttle = 1.0
 		c.collision_mask = 0   # the cars of earlier tests' races stay in the physics space until the frame ends
-		var path := PackedVector2Array()
+		var wheels := PackedVector2Array()
 		for step in 20:
 			c.step(1.0 / 60.0)   # only this car, driven straight on, with no computer driver to brake it
-			path.append(c.global_position)
+			wheels.append_array(c.rear_wheels())
 			check(c.surface == "asphalt", "the test car left the asphalt (%s)" % c.surface)
-		var near := 0
-		for p in r.track.marks[0].laid_in_race():
-			for q in path:
-				if p.distance_to(q) < c.size.length() * 0.5 + 2.0:
-					near += 1
-					break
+		var laid := r.track.marks[0].laid_in_race()
+		var stray := 0
+		for p in laid:
+			var nearest := INF
+			for q in wheels:
+				nearest = minf(nearest, p.distance_to(q))
+			if nearest > 0.01:
+				stray += 1
 		if sideways > 0.0:
-			check(near >= 8, "a sliding car left %d ends of rubber along its path" % near)
+			check(laid.size() >= 8, "a sliding car left only %d ends of rubber" % laid.size())
+			check(stray == 0, "%d ends of rubber lie where no rear wheel was" % stray)
 		else:
-			check(near == 0, "a car driving straight left %d ends of rubber along its path" % near)
+			check(laid.is_empty(), "a car driving straight left %d ends of rubber" % laid.size())
 		r.free()
+
+
+## A car that has just driven onto a bridge lays deck marks only on the deck. Its rear wheels, still on the road
+## behind where the deck starts, lay none there: the deck marks are drawn above the cars on the ground.
+func test_tyre_marks_stay_on_their_level() -> void:
+	var r := _race("pretzel_flyover")
+	r.effects_enabled = true
+	var t := r.track
+	var c: Car = r.cars[0]
+	var start: float = t.bridges[0].from
+	var o := start + 3.0
+	c.place_at(t.point_at(o), t.heading_at(o), o)
+	c.collision_mask = 0
+	c.velocity = c.forward() * 200.0 + c.forward().orthogonal() * 90.0
+	c.controls.clear()
+	c.controls.throttle = 1.0
+	for step in 8:
+		c.step(1.0 / 60.0)
+	check(c.level == 1, "the test car is not on the bridge")
+	var laid := t.marks[1].laid_in_race()
+	var off := 0
+	for p in laid:
+		if t.level_at(t.offset_near(p, o)) != 1:
+			off += 1
+	check(not laid.is_empty(), "the sliding car left no marks on the deck")
+	check(off == 0, "%d of %d ends of deck marks lie off the deck" % [off, laid.size()])
+	r.free()
 
 
 ## Marks laid during a race stop at a cap, and the oldest go first.
