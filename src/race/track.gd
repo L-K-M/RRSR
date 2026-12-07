@@ -2147,7 +2147,8 @@ func _build_shore(layer: Node2D, rng: RandomNumberGenerator, grid: Dictionary, s
 	return placed
 
 
-## Parasols on the dry sand above the wet, each with a lounger or two beside it, heads up the beach.
+## Parasols on the dry sand above the wet, each with a lounger or two beside it, heads up the beach: a parasol
+## stands only where one of its loungers fits too.
 func _build_beach(layer: Node2D, rng: RandomNumberGenerator, grid: Dictionary, points: PackedVector2Array,
 		scale_k: float) -> int:
 	var placed := 0
@@ -2160,15 +2161,24 @@ func _build_beach(layer: Node2D, rng: RandomNumberGenerator, grid: Dictionary, p
 			continue
 		var size := float(Art.PROP_SIZE.parasol) * rng.randf_range(0.9, 1.1) * scale_k
 		var at := w - sea.towards * (sea.shore_width(w) + rng.randf_range(14.0, 50.0))
-		if not _try_prop(layer, grid, "parasol", at, size, rng.randf() * TAU):
+		var turn := rng.randf() * TAU
+		if not _fits(grid, "parasol", at, size, turn):
 			continue
-		placed += 1
+		var loungers: Array[Dictionary] = []
 		var sides := [1.0, -1.0] if rng.randf() < 0.4 else [1.0 if rng.randf() < 0.5 else -1.0]
 		for side: float in sides:
 			var lounger := float(Art.PROP_SIZE.loungers) * rng.randf_range(0.95, 1.05) * scale_k
 			var by := at + sea.across * side * (size * 0.5 + lounger * 0.4 + 2.0)
-			if _try_prop(layer, grid, "loungers", by, lounger, face + rng.randf_range(-0.15, 0.15)):
-				placed += 1
+			var heads := face + rng.randf_range(-0.15, 0.15)
+			if _fits(grid, "loungers", by, lounger, heads):
+				loungers.append({"at": by, "size": lounger, "turn": heads})
+		if loungers.is_empty():
+			continue
+		_place_prop(layer, grid, "parasol", at, size, turn)
+		placed += 1
+		for l in loungers:
+			_place_prop(layer, grid, "loungers", l.at, l.size, l.turn)
+			placed += 1
 	return placed
 
 

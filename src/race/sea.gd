@@ -61,17 +61,32 @@ func build(track: Track, coast: Dictionary) -> void:
 	_lay(track)
 
 
-## Whether the water, the wet sand or the quay come within `radius` of `p`.
+## Whether the water, the wet sand and its frayed top, or the quay come within `radius` of `p`. Past the ends of
+## the shore there is no sea.
 func covers(p: Vector2, radius: float) -> bool:
-	return _clearance(p, radius) < 0.0
+	var k := (p.dot(across) - _from) / STEP
+	var last := _shore.size() - 1
+	if k < -radius / STEP or k > last + radius / STEP:
+		return false
+	var i := clampi(floori(k), 0, last - 1)
+	if k >= 0.0 and k <= last and p.dot(towards) >= lerpf(_top(i), _top(i + 1), k - i):
+		return true
+	# Outside, it is covered if the disc reaches the edge of the land between any two of the shore's points.
+	var reach := ceili(radius / STEP) + 1
+	for n in range(maxi(0, i - reach), mini(last, i + reach + 1)):
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, _edge(n), _edge(n + 1))) < radius:
+			return true
+	return false
 
 
 ## Whether a thing at `p` lies wholly on the water, clear of the shore: it reaches `out` from `p` towards the land
 ## and `wide` either way along the shore.
 func afloat(p: Vector2, out: float, wide: float) -> bool:
 	var k := (p.dot(across) - _from) / STEP
+	if k - wide / STEP < 0.0 or k + wide / STEP > _shore.size() - 1:
+		return false
 	for j in range(floori(k - wide / STEP), ceili(k + wide / STEP) + 1):
-		if p.dot(towards) - out < _shore[clampi(j, 0, _shore.size() - 1)]:
+		if p.dot(towards) - out < _shore[j]:
 			return false
 	return true
 
@@ -93,20 +108,15 @@ func shore_width(p: Vector2) -> float:
 	return _wet[k]
 
 
-## How far the top of the wet sand or the quay is from the disc of `radius` round `p`, measured out to sea:
-## negative where the disc reaches over it.
-func _clearance(p: Vector2, radius: float) -> float:
-	var k := (p.dot(across) - _from) / STEP
-	var reach := ceili(radius / STEP)
-	var least := INF
-	for j in range(floori(k) - reach, ceili(k) + reach + 1):
-		var i := clampi(j, 0, _shore.size() - 1)
-		var du := absf(_from + j * STEP - p.dot(across))
-		if du > radius + STEP:
-			continue
-		var high := p.dot(towards) + sqrt(maxf(0.0, radius * radius - du * du))
-		least = minf(least, _shore[i] - _wet[i] - high)
-	return least
+## How far out the dry land ends at `k` steps across: above the waterline by the wet sand and as far again as
+## its frayed top can reach (_fray), or by the quay.
+func _top(k: int) -> float:
+	return _shore[k] - _wet[k] - (0.0 if quay else 2.0 * FRAY.y)
+
+
+## The edge of the dry land at `k` steps across.
+func _edge(k: int) -> Vector2:
+	return across * (_from + k * STEP) + towards * _top(k)
 
 
 ## How far out (along `towards`) the land reaches at each step across the map: the road's walls on either side

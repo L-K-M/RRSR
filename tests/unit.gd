@@ -1388,6 +1388,9 @@ func test_shore_things_stand_where_they_would() -> void:
 			if p.kind == "loungers":
 				check(_has_neighbour(t, p, ["parasol"], 0.8), "%s: loungers with no parasol at %s" % [id,
 					p.pos.round()])
+			if p.kind == "parasol":
+				check(_has_neighbour(t, p, ["loungers"], 0.8), "%s: a parasol with no loungers at %s" % [id,
+					p.pos.round()])
 			if p.kind == "container" and t.sea.covers(p.pos, 100.0):
 				yard += 1
 		check(int(counts.get("boat", 0)) >= 3, "%s: only %d boats" % [id, counts.get("boat", 0)])
@@ -1398,6 +1401,69 @@ func test_shore_things_stand_where_they_would() -> void:
 			check(int(counts.get("parasol", 0)) >= 8, "%s: only %d parasols on the beach" % [id,
 				counts.get("parasol", 0)])
 		t.free()
+
+
+## The sea as drawn, measured on its own meshes rather than on Sea.covers: no scenery but boats meets its water,
+## its wet sand and the frayed top of it, or its quay, and Sea.covers takes in all of it. Past the ends of the
+## shore there is no sea.
+func test_scenery_keeps_off_the_sea_as_drawn() -> void:
+	for id in ["beach_bay", "sunset_harbor"]:
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var tris: Array[PackedVector2Array] = []
+		var boxes: Array[Rect2] = []
+		for child in t.sea.get_children():
+			if child is MeshInstance2D:
+				var verts: PackedVector2Array = (child as MeshInstance2D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+				for k in range(0, verts.size(), 3):
+					var tri := PackedVector2Array([verts[k], verts[k + 1], verts[k + 2]])
+					tris.append(tri)
+					boxes.append(Rect2(tri[0], Vector2.ZERO).expand(tri[1]).expand(tri[2]))
+		var on := 0
+		for p in t.props:
+			if p.kind == "boat":
+				continue
+			var foot: float = p.size * Track.FOOT
+			if Track.PROP_SHAPES.get(p.kind, [""])[0] == "box":
+				var tex: Texture2D = Art.tex(p.kind)
+				foot = (tex.get_size() * (p.size / maxf(tex.get_size().x, tex.get_size().y)) * 0.5).length()
+			var near := Rect2(p.pos - Vector2(foot, foot), Vector2(foot, foot) * 2.0)
+			for n in tris.size():
+				if boxes[n].intersects(near) and _disc_meets_triangle(p.pos, foot, tris[n]):
+					on += 1
+					break
+		check(on == 0, "%s: %d props stand on the sea as drawn" % [id, on])
+		# Sea.covers takes in at least what is drawn: small discs up the shore from the waterline, at its points and
+		# between them, that meet a drawn triangle are covered.
+		var missed := 0
+		var points := t.sea.waterline(t.bounds.grow(300.0), Sea.STEP)
+		for k in points.size() - 1:
+			for at: Vector2 in [points[k], (points[k] + points[k + 1]) / 2.0]:
+				for up in range(0, 30):
+					var q: Vector2 = at - t.sea.towards * float(up)
+					var near := Rect2(q - Vector2.ONE, Vector2.ONE * 2.0)
+					for n in tris.size():
+						if boxes[n].intersects(near) and _disc_meets_triangle(q, 1.0, tris[n]):
+							if not t.sea.covers(q, 1.0):
+								missed += 1
+							break
+		check(missed == 0, "%s: %d small discs meet the drawn shore but are not covered" % [id, missed])
+		var past := t.sea.waterline(Rect2(-1e6, -1e6, 2e6, 2e6), Sea.STEP)
+		for end in [past[0] - t.sea.across * Sea.STEP * 2.0, past[past.size() - 1] + t.sea.across * Sea.STEP * 2.0]:
+			var out: Vector2 = end + t.sea.towards * 60.0
+			check(not t.sea.covers(out, 4.0) and not t.sea.afloat(out, 4.0, 4.0), "%s: sea past the end of the shore"
+				% id)
+		t.free()
+
+
+## Whether the disc of `radius` round `p` meets the triangle `tri`.
+func _disc_meets_triangle(p: Vector2, radius: float, tri: PackedVector2Array) -> bool:
+	if Geometry2D.is_point_in_polygon(p, tri):
+		return true
+	for e in 3:
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, tri[e], tri[(e + 1) % 3])) < radius:
+			return true
+	return false
 
 
 ## The water a car jumps is a creek that runs on across the land from its gap, until it runs off the map or rises
