@@ -42,11 +42,18 @@ const SERIES := [
 ]
 
 
+## Circuits raced only in a quick race: each cup is a set of four tracks in themed worlds.
+const QUICK_RACE_TRACKS := ["scissor_junction"]
+
+
+## Every circuit: the cups' in order, then the quick-race-only ones.
 static func all_tracks() -> Array:
 	var tracks: Array = []
 	for cup in SERIES:
 		tracks.append_array(cup.tracks)
+	tracks.append_array(QUICK_RACE_TRACKS)
 	return tracks
+
 const DEFAULT_CAR := "doorstop"
 
 const PLAYER_COLORS := [

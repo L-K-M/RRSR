@@ -76,7 +76,7 @@ func setup(track_id: String, order: Array[Driver], lap_count: int) -> void:
 		var car := Car.new()
 		_car_layer.add_child(car)
 		car.setup(d, track, self)
-		car.place_at(track.grid_slot(i), track.heading_at(track.grid_offset(i)))
+		car.place_at(track.grid_slot(i), track.heading_at(track.grid_offset(i)), track.grid_offset(i))
 		car.place = i + 1     # grid position until the race starts
 		car.race_distance = car.offset - track.length if car.offset > track.length * 0.5 else car.offset
 		car.wrecked.connect(_on_wrecked)
