@@ -41,6 +41,7 @@ No track, name or art from an existing game is copied.
 | Readable hazards | Flashing lights at train crossings and gates; **warning lamps at crossings** that flash when traffic is coming on the other road |
 | Jumps | Ramps and water gaps, with a safe respawn past a gap |
 | A signature moment | **Bridges** that carry the road over itself |
+| The brave line pays | **Boost pads** on the inside of corners and before jumps |
 | Surfaces | Dirt, sand, ice, snow, oil and unpaved sections, with off-road cars; a slow runoff before the walls |
 
 ### Crossings (done)
@@ -63,11 +64,19 @@ underneath do not collide, the deck and its shadow hide the cars below, and weap
 on the level they were used on. **Pretzel Flyover** is a three-lobed knot with three meetings: the first, just
 after the start, is a flyover; the other two are crossings at road level. It is a quick-race circuit.
 
+### Boost pads (done)
+
+A pad is a short chevron strip on one line of the road that gives 0.9 s of boost: on the inside of a tight corner
+(hard to hit at speed), the run-up to the water jump, the approach to a crossing, or the bridge. Greenfield, Red
+Mesa, Frostbite, Scissor Junction and Pretzel Flyover have two each. Bolder computer drivers steer for a pad; in a
+two-lap sim with eight cars they took 14 to 25 of the 32 possible passes per track.
+
 ## Next
 
 In order of value for the effort:
 
-1. **Boost pads** on the riskier line through a corner or just before a jump, so the brave line pays.
+1. **Boost pads on the other tracks.** Placing them is data only, and a unit test checks that each pad lies on
+   plain road.
 2. **Shortcuts and split routes** with a price: a narrow path past water, a rough-surface cut that suits
    off-road cars, a gate that is only sometimes open.
 3. **Pickups on risky lines.** Supply pickups are on the track now; putting some on the riskier lines, and
@@ -81,6 +90,7 @@ In order of value for the effort:
 - The road contrasts with the verge and ground, and every hazard is visible before it matters.
 - A straight before every jump, and room after every hazard to recover.
 - An easy stretch where boosts and rockets are useful.
+- Two boost pads on the riskier lines, on plain road (`test_boost_pads_lie_on_clear_road` checks this).
 - Check meetings and wrecks in the headless sim (`crossing_meet_ticks`, `train_hits`, `wrecks`), and look
   at a 2-player screenshot of each feature.
 

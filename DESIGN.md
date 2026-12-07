@@ -59,7 +59,7 @@ in the supply beacons on the circuit.
 ## Tracks
 
 Data files: a closed centre line (control points), a smoothly varying width profile, verge width, base ground (grass, sand, snow, concrete),
-surface patches and unpaved sections, features (ramps and gaps, gates that open and close, level crossings with trains, tunnels, bridges),
+surface patches and unpaved sections, features (ramps and gaps, gates that open and close, level crossings with trains, tunnels, bridges, boost pads),
 decoration rules. The builder generates road mesh, kerbs, walls, collision, the AI racing line, lap checkpoints and
 the surface lookup from that file, so a track editor can come later without changing the game.
 Cars can leave the road: beyond the verge the walls stand back to leave a runoff where there is room, slow going
@@ -77,7 +77,10 @@ another part of the track the roads do not meet: cars on the bridge collide only
 cars below drive under the deck (which hides them), and rockets, mines, blasts, dust and oil stay on their own level;
 a rocket fired on a bridge comes back to the ground past its end. Along a bridge the ground walls give way to its
 rails, and around its ends they hug the verge. Pretzel Flyover, a three-lobed knot with a flyover and two crossings,
-is raced in quick races. docs/TRACK_DESIGN.md explains why tracks are built this way and what comes next.
+is raced in quick races.
+A boost pad (`{"type": "boost", "at": …, "lat": …}`) is a short strip on one line of the road, usually the inside of
+a corner or the run-up to a jump; driving over it gives 0.9 s of boost. Bolder computer drivers take its line.
+docs/TRACK_DESIGN.md explains why tracks are built this way and what comes next.
 Worlds include the beach, Alps, heaven, hell, fantasy, oversized and miniaturized scenery, and a neon skyway.
 Some circuits add crosswinds or longer low-gravity jumps.
 

@@ -88,6 +88,7 @@ var gaps: Array[Dictionary] = []       ## {from, to}
 var gates: Array[Dictionary] = []    ## {at, open, closed, phase, shut, body, shape, bar, lights}
 var trains: Array[Dictionary] = []   ## {at, period, phase, speed, cars, reach, head, node, lights, hit}
 var crossings: Array[Dictionary] = []  ## {pos, a, b, busy_a, busy_b, lamps}: the centre line passes `pos` at offsets a < b
+var pads: Array[Dictionary] = []      ## {from, to, lat, level}: boost pads
 var bridges: Array[Dictionary] = []   ## {from, to, rail_segments}: raised road (level 1)
 var overpasses: Array[Dictionary] = []  ## {pos, a, b, upper}: crossings where a bridge passes over the other road
 var _rail_segments := PackedVector2Array()   ## pairs of points: every bridge rail, which only bridge shots meet
@@ -96,6 +97,7 @@ var time := 0.0
 var train_hits := 0                  ## for tests
 var gate_blocks := 0                 ## ticks a closed gate held somebody up (tests)
 var crossing_meets := 0              ## ticks with traffic coming on both roads of a crossing (tests)
+var pad_hits := 0                    ## boosts started by a pad (tests)
 var elevation: Elevation            ## scenery at a height, in perspective about the camera
 var scenery: Node2D                 ## the world's landmarks (themed_scenery.gd)
 var props: Array[Dictionary] = []   ## placed decoration: {kind, pos, size, height}
@@ -156,6 +158,10 @@ func build(d: Dictionary) -> void:
 					"speed": float(f.get("speed", 260.0)), "cars": int(f.get("cars", 3)), "head": -INF, "hit": {}})
 			"bridge":
 				bridges.append({"from": o, "to": o + float(f.get("len", 400))})
+			"boost":
+				pads.append({"from": o - PAD_LENGTH / 2.0, "to": o + PAD_LENGTH / 2.0, "lat": float(f.get("lat", 0)), "level": 0})
+	for pad in pads:
+		pad.level = level_at(pad.from)
 	_split_overpasses()
 	_compute_walls()
 	_build_ground()
@@ -170,6 +176,7 @@ func build(d: Dictionary) -> void:
 	add_child(_patch_layer)
 	_build_patches()
 	_build_walls()
+	_build_pads()
 	_build_start()
 	_build_decor()
 
@@ -346,6 +353,32 @@ func offset_near(pos: Vector2, hint: float) -> float:
 			best_seg = d
 			best = (best_i + k + t) * step
 	return fposmod(best, length)
+
+
+## Boost pads: a short strip on one line of the road. Driving over one gives PAD_BOOST seconds of boost.
+const PAD_LENGTH := 36.0
+const PAD_HALF_WIDTH := 13.0
+const PAD_BOOST := 0.9
+
+
+## Is a car at offset `o`, lateral `lat` and `level` on a boost pad?
+func pad_at(o: float, lat: float, level: int) -> bool:
+	for pad in pads:
+		if pad.level == level and absf(lat - pad.lat) <= PAD_HALF_WIDTH and _in_span(o, pad.from, pad.to):
+			return true
+	return false
+
+
+## The next boost pad on `level` within `ahead` of `o`, or an empty dictionary.
+func pad_ahead(o: float, ahead: float, level: int) -> Dictionary:
+	var best := {}
+	var best_d := ahead
+	for pad in pads:
+		var d := fposmod(pad.from - o, length)
+		if pad.level == level and d < best_d:
+			best = pad
+			best_d = d
+	return best
 
 
 ## 1 on a bridge, 0 on the ground.
@@ -1183,6 +1216,31 @@ func _crosses_wall(a: Vector2, b: Vector2) -> bool:
 			if Geometry2D.segment_intersects_segment(a, b, _wall_segments[idx], _wall_segments[idx + 1]) != null:
 				return true
 	return false
+
+
+## Orange chevrons pointing along the road on a dark plate.
+func _build_pads() -> void:
+	for pad in pads:
+		var z := DECK_Z if pad.level > 0 else 0
+		var o: float = (pad.from + pad.to) / 2.0
+		var t := tangent_at(o)
+		var n := right_at(o)
+		var c: Vector2 = point_at(o) + n * pad.lat
+		var hl := PAD_LENGTH / 2.0
+		var hw := PAD_HALF_WIDTH
+		var plate := Polygon2D.new()
+		plate.polygon = PackedVector2Array([c - t * hl - n * hw, c + t * hl - n * hw, c + t * hl + n * hw, c - t * hl + n * hw])
+		plate.color = Color(0.12, 0.1, 0.08, 0.85)
+		plate.z_index = z
+		add_child(plate)
+		for k in 3:
+			var tip: Vector2 = c + t * (hl - 4.0 - k * 11.0)
+			var chev := Polygon2D.new()
+			chev.polygon = PackedVector2Array([tip, tip - t * 7.0 - n * (hw - 3.0), tip - t * 11.0 - n * (hw - 3.0),
+				tip - t * 4.0, tip - t * 11.0 + n * (hw - 3.0), tip - t * 7.0 + n * (hw - 3.0)])
+			chev.color = Color("ffb020")
+			chev.z_index = z
+			add_child(chev)
 
 
 func _build_start() -> void:
