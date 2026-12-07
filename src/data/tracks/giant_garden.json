@@ -1,0 +1,49 @@
+{
+ "id": "giant_garden",
+ "name": "Giant Garden",
+ "theme": "giant",
+ "ground": "grass",
+ "road": "dirt",
+ "wall": "tyrewall",
+ "width": 88,
+ "verge": 26,
+ "points": [
+  [580, 520],
+  [1000, 430],
+  [1450, 480],
+  [1800, 420],
+  [2100, 680],
+  [2000, 1050],
+  [2150, 1400],
+  [1850, 1680],
+  [1450, 1580],
+  [1100, 1800],
+  [700, 1680],
+  [420, 1400],
+  [480, 1050],
+  [360, 750]
+ ],
+ "features": [
+  {"type": "gate", "at": 0.35, "open": 3.5, "closed": 2.5, "phase": 1.0}
+ ],
+ "patches": [
+  {"surface": "sand", "at": 0.22, "lat": -10, "radius": 40},
+  {"surface": "grass", "at": 0.55, "lat": 12, "radius": 36},
+  {"surface": "dirt", "at": 0.85, "lat": -8, "radius": 32}
+ ],
+ "decor": {
+  "seed": 99,
+  "count": 170,
+  "scale": 0.35,
+  "props": ["tree", "tree", "bush", "bush", "rock", "house", "tyres", "stand"]
+ },
+ "width_profile": [
+  [0, 1],
+  [0.18, 1.25],
+  [0.36, 0.78],
+  [0.55, 1.15],
+  [0.74, 0.8],
+  [0.9, 1.2],
+  [1, 1]
+ ]
+}

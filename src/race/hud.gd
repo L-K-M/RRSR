@@ -153,6 +153,9 @@ func _on_draw() -> void:
 		var n := ceili(-race.clock)
 		UI.text(ci, Vector2(0, size.y / 2.0 - 30), str(n), UI.L, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 		UI.text(ci, Vector2(0, size.y / 2.0 + 4), race.track.display_name.to_upper(), UI.M, UI.INK, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		var tagline: String = race.track.data.get("tagline", "")
+		if not tagline.is_empty():
+			UI.text(ci, Vector2(0, size.y / 2.0 + 22), tagline.to_upper(), UI.S, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	elif race.clock < 1.0:
 		UI.text(ci, Vector2(0, size.y / 2.0 - 30), "GO!", UI.L, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	var y := size.y / 2.0 + 40

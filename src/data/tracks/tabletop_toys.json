@@ -1,0 +1,136 @@
+{
+ "id": "tabletop_toys",
+ "name": "Toybox Turnpike",
+ "theme": "toys",
+ "ground": "grass",
+ "road": "asphalt",
+ "verge_surface": "sand",
+ "width": 84,
+ "verge": 24,
+ "wall": "barrier",
+ "points": [
+  [
+   560,
+   460
+  ],
+  [
+   930,
+   370
+  ],
+  [
+   1360,
+   390
+  ],
+  [
+   1760,
+   520
+  ],
+  [
+   2040,
+   800
+  ],
+  [
+   1970,
+   1150
+  ],
+  [
+   1660,
+   1390
+  ],
+  [
+   1280,
+   1470
+  ],
+  [
+   930,
+   1340
+  ],
+  [
+   620,
+   1190
+  ],
+  [
+   420,
+   900
+  ],
+  [
+   390,
+   650
+  ]
+ ],
+ "features": [
+  {
+   "type": "gate",
+   "at": 0.36,
+   "open": 4.0,
+   "closed": 1.6,
+   "phase": 0.7
+  },
+  {
+   "type": "ramp",
+   "at": 0.73
+  }
+ ],
+ "patches": [
+  {
+   "surface": "dirt",
+   "at": 0.2,
+   "lat": -14,
+   "radius": 30
+  },
+  {
+   "surface": "sand",
+   "at": 0.58,
+   "lat": 12,
+   "radius": 36
+  }
+ ],
+ "decor": {
+  "seed": 23,
+  "count": 120,
+  "scale": 3.0,
+  "props": [
+   "cones",
+   "cones",
+   "drums",
+   "tyres",
+   "house",
+   "stand",
+   "bush"
+  ]
+ },
+ "width_profile": [
+  [
+   0,
+   1
+  ],
+  [
+   0.12,
+   1.22
+  ],
+  [
+   0.25,
+   1
+  ],
+  [
+   0.4,
+   0.78
+  ],
+  [
+   0.55,
+   0.95
+  ],
+  [
+   0.72,
+   1.28
+  ],
+  [
+   0.86,
+   0.86
+  ],
+  [
+   1,
+   1
+  ]
+ ]
+}

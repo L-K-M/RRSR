@@ -67,5 +67,5 @@ func _draw_screen(size: Vector2) -> void:
 	CarCard.stats(self, r.position + Vector2(10, 162), r.size.x - 20, id, "", not have)
 	if not have:
 		UI.text(self, Vector2(r.position.x, r.end.y - 22), "WIN IT: FINISH IN THE TOP 3", UI.S, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-		UI.text(self, Vector2(r.position.x, r.end.y - 10), "OF A SEASON RACE", UI.S, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		UI.text(self, Vector2(r.position.x, r.end.y - 10), "OF A CUP RACE", UI.S, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 	centre("ARROWS / STICK: BROWSE   B / ESC: BACK", size.y - 10, UI.DIM)

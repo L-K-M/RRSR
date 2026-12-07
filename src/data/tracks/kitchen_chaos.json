@@ -1,0 +1,49 @@
+{
+ "id": "kitchen_chaos",
+ "name": "Countertop Dash",
+ "theme": "tiny",
+ "ground": "concrete",
+ "road": "asphalt",
+ "wall": "barrier",
+ "width": 84,
+ "verge": 22,
+ "points": [
+  [500, 500],
+  [950, 420],
+  [1400, 480],
+  [1850, 450],
+  [2150, 750],
+  [2050, 1100],
+  [2200, 1400],
+  [1900, 1650],
+  [1500, 1550],
+  [1150, 1750],
+  [750, 1650],
+  [450, 1400],
+  [380, 1000],
+  [460, 700]
+ ],
+ "features": [
+  {"type": "train", "at": 0.4, "period": 7.0, "phase": 0.0, "speed": 320, "cars": 2},
+  {"type": "ramp", "at": 0.75}
+ ],
+ "patches": [
+  {"surface": "concrete", "at": 0.25, "lat": 0, "radius": 42},
+  {"surface": "dirt", "at": 0.6, "lat": 14, "radius": 30}
+ ],
+ "decor": {
+  "seed": 12,
+  "count": 110,
+  "scale": 3.0,
+  "props": ["house", "shed", "stand", "drums", "cones", "rock", "tyres"]
+ },
+ "width_profile": [
+  [0, 1],
+  [0.14, 0.8],
+  [0.3, 1.28],
+  [0.5, 0.78],
+  [0.68, 1.2],
+  [0.86, 0.85],
+  [1, 1]
+ ]
+}

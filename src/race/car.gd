@@ -59,6 +59,7 @@ var offscreen_time := 0.0
 var body: Sprite2D
 var shadow: Sprite2D
 var smoke_timer := 0.0
+var dust_timer := 0.0
 
 
 func setup(d: Driver, t: Track, r: Node) -> void:
@@ -195,11 +196,21 @@ func _drive(dt: float) -> void:
 	# Sideways grip: low grip (ice, oil) lets the car slide.
 	vl *= exp(-grip_now * dt)
 	velocity = fwd * vf + right * vl
+	if track != null:
+		var wind := float(track.data.get("crosswind", 0.0))
+		if wind != 0.0:
+			velocity += track.tangent_at(offset).orthogonal() * sin(track.time * 1.3) * wind * dt
 
 
 ## The surface under the car as this car feels it: off-road cars lose less on rough ground.
 func surface_handling() -> Dictionary:
 	var s: Dictionary = Track.SURFACES.get(surface, Track.SURFACES.asphalt)
+	if surface in ["dirt", "sand"]:
+		return {
+			"speed": s.speed - (1.0 - offroad) * 0.09,
+			"grip": lerpf(s.grip, 0.7, offroad * 0.55),
+			"drag": s.drag + (1.0 - offroad) * 10.0,
+		}
 	if offroad <= 0.0 or not s.get("rough", false):
 		return s
 	var asphalt: Dictionary = Track.SURFACES.asphalt
@@ -341,7 +352,8 @@ func _unwrap(delta: float) -> float:
 func launch(strength: float) -> void:
 	if airborne > 0.0:
 		return
-	air_total = clampf(strength / 420.0, 0.35, AIR_TIME_MAX)
+	var jump_scale := clampf(float(track.data.get("jump_scale", 1.0)), 0.5, 1.5) if track != null else 1.0
+	air_total = clampf(strength / 420.0, 0.35, AIR_TIME_MAX) * jump_scale
 	airborne = air_total
 	# In the air: off the car layer both ways, so cars on the ground pass under it.
 	collision_layer = 0
@@ -417,6 +429,13 @@ func _update_visuals(dt: float) -> void:
 		shadow.position = Vector2(2, 3) + Vector2(6, 9) * lift
 	else:
 		shadow.position = Vector2(2, 3)
+	if airborne <= 0.0 and surface in ["dirt", "sand", "grass", "snow", "packed_snow"] and velocity.length() > 45.0:
+		dust_timer -= dt
+		if dust_timer <= 0.0:
+			dust_timer = lerpf(0.12, 0.065, clampf(velocity.length() / max_speed, 0.0, 1.0))
+			race.dust(global_position, forward(), velocity, size, surface)
+	else:
+		dust_timer = 0.0
 	if damage > 60.0:
 		smoke_timer -= dt
 		if smoke_timer <= 0.0:

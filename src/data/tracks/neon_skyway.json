@@ -1,0 +1,132 @@
+{
+ "id": "neon_skyway",
+ "name": "Photon Skyway",
+ "theme": "sci_fi",
+ "crosswind": 15.0,
+ "tagline": "Suspended skyway",
+ "ground": "concrete",
+ "road": "asphalt",
+ "verge_surface": "concrete",
+ "width": 90,
+ "verge": 22,
+ "wall": "barrier",
+ "points": [
+  [
+   680,
+   520
+  ],
+  [
+   1080,
+   360
+  ],
+  [
+   1530,
+   390
+  ],
+  [
+   1900,
+   570
+  ],
+  [
+   2110,
+   910
+  ],
+  [
+   1970,
+   1260
+  ],
+  [
+   1600,
+   1510
+  ],
+  [
+   1200,
+   1580
+  ],
+  [
+   840,
+   1410
+  ],
+  [
+   560,
+   1160
+  ],
+  [
+   430,
+   830
+  ]
+ ],
+ "features": [
+  {
+   "type": "ramp",
+   "at": 0.22
+  },
+  {
+   "type": "gate",
+   "at": 0.68,
+   "open": 4.4,
+   "closed": 1.5,
+   "phase": 2.0
+  }
+ ],
+ "patches": [
+  {
+   "surface": "concrete",
+   "at": 0.4,
+   "lat": 0,
+   "radius": 44
+  },
+  {
+   "surface": "ice",
+   "at": 0.82,
+   "lat": -12,
+   "radius": 30
+  }
+ ],
+ "decor": {
+  "seed": 88,
+  "count": 110,
+  "props": [
+   "drums",
+   "cones",
+   "cones",
+   "stand",
+   "shed",
+   "tyres"
+  ]
+ },
+ "width_profile": [
+  [
+   0,
+   1
+  ],
+  [
+   0.15,
+   1.3
+  ],
+  [
+   0.3,
+   1.1
+  ],
+  [
+   0.45,
+   0.86
+  ],
+  [
+   0.6,
+   0.75
+  ],
+  [
+   0.74,
+   1
+  ],
+  [
+   0.88,
+   1.22
+  ],
+  [
+   1,
+   1
+  ]
+ ]
+}

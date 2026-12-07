@@ -160,7 +160,7 @@ func fit_quick_field() -> void:
 	var picks := {}
 	for h in humans:
 		picks[h] = h.model
-	series = 0 if best <= 1 else (1 if best == 2 else 2)
+	series = 0 if best <= 1 else (1 if best == 2 else (2 if best == 3 else 3))
 	_make_field()
 	for h in humans:
 		h.model = picks[h]
@@ -199,7 +199,6 @@ func finish_race(order: Array[Driver]) -> void:
 	last_track = track_id()
 	new_unlocks = []
 	var mult: float = Catalog.SERIES[series].prize
-	var qualify := ceili(order.size() / 2.0)
 	var fastest := fastest_lap(order)
 	var hitter := most_hits(order)
 	for i in order.size():
@@ -213,10 +212,6 @@ func finish_race(order: Array[Driver]) -> void:
 			d.last_bonus += int(Catalog.MOST_HITS_BONUS * mult)
 		d.money += d.last_prize + d.last_bonus
 		d.points += Catalog.POINTS[mini(i, Catalog.POINTS.size() - 1)]
-		if d.human and not quick and i >= qualify:
-			d.licence -= 1
-			if d.licence <= 0:
-				d.out = true
 		if not d.human:
 			# Computer drivers repair and restock for free.
 			d.damage = 0.0

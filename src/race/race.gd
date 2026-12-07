@@ -16,6 +16,7 @@ var cars: Array[Car] = []
 var humans: Array[Car] = []
 var ai := {}                     ## Car -> AIDriver
 var weapons: Array[Weapon] = []
+var pickups: Node2D
 var fx: Array[Dictionary] = []
 var camera: RaceCamera
 var hud: Node
@@ -47,6 +48,10 @@ func setup(track_id: String, order: Array[Driver], lap_count: int) -> void:
 	track = Track.new()
 	track.build(Track.load_file(track_id))
 	world.add_child(track)
+	pickups = preload("res://src/race/pickups.gd").new()
+	pickups.setup(track)
+	pickups.collected.connect(_on_pickup)
+	world.add_child(pickups)
 	_weapon_layer = Node2D.new()
 	_car_layer = Node2D.new()
 	_fx_layer = Node2D.new()
@@ -75,7 +80,7 @@ func setup(track_id: String, order: Array[Driver], lap_count: int) -> void:
 	if not attract:
 		for c in humans:
 			Sfx.engine_start(c)
-		Sfx.music("race%d" % (["greenfield", "red_mesa", "frostbite"].find(track_id) % 3 + 1))
+		Sfx.music("race%d" % (maxi(Catalog.all_tracks().find(track_id), 0) % 3 + 1))
 	camera = RaceCamera.new()
 	add_child(camera)
 	camera.targets = humans.duplicate() if not humans.is_empty() else [cars[0]]
@@ -120,6 +125,8 @@ func step(dt: float) -> void:
 	if state != "countdown":
 		for car in cars:
 			car.step(dt)
+		if state == "racing":
+			pickups.tick(dt, cars)
 		for w in weapons:
 			w.step(dt)
 		for i in range(weapons.size() - 1, -1, -1):
@@ -198,7 +205,8 @@ func _end() -> void:
 	if attract:
 		var again := Race.new()
 		again.attract = true
-		Game.start_quick(["greenfield", "red_mesa", "frostbite"][randi() % 3])
+		var tracks := Catalog.all_tracks()
+		Game.start_quick(tracks[randi() % tracks.size()])
 		get_parent().add_child(again)
 		queue_free()
 		return
@@ -211,6 +219,7 @@ func _camera(dt: float) -> void:
 	if attract and frame % 30 == 0:
 		camera.targets = [ranking()[0]]
 	var dropped := camera.frame_targets(dt)
+	track.update_prop_depth(camera.global_position)
 	for car in humans:
 		if car in dropped and not car.finished:
 			car.offscreen_time += dt
@@ -235,6 +244,12 @@ static func catch_up_target(car: Car, kept: Array) -> Car:
 
 
 # --- Weapons and effects ------------------------------------------------------
+
+func _on_pickup(car: Car, item: String) -> void:
+	_sound("buy", car.global_position, -3.0)
+	if hud != null and car.driver.human:
+		hud.message("%s FOUND %s" % [car.driver.label(), Catalog.ITEMS[item].name], car.driver.color)
+
 
 func spawn_weapon(car: Car, kind: String) -> void:
 	if kind == "oil":
@@ -269,6 +284,22 @@ func puff(pos: Vector2, c: Color) -> void:
 	if headless or fx.size() > 220:
 		return
 	_add_fx("puff", pos, Vector2(randf_range(-8, 8), randf_range(-8, 8)), 0.5, 0.6, 1.6, c)
+
+
+func dust(pos: Vector2, forward: Vector2, velocity: Vector2, size: Vector2, surface: String) -> void:
+	if headless or fx.size() >= 218:
+		return
+	var color := Color("d6bd91")
+	if surface in ["snow", "packed_snow"]:
+		color = Color("d9e5e8")
+	elif surface == "grass":
+		color = Color("a89569")
+	color.a = 0.68
+	var side := forward.orthogonal()
+	for sign_side in [-1.0, 1.0]:
+		var origin: Vector2 = pos - forward * size.y * 0.48 + side * size.x * 0.32 * sign_side
+		var drift := velocity * 0.12 - forward * randf_range(14.0, 28.0) + side * randf_range(-20.0, 20.0)
+		_add_fx("puff", origin, drift, randf_range(0.9, 1.2), 1.0, randf_range(3.5, 4.5), color)
 
 
 func _add_fx(tex_name: String, pos: Vector2, vel: Vector2, life: float, s0: float, s1: float, c: Color) -> void:

@@ -1,0 +1,49 @@
+{
+ "id": "beach_bay",
+ "name": "Coral Coast",
+ "theme": "beach",
+ "ground": "sand",
+ "road": "asphalt",
+ "wall": "barrier",
+ "width": 78,
+ "verge": 24,
+ "points": [
+  [550, 520],
+  [950, 420],
+  [1400, 400],
+  [1800, 480],
+  [2050, 700],
+  [1980, 1000],
+  [2100, 1300],
+  [1850, 1550],
+  [1450, 1620],
+  [1050, 1550],
+  [700, 1400],
+  [480, 1100],
+  [400, 800]
+ ],
+ "features": [
+  {"type": "ramp", "at": 0.3},
+  {"type": "gate", "at": 0.62, "open": 4.0, "closed": 2.5, "phase": 1.0}
+ ],
+ "sections": [
+  {"surface": "sand", "from": 0.33, "to": 0.46}
+ ],
+ "patches": [
+  {"surface": "sand", "at": 0.15, "lat": -12, "radius": 38},
+  {"surface": "dirt", "at": 0.55, "lat": 14, "radius": 32}
+ ],
+ "decor": {
+  "seed": 21,
+  "count": 150,
+  "props": ["tree", "tree", "bush", "rock", "rock", "house", "stand", "tyres"]
+ },
+ "width_profile": [
+  [0, 1],
+  [0.18, 1.25],
+  [0.4, 0.8],
+  [0.62, 1.2],
+  [0.85, 0.85],
+  [1, 1]
+ ]
+}

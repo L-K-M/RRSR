@@ -35,10 +35,18 @@ const MOST_HITS_BONUS := 300     ## most rivals wrecked, no bonus on a tie
 ## start: the best class a player may start the season in; ai: classes the computer drivers race in (repeats
 ## weight the pick); prize_car: class of the car the series champion wins.
 const SERIES := [
-	{"name": "ROOKIE", "tracks": ["greenfield", "red_mesa", "frostbite"], "prize": 1.0, "skill": 0.86, "start": "D", "ai": ["D", "D", "C"], "prize_car": "B"},
-	{"name": "PRO", "tracks": ["red_mesa", "frostbite", "greenfield"], "prize": 1.7, "skill": 0.93, "start": "C", "ai": ["C", "C", "B"], "prize_car": "A"},
-	{"name": "ACE", "tracks": ["frostbite", "greenfield", "red_mesa"], "prize": 2.5, "skill": 1.0, "start": "B", "ai": ["B", "A", "A"], "prize_car": "S"},
+	{"name": "HORIZON", "tracks": ["greenfield", "beach_bay", "frostbite", "red_mesa"], "prize": 1.0, "skill": 0.86, "start": "D", "ai": ["D", "D", "C"], "prize_car": "B"},
+	{"name": "MYTHIC", "tracks": ["enchanted_wood", "castle_keep", "cloud_causeway", "inferno_caldera"], "prize": 1.7, "skill": 0.93, "start": "C", "ai": ["C", "C", "B"], "prize_car": "A"},
+	{"name": "WILD SCALE", "tracks": ["kitchen_chaos", "tabletop_toys", "giant_garden", "clockwork"], "prize": 2.5, "skill": 0.97, "start": "B", "ai": ["B", "A", "A"], "prize_car": "S"},
+	{"name": "HYPERSPACE", "tracks": ["sunset_harbor", "lunar_loop", "storm_spire", "neon_skyway"], "prize": 3.2, "skill": 1.0, "start": "A", "ai": ["A", "A", "S"], "prize_car": "S"},
 ]
+
+
+static func all_tracks() -> Array:
+	var tracks: Array = []
+	for cup in SERIES:
+		tracks.append_array(cup.tracks)
+	return tracks
 const DEFAULT_CAR := "doorstop"
 
 const PLAYER_COLORS := [Color("d8323c"), Color("2f6fe0"), Color("f2c230"), Color("3cb34a")]

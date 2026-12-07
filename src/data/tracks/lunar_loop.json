@@ -1,0 +1,138 @@
+{
+ "id": "lunar_loop",
+ "name": "Moonbase Circuit",
+ "theme": "moon",
+ "jump_scale": 1.4,
+ "tagline": "Low gravity jumps",
+ "ground": "sand",
+ "road": "concrete",
+ "verge_surface": "sand",
+ "width": 78,
+ "verge": 24,
+ "wall": "barrier",
+ "points": [
+  [
+   680,
+   540
+  ],
+  [
+   1020,
+   400
+  ],
+  [
+   1390,
+   430
+  ],
+  [
+   1740,
+   600
+  ],
+  [
+   1990,
+   890
+  ],
+  [
+   1930,
+   1210
+  ],
+  [
+   1680,
+   1470
+  ],
+  [
+   1370,
+   1570
+  ],
+  [
+   1060,
+   1480
+  ],
+  [
+   820,
+   1300
+  ],
+  [
+   620,
+   1080
+  ],
+  [
+   480,
+   820
+  ]
+ ],
+ "features": [
+  {
+   "type": "ramp",
+   "at": 0.1
+  },
+  {
+   "type": "gate",
+   "at": 0.5,
+   "open": 3.8,
+   "closed": 1.8,
+   "phase": 0.4
+  }
+ ],
+ "patches": [
+  {
+   "surface": "dirt",
+   "at": 0.32,
+   "lat": 8,
+   "radius": 42
+  },
+  {
+   "surface": "dirt",
+   "at": 0.71,
+   "lat": -16,
+   "radius": 36
+  }
+ ],
+ "decor": {
+  "seed": 63,
+  "count": 135,
+  "props": [
+   "rock",
+   "rock",
+   "rock",
+   "rock",
+   "drums",
+   "cones",
+   "shed",
+   "stand"
+  ]
+ },
+ "width_profile": [
+  [
+   0,
+   1
+  ],
+  [
+   0.11,
+   0.88
+  ],
+  [
+   0.25,
+   1.24
+  ],
+  [
+   0.42,
+   1
+  ],
+  [
+   0.58,
+   0.76
+  ],
+  [
+   0.72,
+   0.95
+  ],
+  [
+   0.87,
+   1.18
+  ],
+  [
+   1,
+   1
+  ]
+ ]
+}

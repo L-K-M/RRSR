@@ -94,7 +94,7 @@ func _draw_screen(size: Vector2) -> void:
 		centre("ANY CAR IN THE GARAGE", 34, UI.DIM)
 	else:
 		var s: Dictionary = Catalog.SERIES[Game.series]
-		centre("%s SERIES: CLASS %s%s" % [s.name, s.start, "" if s.start == "D" else " AND BELOW"], 34, UI.DIM)
+		centre("%s CUP: CLASS %s%s" % [s.name, s.start, "" if s.start == "D" else " AND BELOW"], 34, UI.DIM)
 	for i in panels.size():
 		var p: Dictionary = panels[i]
 		var d: Driver = p.driver
