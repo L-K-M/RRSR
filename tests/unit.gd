@@ -326,6 +326,61 @@ func test_shots_hit_gates_and_trains() -> void:
 	_drop(r)
 
 
+## The batched particle system keeps a hard cap and drops older particles when it is full.
+func test_particle_cap() -> void:
+	var fx := ParticleFx.new()
+	add_child(fx)
+	for i in ParticleFx.MAX_PARTICLES + 80:
+		fx.spawn(ParticleFx.Kind.PUFF, Vector2(i, 0), Vector2.ZERO, 2.0, 4.0, 12.0, Color.WHITE)
+	check(fx.particles.size() == ParticleFx.MAX_PARTICLES, "particle cap not respected: %d" % fx.particles.size())
+	check(fx.particles[0].pos == Vector2(80, 0), "oldest particle was not dropped first")
+	fx.free()
+
+
+## Dust, smoke and debris are cosmetic: they use their own RNG and must not change a race replay.
+func test_effects_do_not_change_race() -> void:
+	var runs := []
+	var rng_after := []
+	var spawned := 0
+	for enabled in [false, true]:
+		seed(9137)
+		var r := _race("greenfield")
+		r.effects_enabled = enabled
+		r.state = "racing"
+		var c: Car = r.cars[0]
+		var o := r.track.length * 0.335
+		c.place_at(r.track.point_at(o), r.track.heading_at(o))
+		c.velocity = c.forward() * 210.0 + c.forward().orthogonal() * 75.0
+		for step in 300:
+			r.step(1.0 / 60.0)
+		rng_after.append(randf())
+		var snapshot := []
+		for car in r.cars:
+			snapshot.append([car.global_position, car.velocity, car.heading, car.race_distance])
+		runs.append(snapshot)
+		if enabled:
+			spawned = r.particles.particles.size()
+		r.free()
+	check(spawned > 0, "effects enabled, but no particles spawned")
+	check(rng_after[0] == rng_after[1], "effects consumed the race RNG")
+	check(runs[0] == runs[1], "effects changed car positions or velocities")
+
+
+## A hard wall hit puts its dust under the cars with the other dust; only the fragments fly over them.
+func test_wall_hit_dust_stays_under_the_cars() -> void:
+	var r := _race("greenfield")
+	r.effects_enabled = true
+	r.particles.clear()
+	r.particles_air.clear()
+	r.impact(Vector2(100, 100), Vector2.UP, 200.0, "dirt")
+	var air_dust := r.particles_air.particles.filter(func(p): return p.kind == ParticleFx.Kind.PUFF).size()
+	var air_debris := r.particles_air.particles.filter(func(p): return p.kind == ParticleFx.Kind.DEBRIS).size()
+	check(r.particles.particles.size() >= 10, "wall hit threw no dust under the cars")
+	check(air_dust == 0, "wall-hit dust drawn over the cars")
+	check(air_debris >= 3, "wall hit threw no fragments over the cars")
+	r.free()
+
+
 # --- Input and HUD ----------------------------------------------------------------
 
 ## Touch events reach _input in viewport coordinates; the overlay used to apply the stretch transform again,
