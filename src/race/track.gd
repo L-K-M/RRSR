@@ -88,7 +88,7 @@ var gaps: Array[Dictionary] = []       ## {from, to}
 var gates: Array[Dictionary] = []    ## {at, open, closed, phase, shut, body, shape, bar, lights}
 var trains: Array[Dictionary] = []   ## {at, period, phase, speed, cars, reach, head, node, lights, hit}
 var crossings: Array[Dictionary] = []  ## {pos, a, b, busy_a, busy_b, lamps}: the centre line passes `pos` at offsets a < b
-var pads: Array[Dictionary] = []      ## {from, to, lat, level}: boost pads
+var pads: Array[Dictionary] = []      ## {from, to, lat, level, node}: boost pads
 var bridges: Array[Dictionary] = []   ## {from, to, rail_segments}: raised road (level 1)
 var overpasses: Array[Dictionary] = []  ## {pos, a, b, upper}: crossings where a bridge passes over the other road
 var _rail_segments := PackedVector2Array()   ## pairs of points: every bridge rail, which only bridge shots meet
@@ -172,11 +172,12 @@ func build(d: Dictionary) -> void:
 	add_child(scenery)
 	_build_road()
 	_build_features()
+	_build_pads(0)   # before the patch layer, so oil dropped on a pad shows on it
 	_patch_layer = Node2D.new()
 	add_child(_patch_layer)
 	_build_patches()
 	_build_walls()
-	_build_pads()
+	_build_pads(1)   # on the bridge decks, which _build_walls lays
 	_build_start()
 	_build_decor()
 
@@ -1218,10 +1219,12 @@ func _crosses_wall(a: Vector2, b: Vector2) -> bool:
 	return false
 
 
-## Orange chevrons pointing along the road on a dark plate.
-func _build_pads() -> void:
+## Orange chevrons pointing along the road on a dark plate, for the pads on `level`.
+func _build_pads(level: int) -> void:
 	for pad in pads:
-		var z := DECK_Z if pad.level > 0 else 0
+		if pad.level != level:
+			continue
+		var z := DECK_Z if level > 0 else 0
 		var o: float = (pad.from + pad.to) / 2.0
 		var t := tangent_at(o)
 		var n := right_at(o)
@@ -1233,6 +1236,7 @@ func _build_pads() -> void:
 		plate.color = Color(0.12, 0.1, 0.08, 0.85)
 		plate.z_index = z
 		add_child(plate)
+		pad["node"] = plate
 		for k in 3:
 			var tip: Vector2 = c + t * (hl - 4.0 - k * 11.0)
 			var chev := Polygon2D.new()

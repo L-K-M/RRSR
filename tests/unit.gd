@@ -1790,6 +1790,52 @@ func test_boost_pads() -> void:
 	_drop(r)
 
 
+## Oil dropped on a pad shows on top of it: drawn under the pad, it still made cars slide there. On a bridge too.
+func test_oil_shows_on_boost_pads() -> void:
+	for id in ["greenfield", "pretzel_flyover"]:
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		for pad in t.pads:
+			var o: float = (pad.from + pad.to) / 2.0
+			t.add_patch("oil", t.point_at(o) + t.right_at(o) * pad.lat, 15.0, 14.0, pad.level)
+			var oil: Sprite2D = t.patches[-1].node
+			check(_draws_over(oil, pad.node), "%s: oil drawn under the pad at %.0f (level %d)" % [id, pad.from, pad.level])
+		t.free()
+
+
+## Whether `top` is drawn over `bottom` on the same canvas: a higher z index, or the same one and later in the
+## scene tree.
+func _draws_over(top: CanvasItem, bottom: CanvasItem) -> bool:
+	var zt := _z_index(top)
+	var zb := _z_index(bottom)
+	if zt != zb:
+		return zt > zb
+	var a := _tree_path(top)
+	var b := _tree_path(bottom)
+	for i in mini(a.size(), b.size()):
+		if a[i] != b[i]:
+			return a[i] > b[i]
+	return a.size() > b.size()   # a child is drawn after its parent
+
+
+func _z_index(item: CanvasItem) -> int:
+	var z := item.z_index
+	var node: CanvasItem = item
+	while node.z_as_relative and node.get_parent() is CanvasItem:
+		node = node.get_parent()
+		z += node.z_index
+	return z
+
+
+## The child indices from the top of the tree down to `node`.
+func _tree_path(node: Node) -> Array[int]:
+	var path: Array[int] = []
+	while node.get_parent() != null:
+		path.push_front(node.get_index())
+		node = node.get_parent()
+	return path
+
+
 ## Every pad lies wholly on plain paved road, so the boost goes with what the driver sees: clear of the road edge,
 ## jumps, unpaved sections and surface patches. A pad at ground level also stays off the other road of a crossing
 ## (whose cars would drive over it without a boost) and out from under a bridge (whose deck would hide it).
