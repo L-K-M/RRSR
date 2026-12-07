@@ -40,6 +40,7 @@ No track, name or art from an existing game is copied.
 | Shared-space hazards | Level crossings with trains, timed gates, **crossings where the road crosses itself** |
 | Readable hazards | Flashing lights at train crossings and gates; **warning lamps at crossings** that flash when traffic is coming on the other road |
 | Jumps | Ramps and water gaps, with a safe respawn past a gap |
+| A signature moment | **Bridges** that carry the road over itself |
 | Surfaces | Dirt, sand, ice, snow, oil and unpaved sections, with off-road cars; a slow runoff before the walls |
 
 ### Crossings (done)
@@ -55,18 +56,23 @@ they are half a lap apart, which is rare. **Scissor Junction** has a big fast lo
 the leaders cut across the back of the field once it has spread by about a third of a lap. In a two-lap
 computer race this gave several seconds of meetings at the crossing, where equal loops gave none.
 
+### Bridges (done)
+
+A bridge raises a stretch of road to a second level. Where it passes over the track, cars on top and cars
+underneath do not collide, the deck and its shadow hide the cars below, and weapons, blasts, dust and oil stay
+on the level they were used on. **Pretzel Flyover** is a three-lobed knot with three meetings: the first, just
+after the start, is a flyover; the other two are crossings at road level. It is a quick-race circuit.
+
 ## Next
 
 In order of value for the effort:
 
-1. **Bridges and overpasses.** A road on two levels: an overpass where the track crosses itself without
-   meeting, so cars on top and underneath do not collide, and the bridge hides cars below it.
-2. **Boost pads** on the riskier line through a corner or just before a jump, so the brave line pays.
-3. **Shortcuts and split routes** with a price: a narrow path past water, a rough-surface cut that suits
+1. **Boost pads** on the riskier line through a corner or just before a jump, so the brave line pays.
+2. **Shortcuts and split routes** with a price: a narrow path past water, a rough-surface cut that suits
    off-road cars, a gate that is only sometimes open.
-4. **Pickups on risky lines.** Supply pickups are on the track now; putting some on the riskier lines, and
+3. **Pickups on risky lines.** Supply pickups are on the track now; putting some on the riskier lines, and
    tying them into the shop economy, would give players behind something to aim for.
-5. **Variety within a lap:** chicanes, a long straight for weapons, a hairpin for ramming. Width changes and
+4. **Variety within a lap:** chicanes, a long straight for weapons, a hairpin for ramming. Width changes and
    unpaved sections are in.
 
 ## Checklist for a new track
