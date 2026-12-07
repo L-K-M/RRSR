@@ -111,12 +111,20 @@
   "props": [
    "cactus",
    "cactus",
+   "scrub",
+   "deadtree",
    "rock",
    "rock",
    "drums",
    "tyres",
    "shed",
-   "stand"
+   "watertank",
+   "stand",
+   "transporter",
+   "gazebo",
+   "toilets",
+   "tanker",
+   "marshal"
   ]
  }
 }

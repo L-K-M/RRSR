@@ -109,7 +109,11 @@
    "pine",
    "pine",
    "tree",
+   "deadtree",
    "rock",
+   "boulder",
+   "fallentree",
+   "stump",
    "drums",
    "tyres"
   ]

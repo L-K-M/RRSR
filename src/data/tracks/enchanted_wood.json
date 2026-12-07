@@ -34,7 +34,7 @@
  "decor": {
   "seed": 88,
   "count": 190,
-  "props": ["tree", "tree", "pine", "pine", "bush", "bush", "rock", "shed"]
+  "props": ["tree", "tree", "pine", "pine", "toadstool", "bush", "bush", "flowers", "rock", "crystals", "shed", "stump"]
  },
  "width_profile": [
   [0, 1],

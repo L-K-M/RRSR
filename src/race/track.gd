@@ -28,11 +28,20 @@ const WALL_WIDTH := 8.0         ## the drawn wall line
 const GAP_WATER := 6.0          ## how far past the verge the water of a gap is drawn
 const FEATURE_GUARD := 70.0     ## walls hug the verge this far around gaps, gates and level crossings
 const SIDE_SECTION_GROW := 0.25  ## a one-sided section grows to full cover over this share of its length
-## Scenery. Shapes and heights (a share of the prop's size) for props that stand up; the rest lie flat.
+## Scenery. Shapes and heights (a share of the prop's size) for props that stand up; the rest lie flat (flowers,
+## a fumarole, a boat on the water).
 const PROP_SHAPES := {"house": ["box", 0.5], "shed": ["box", 0.45], "stand": ["box", 0.3], "tyres": ["box", 0.7],
 	"drums": ["box", 0.8], "cactus": ["box", 0.9], "pine": ["cone", 1.0], "snowpine": ["cone", 1.0],
 	"cones": ["cone", 0.8], "rock": ["lump", 0.4], "bush": ["lump", 0.45], "tree": ["crown", 0.85],
-	"palm": ["crown", 1.0]}
+	"palm": ["crown", 1.0], "haybale": ["box", 0.5], "logs": ["box", 0.3], "stump": ["lump", 0.3],
+	"deadtree": ["crown", 0.8], "scrub": ["lump", 0.35], "boulder": ["lump", 0.5], "reeds": ["cone", 0.7],
+	"parasol": ["crown", 0.7], "loungers": ["box", 0.1], "beachhut": ["box", 0.6], "gazebo": ["cone", 0.5],
+	"transporter": ["box", 0.45], "toilets": ["box", 1.0], "crates": ["box", 0.6], "container": ["box", 0.5],
+	"pallets": ["box", 0.45], "tanker": ["box", 0.4], "watertank": ["crown", 1.1], "marshal": ["box", 0.6],
+	"barn": ["box", 0.6], "cabin": ["box", 0.5], "toadstool": ["crown", 0.8], "crystals": ["cone", 0.8],
+	"lavarock": ["lump", 0.45], "lander": ["box", 0.6], "dish": ["crown", 0.6], "cogs": ["box", 0.15],
+	"pipes": ["box", 0.25], "fallentree": ["lump", 0.25], "snowrock": ["lump", 0.5], "blocks": ["box", 0.5],
+	"teacup": ["box", 0.45]}
 const PROP_SLICE := 3.0          ## height between stacked slices
 const PROP_MAX_SLICES := 12
 const PROP_BASE_SHADE := 0.42    ## the lowest slice; the top is fully lit
@@ -47,15 +56,37 @@ const DECOR_PUSHES := 8          ## at most this many times, or is left out
 const RAILWAY_HALF_WIDTH := 13.0  ## the sleepers either side of a railway line, which no scenery covers
 const DECOR_CELL := 64.0
 ## What a kind of scenery is decides where it stands (_build_decor). Grandstands and tyre stacks stand only where
-## they serve the race (_build_trackside).
-const PLANT_KINDS := ["tree", "pine", "snowpine", "palm", "cactus", "bush"]
-const BUILDING_KINDS := ["house", "shed"]
-const CLUTTER_KINDS := ["drums", "cones"]
-const LONE_SHARE := {"cactus": 0.6, "palm": 0.25}   ## of each kind of plant, the share standing alone (else 0.15)
+## they serve the race (_build_trackside), the paddock by the start and marshal posts round the lap
+## (_build_paddock), and reeds at the water's edge (_build_reeds).
+const TREE_KINDS := ["tree", "pine", "snowpine", "palm", "cactus", "deadtree", "toadstool"]
+const UNDERGROWTH_KINDS := ["bush", "scrub", "flowers"]   ## round the edges of groves
+const PLANT_KINDS := ["tree", "pine", "snowpine", "palm", "cactus", "deadtree", "toadstool", "bush", "scrub",
+	"flowers"]
+const ROCK_KINDS := ["rock", "boulder", "snowrock", "lavarock", "crystals"]   ## all but plain rock, an outcrop's heart
+const BUILDING_KINDS := ["house", "shed", "barn", "cabin", "beachhut"]
+const CLUTTER_KINDS := ["drums", "cones", "crates", "pallets"]   ## the teams' things
+## Things that lie about the land (_build_scattered): how many of a kind lie together at most, and how many a
+## track has at most however often it lists them (0: its whole share). A ranch has a water tank or two, not twenty.
+const SCATTERED := {
+	"haybale": [3, 0], "logs": [2, 0], "stump": [3, 0], "fallentree": [1, 0], "fumarole": [2, 8],
+	"cogs": [2, 0], "pipes": [2, 0], "container": [3, 0], "blocks": [3, 0],
+	"watertank": [1, 2], "lander": [1, 1], "dish": [2, 3], "teacup": [1, 2],
+}
+const PADDOCK_KINDS := ["transporter", "gazebo", "toilets", "tanker"]
+## Of each kind of tree, the share standing alone (else 0.15).
+const LONE_SHARE := {"cactus": 0.6, "palm": 0.25, "deadtree": 0.7, "toadstool": 0.3}
 const GROVE_RADIUS := Vector2(28.0, 80.0)   ## a grove's spread, from a copse to a wood
 const GROVE_BAND := 200.0                   ## how far beyond the walls a grove's middle may lie, in view of the cars
 const MOST_BUILDINGS := 18                  ## in the country, a few hamlets, not a town
 const MOST_CLUTTER := 24                    ## in the country, drums and cones: a few teams' worth
+const MOST_SCATTERED := 20                  ## in the country, a few of each
+const PADDOCK_REACH := 300.0                ## the paddock lines the road this far either side of the start
+const PADDOCK_BACK := Vector2(70.0, 110.0)  ## and stands this far beyond the walls: gazebos, then the trucks
+const PADDOCK_FILL := 0.8                   ## the share of its places taken
+const PADDOCK_GAP := 18.0                   ## between the trucks parked in the paddock
+const PADDOCK_STEP := 4.0                   ## how finely the paddock's rows are measured out along the road
+const MARSHAL_SPACING := 620.0              ## between marshal posts round the lap
+const REEDS := 0.35                         ## the chance of reeds at each bank, every few steps along a creek
 const HAMLET_GAP := 10.0                    ## between the buildings along a hamlet's lane
 const BANK_PLANTS := 0.5                    ## the chance of a plant on each bank, every few steps along a creek
 const BANK_PLANTS_REACH := 300.0            ## how far past the track's bounds they grow, as far as cameras see
@@ -1679,8 +1710,9 @@ func _build_decor() -> void:
 	if theme in ["heaven", "sci_fi"]:
 		count = 0
 	elif theme in ["tiny", "toys"]:
+		# On a table the scenery is what lies on it: the teams' drums and cones, and a teacup or toy blocks.
 		count = mini(count, 30)
-		kinds = ["drums", "cones"]
+		kinds = ["drums", "cones", "teacup" if theme == "tiny" else "blocks"]
 	var layer := Node2D.new()
 	add_child(layer)
 	if count <= 0:
@@ -1690,39 +1722,54 @@ func _build_decor() -> void:
 	# drawing reaches.
 	for mark: Dictionary in scenery.landmarks:
 		_note_prop(grid, mark.pos, float(mark.reach) / DECOR_SPACING)
-	# Nor in a creek, nor on its banks, but for the plants that grow along them.
+	# Reeds grow where the water meets the banks; then the creeks keep everything else off their water and banks,
+	# but for the plants that grow along them.
+	var scale_k := float(dec.get("scale", 1.0))
+	count = maxi(0, count - _build_reeds(layer, rng, grid, scale_k))
 	for creek in creeks:
 		for i in creek.course.size():
 			_note_prop(grid, creek.course[i], (creek.half_widths[i] + creek.banks[i]) / DECOR_SPACING)
 		for pool in creek.pools:
 			_note_prop(grid, pool.pos, (pool.radius + Creek.BANK.y) / DECOR_SPACING)
-	var scale_k := float(dec.get("scale", 1.0))
 	_build_trackside(layer, kinds, rng, grid, scale_k)
+	count = maxi(0, count - _build_paddock(layer, kinds, rng, grid, scale_k))
 	count = maxi(0, count - _build_banks(layer, rng, grid, scale_k))
 	# The rest is shared out by how often each kind of thing is listed. In the country, where mostly plants and
-	# rocks are listed, buildings and clutter beyond their caps go to the plants, or to the rocks where nothing
-	# grows. Where mostly buildings and clutter are listed, as in a harbour or a works, they are the place.
+	# rocks are listed, buildings, clutter and scattered things beyond their caps go to the plants, or to the
+	# rocks where nothing grows. Where mostly buildings and clutter are listed, as in a harbour or a works, they
+	# are the place.
 	var plants := kinds.filter(func(k: String) -> bool: return k in PLANT_KINDS)
-	var rocks := kinds.filter(func(k: String) -> bool: return k == "rock")
+	var rocks := kinds.filter(func(k: String) -> bool: return k in ROCK_KINDS)
 	var buildings := kinds.filter(func(k: String) -> bool: return k in BUILDING_KINDS)
 	var clutter := kinds.filter(func(k: String) -> bool: return k in CLUTTER_KINDS)
-	var listed := maxf(1.0, plants.size() + rocks.size() + buildings.size() + clutter.size())
+	var scattered := kinds.filter(func(k: String) -> bool: return SCATTERED.has(k))
+	var listed := maxf(1.0, plants.size() + rocks.size() + buildings.size() + clutter.size() + scattered.size())
 	var for_buildings := roundi(count * buildings.size() / listed)
 	var for_clutter := roundi(count * clutter.size() / listed)
+	var for_scattered := mini(roundi(count * scattered.size() / listed), _room_for_scattered(scattered, count))
 	if buildings.size() + clutter.size() <= plants.size() + rocks.size():
 		for_buildings = mini(for_buildings, MOST_BUILDINGS)
 		for_clutter = mini(for_clutter, MOST_CLUTTER)
-	# Shares rounded one by one can add up to more than the count: the rocks, then the clutter give way.
+		for_scattered = mini(for_scattered, MOST_SCATTERED)
+	# Shares rounded one by one can add up to more than the count: the rocks, the scattered things, then the
+	# clutter give way.
 	for_clutter = mini(for_clutter, count - for_buildings)
-	var for_rocks := mini(roundi(count * rocks.size() / listed), count - for_buildings - for_clutter)
-	var rest := count - for_buildings - for_clutter - for_rocks
-	var for_plants := rest if not plants.is_empty() else 0
-	if plants.is_empty() and not rocks.is_empty():
+	for_scattered = mini(for_scattered, count - for_buildings - for_clutter)
+	var for_rocks := mini(roundi(count * rocks.size() / listed), count - for_buildings - for_clutter - for_scattered)
+	# What is left grows as plants, or lies as rocks where nothing grows, or as clutter where there are no rocks.
+	var rest := count - for_buildings - for_clutter - for_scattered - for_rocks
+	var for_plants := 0
+	if not plants.is_empty():
+		for_plants = rest
+	elif not rocks.is_empty():
 		for_rocks += rest
+	elif not clutter.is_empty():
+		for_clutter += rest
 	_build_hamlets(layer, rng, grid, buildings, for_buildings, scale_k)
 	_build_groves(layer, rng, grid, plants, for_plants, scale_k)
-	_build_outcrops(layer, rng, grid, for_rocks, scale_k)
+	_build_outcrops(layer, rng, grid, rocks, for_rocks, scale_k)
 	_build_clutter(layer, rng, grid, clutter, for_clutter, scale_k)
+	_build_scattered(layer, rng, grid, scattered, for_scattered, scale_k)
 
 
 ## Bushes and the odd tree along a creek's banks and round its springs, where the ground is wet, in view of the
@@ -1796,12 +1843,12 @@ func _try_any(layer: Node2D, rng: RandomNumberGenerator, grid: Dictionary, kinds
 	return _try_prop(layer, grid, kind, p, size, rng.randf() * TAU)
 
 
-## Trees in groves of a few to a dozen, thickest in the middle, with bushes round the edge; some kinds of plant
-## (cacti, palms) more often stand alone.
+## Trees in groves of a few to a dozen, thickest in the middle, with undergrowth (bushes, scrub, flowers) round
+## the edge; some kinds of tree (cacti, dead trees, palms, toadstools) more often stand alone.
 func _build_groves(layer: Node2D, rng: RandomNumberGenerator, grid: Dictionary, plants: Array, budget: int,
 		scale_k: float) -> void:
-	var trees := plants.filter(func(k: String) -> bool: return k != "bush")
-	var bushes := plants.filter(func(k: String) -> bool: return k == "bush")
+	var trees := plants.filter(func(k: String) -> bool: return k in TREE_KINDS)
+	var bushes := plants.filter(func(k: String) -> bool: return k in UNDERGROWTH_KINDS)
 	if trees.is_empty():
 		trees = bushes
 	var placed := 0
@@ -1825,26 +1872,35 @@ func _build_groves(layer: Node2D, rng: RandomNumberGenerator, grid: Dictionary, 
 					return
 
 
-## Rocks in outcrops: a boulder with a few smaller stones round it.
-func _build_outcrops(layer: Node2D, rng: RandomNumberGenerator, grid: Dictionary, budget: int, scale_k: float) -> void:
+## Rocks in outcrops: a big rock with a few smaller stones round it. The big one is mostly the world's own
+## (`rocks` other than plain rock: a granite boulder, a snowy one, a lava rock, crystals), else a big plain rock.
+func _build_outcrops(layer: Node2D, rng: RandomNumberGenerator, grid: Dictionary, rocks: Array, budget: int,
+		scale_k: float) -> void:
+	var hearts := rocks.filter(func(k: String) -> bool: return k != "rock")
+	var stone: String = "rock" if hearts.size() < rocks.size() or hearts.is_empty() else hearts[0]
 	var placed := 0
 	var tries := 0
 	while placed < budget and tries < budget * 4:
 		tries += 1
 		var centre := _scenery_spot(rng, DECOR_CLEARANCE, DECOR_NEAR_BAND)
-		var big := float(Art.PROP_SIZE.rock) * rng.randf_range(1.2, 1.6) * scale_k
-		if not _try_prop(layer, grid, "rock", centre, big, rng.randf() * TAU):
+		var heart := stone
+		var big := float(Art.PROP_SIZE[stone]) * rng.randf_range(1.2, 1.6) * scale_k
+		if not hearts.is_empty() and rng.randf() < 0.7:
+			heart = hearts[rng.randi() % hearts.size()]
+			big = float(Art.PROP_SIZE[heart]) * rng.randf_range(0.85, 1.15) * scale_k
+		if not _try_prop(layer, grid, heart, centre, big, rng.randf() * TAU):
 			continue
 		placed += 1
 		for i in rng.randi_range(2, 5):
-			var size := float(Art.PROP_SIZE.rock) * rng.randf_range(0.4, 0.85) * scale_k
+			var size := float(Art.PROP_SIZE[stone]) * rng.randf_range(0.4, 0.85) * scale_k
 			var at := centre + Vector2.from_angle(rng.randf() * TAU) * (big * 0.5 + size * 0.4 + rng.randf_range(0.0, 12.0))
-			if placed < budget and _try_prop(layer, grid, "rock", at, size, rng.randf() * TAU):
+			if placed < budget and _try_prop(layer, grid, stone, at, size, rng.randf() * TAU):
 				placed += 1
 
 
 ## Houses and sheds in hamlets of two to five, in two rows facing each other across a lane that runs the way of
-## the road nearby, set back from the track. Where fewer than two would fit, there is no hamlet.
+## the road nearby, set back from the track. A hamlet ends at the first building that would not fit, so that each
+## has a neighbour; where fewer than two would fit, there is no hamlet.
 func _build_hamlets(layer: Node2D, rng: RandomNumberGenerator, grid: Dictionary, buildings: Array, budget: int,
 		scale_k: float) -> void:
 	var placed := 0
@@ -1860,23 +1916,201 @@ func _build_hamlets(layer: Node2D, rng: RandomNumberGenerator, grid: Dictionary,
 		if n < 2:
 			return
 		var lane := rng.randf_range(6.0, 12.0)
-		var x := 0.0
+		var ends := [0.0, 0.0]   # how far along the lane each row reaches
 		var fitting: Array[Dictionary] = []
 		for i in n:
 			var kind: String = buildings[rng.randi() % buildings.size()]
 			var size := float(Art.PROP_SIZE.get(kind, 28)) * rng.randf_range(0.9, 1.15) * scale_k
 			var row := 1.0 if i % 2 == 0 else -1.0
+			# Side by side along its row, HAMLET_GAP apart whatever the sizes of the neighbours.
+			var x: float = 0.0 if i < 2 else ends[i % 2] + HAMLET_GAP + size * 0.5
 			var at := centre + along * x + across * row * (lane + size * 0.5)
 			var turn := along.angle() + (0.0 if row > 0.0 else PI)   # each faces the lane
-			if _fits(grid, kind, at, size, turn):
-				fitting.append({"kind": kind, "at": at, "size": size, "turn": turn})
-			if row < 0.0:
-				x += size + HAMLET_GAP
+			if not _fits(grid, kind, at, size, turn):
+				break
+			fitting.append({"kind": kind, "at": at, "size": size, "turn": turn})
+			ends[i % 2] = x + size * 0.5
 		if fitting.size() < 2:
 			continue
 		for b in fitting:
 			if _try_prop(layer, grid, b.kind, b.at, b.size, b.turn):
 				placed += 1
+
+
+## How many of the `scattered` kinds a track with `count` props can have, given the most of each (SCATTERED).
+static func _room_for_scattered(scattered: Array, count: int) -> int:
+	var room := 0
+	for kind: String in SCATTERED:
+		if kind in scattered:
+			var most: int = SCATTERED[kind][1]
+			room += most if most > 0 else count
+	return room
+
+
+## Things that lie about the land in small groups of one kind, set down side by side: hay bales in a field, logs
+## and stumps by a wood, a fallen tree, a water tank, fumaroles, a landing craft and its dishes, heaps of cogs and
+## pipes, containers, toy blocks, a teacup.
+func _build_scattered(layer: Node2D, rng: RandomNumberGenerator, grid: Dictionary, scattered: Array, budget: int,
+		scale_k: float) -> void:
+	var left := {}
+	for kind: String in scattered:
+		var most: int = SCATTERED[kind][1]
+		left[kind] = most if most > 0 else budget
+	var placed := 0
+	var tries := 0
+	while placed < budget and tries < budget * 4:
+		tries += 1
+		var open := scattered.filter(func(k: String) -> bool: return left[k] > 0)
+		if open.is_empty():
+			return
+		var kind: String = open[rng.randi() % open.size()]
+		var centre := _scenery_spot(rng, DECOR_CLEARANCE, DECOR_NEAR_BAND)
+		var apart := float(Art.PROP_SIZE[kind]) * scale_k * 1.1
+		var along := Vector2.from_angle(rng.randf() * TAU)
+		var turn := along.angle() + PI / 2.0
+		for i in mini(rng.randi_range(1, SCATTERED[kind][0]), mini(budget - placed, left[kind])):
+			var size := float(Art.PROP_SIZE[kind]) * rng.randf_range(0.85, 1.15) * scale_k
+			var at := centre + along * apart * i + along.orthogonal() * rng.randf_range(-4.0, 4.0)
+			if _try_prop(layer, grid, kind, at, size, turn + rng.randf_range(-0.2, 0.2)):
+				placed += 1
+				left[kind] -= 1
+
+
+## Reeds along a creek and round its springs, where the water meets the bank, in view of the track. Built before
+## the creek keeps the rest of the scenery off its water and banks. How many.
+func _build_reeds(layer: Node2D, rng: RandomNumberGenerator, grid: Dictionary, scale_k: float) -> int:
+	var placed := 0
+	var near := bounds.grow(BANK_PLANTS_REACH)
+	for creek in creeks:
+		var c := creek.course
+		var i := 1
+		while i < c.size() - 1:
+			var across := (c[i + 1] - c[i - 1]).normalized().orthogonal()
+			for side: float in [-1.0, 1.0]:
+				if not near.has_point(c[i]) or rng.randf() > REEDS:
+					continue
+				var at := c[i] + across * side * (creek.half_widths[i] + rng.randf_range(-2.0, creek.banks[i]))
+				if creek.pools.any(func(pool: Dictionary) -> bool: return at.distance_to(pool.pos) < pool.radius - 3.0):
+					continue
+				if _try_reeds(layer, rng, grid, at, scale_k):
+					placed += 1
+			i += rng.randi_range(2, 4)
+		for pool in creek.pools:
+			for k in rng.randi_range(2, 5):
+				var at: Vector2 = pool.pos + Vector2.from_angle(rng.randf() * TAU) * (pool.radius
+					+ rng.randf_range(-2.0, Creek.BANK.x))
+				if near.has_point(at) and _try_reeds(layer, rng, grid, at, scale_k):
+					placed += 1
+	return placed
+
+
+## Places reeds at `at` if they fit: outside the walls and clear of them, off the railways and clear of the other
+## scenery. Unlike the rest, they may stand in the edge of the water. Whether they did.
+func _try_reeds(layer: Node2D, rng: RandomNumberGenerator, grid: Dictionary, at: Vector2, scale_k: float) -> bool:
+	var size := float(Art.PROP_SIZE.reeds) * rng.randf_range(0.7, 1.1) * scale_k
+	var turn := rng.randf() * TAU
+	if inside_walls(at, -(DECOR_CLEARANCE + size * 0.5)) or _crowded(grid, at, size):
+		return false
+	if _prop_on_railway("reeds", at, size, turn) or _touches_wall("reeds", at, size, turn):
+		return false
+	_place_prop(layer, grid, "reeds", at, size, turn)
+	return true
+
+
+## Where the track lists them: the paddock of a racing venue beside the start, on the side with more room
+## (_paddock_places), and marshal posts round the lap, on the outside of the bend where there is one. How many.
+func _build_paddock(layer: Node2D, kinds: Array, rng: RandomNumberGenerator, grid: Dictionary,
+		scale_k: float) -> int:
+	var placed := 0
+	if kinds.any(func(k: String) -> bool: return k in PADDOCK_KINDS):
+		var best: Array[Dictionary] = []
+		for side: float in [1.0, -1.0]:
+			var places := _paddock_places(kinds, side, rng, grid, scale_k)
+			if places.size() > best.size():
+				best = places
+		for b in best:
+			if _try_prop(layer, grid, b.kind, b.at, b.size, b.turn):
+				placed += 1
+	if not "marshal" in kinds:
+		return placed
+	var n := maxi(1, floori(length / MARSHAL_SPACING))
+	var samples := centre.size()
+	for k in n:
+		var o := (float(k) + 0.5) * length / n
+		var i := int(o / length * samples) % samples
+		var bend := normals[(i - 3 + samples) % samples].angle_to(normals[(i + 3) % samples])
+		var side := -signf(bend) if absf(bend) > 0.01 else (1.0 if k % 2 == 0 else -1.0)
+		var size := float(Art.PROP_SIZE.marshal) * scale_k
+		var turn := tangent_at(o).angle()
+		var p := _trackside_spot("marshal", o, side, edge_reach(o, side) + DECOR_CLEARANCE + size * 0.6, size, turn)
+		if p.is_finite() and not _crowded(grid, p, size) and not _prop_on_railway("marshal", p, size, turn) \
+				and not on_water(p, _footing("marshal", size)):
+			_place_prop(layer, grid, "marshal", p, size, turn)
+			placed += 1
+	return placed
+
+
+## The places that fit in a paddock on `side` of the start: the teams' transporters parked in a row along the
+## road behind the grandstands, a truck's length and a gap apart along the row however the road bends, each with
+## its gazebo in front: a team has both or is not there. The first place where the toilets fit, in the front row,
+## is theirs, and the last where the fuel tanker fits, in the back row. Each kind only where the track lists it;
+## PADDOCK_FILL of the other places are taken.
+func _paddock_places(kinds: Array, side: float, rng: RandomNumberGenerator, grid: Dictionary,
+		scale_k: float) -> Array[Dictionary]:
+	var pitch := float(Art.PROP_SIZE.transporter) * scale_k + PADDOCK_GAP
+	var slots: Array[float] = []
+	var last := Vector2.INF
+	var o := -PADDOCK_REACH
+	while o <= PADDOCK_REACH:
+		var at := fposmod(o, length)
+		var p := _paddock_spot(at, side, PADDOCK_BACK.y * scale_k)
+		if not last.is_finite() or p.distance_to(last) >= pitch:
+			slots.append(at)
+			last = p
+		o += PADDOCK_STEP
+	var backwards := slots.duplicate()
+	backwards.reverse()
+	var places: Array[Dictionary] = []
+	var used := {}
+	for end in [["toilets", PADDOCK_BACK.x, slots], ["tanker", PADDOCK_BACK.y, backwards]]:
+		if not end[0] in kinds:
+			continue
+		for at: float in end[2]:
+			var place := {} if used.has(at) else _paddock_place(end[0], at, side, end[1], rng, grid, scale_k)
+			if not place.is_empty():
+				places.append(place)
+				used[at] = true
+				break
+	var team := [["gazebo", PADDOCK_BACK.x], ["transporter", PADDOCK_BACK.y]].filter(
+		func(member: Array) -> bool: return member[0] in kinds)
+	for at in slots:
+		if team.is_empty() or used.has(at) or rng.randf() > PADDOCK_FILL:
+			continue
+		var members: Array[Dictionary] = []
+		for member in team:
+			var place := _paddock_place(member[0], at, side, member[1], rng, grid, scale_k)
+			if not place.is_empty():
+				members.append(place)
+		if members.size() == team.size():
+			places.append_array(members)
+	return places
+
+
+## A `kind` in the paddock, `back` beyond the wall on `side` at offset `at`, parked along the road either way
+## round; empty if it does not fit there.
+func _paddock_place(kind: String, at: float, side: float, back: float, rng: RandomNumberGenerator,
+		grid: Dictionary, scale_k: float) -> Dictionary:
+	var size := float(Art.PROP_SIZE[kind]) * rng.randf_range(0.95, 1.05) * scale_k
+	var p := _paddock_spot(at, side, back * scale_k)
+	var turn := tangent_at(at).angle() + (PI if rng.randf() < 0.5 else 0.0)
+	if not _fits(grid, kind, p, size, turn):
+		return {}
+	return {"kind": kind, "at": p, "size": size, "turn": turn}
+
+
+## The spot `back` beyond the wall on `side` of offset `at`.
+func _paddock_spot(at: float, side: float, back: float) -> Vector2:
+	return point_at(at) + right_at(at) * side * (edge_reach(at, side) + back)
 
 
 ## Drums and cones in small groups behind the walls, most of them near the start, where the teams work.

@@ -4,8 +4,13 @@ class_name Art
 
 const DIRS := ["res://assets/tiles/", "res://assets/sprites/", "res://assets/ui/"]
 ## Size in world pixels of the longest side of each decoration.
-const PROP_SIZE := {"tree": 40, "pine": 34, "palm": 40, "cactus": 22, "bush": 20, "rock": 22, "tyres": 16,
-	"drums": 16, "cones": 14, "stand": 90, "house": 64, "shed": 56, "snowpine": 34}
+const PROP_SIZE := {"tree": 40, "pine": 34, "palm": 42, "cactus": 22, "bush": 20, "rock": 22, "tyres": 16,
+	"drums": 16, "cones": 14, "stand": 90, "house": 64, "shed": 56, "snowpine": 34, "haybale": 20, "logs": 28,
+	"stump": 12, "deadtree": 38, "scrub": 18, "flowers": 18, "boulder": 36, "reeds": 18, "parasol": 22,
+	"loungers": 18, "beachhut": 30, "gazebo": 24, "transporter": 64, "toilets": 22, "crates": 16, "container": 40,
+	"boat": 30, "pallets": 16, "tanker": 40, "watertank": 28, "marshal": 16, "barn": 60, "cabin": 44,
+	"toadstool": 30, "crystals": 26, "lavarock": 26, "fumarole": 30, "lander": 30, "dish": 34, "cogs": 36,
+	"pipes": 40, "fallentree": 56, "snowrock": 30, "blocks": 32, "teacup": 34}
 
 static var _cache := {}
 static var _paint_shader: Shader

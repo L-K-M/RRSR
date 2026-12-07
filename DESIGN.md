@@ -107,9 +107,12 @@ Some circuits add crosswinds or longer low-gravity jumps.
   slices, so their walls show and they lean away from the middle of the screen as the camera passes, over the
   cars behind them. Side-on landmarks lean about their base, and the sky under the roads in the clouds drifts
   behind them. Scenery stands where it would grow or be built, most of it close to the track: trees in groves
-  edged with bushes, rocks in outcrops round a boulder, houses and sheds in hamlets along a lane, drums and cones
-  near the start, grandstands along the start and tyre stacks outside sharp bends. Nothing stands on a landmark,
-  a railway or a wall.
+  edged with undergrowth, rocks in outcrops round a big rock, mostly of the world's own kind, houses, barns and
+  cabins in hamlets along a lane, things that lie about the land (hay bales, logs, stumps, cogs) in small groups
+  of one kind and a fallen tree or a water tank alone, drums and cones near the start, grandstands along the
+  start with the teams' paddock behind them, marshal posts round the lap, tyre stacks outside sharp bends and
+  reeds at the water's edge. Each world lists its own kinds of these, and rare things (a water tank, a landing
+  craft) stand only once or twice. Nothing stands on a landmark, a railway or a wall.
 - Loose surfaces throw up dense, expanding clouds from both rear wheels, coloured by surface and scaled by speed
   and sideways sliding. The clouds inherit the car's velocity, hang in the air for 1.5 to 3 seconds, and sit above
   the road but below the cars, so a pack on dirt leaves a wall of dust. Landing a jump on loose ground or hitting a

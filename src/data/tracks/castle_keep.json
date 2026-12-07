@@ -38,7 +38,7 @@
  "decor": {
   "seed": 44,
   "count": 160,
-  "props": ["tree", "pine", "rock", "house", "house", "stand", "tyres", "cones"]
+  "props": ["tree", "pine", "rock", "boulder", "house", "house", "barn", "haybale", "logs", "flowers", "stand", "tyres", "cones", "marshal"]
  },
  "width_profile": [
   [0, 1],

@@ -521,5 +521,257 @@
   "height": 32,
   "colours": 16,
   "out": "assets/sprites/car_cabover.png"
+ },
+ "palm": {
+  "src": "art/raw/props1/palm.png",
+  "kind": "sprite",
+  "height": 42,
+  "colours": 12,
+  "out": "assets/sprites/palm.png"
+ },
+ "haybale": {
+  "src": "art/raw/props1/haybale.png",
+  "kind": "sprite",
+  "width": 20,
+  "colours": 10,
+  "out": "assets/sprites/haybale.png"
+ },
+ "logs": {
+  "src": "art/raw/props1/logs.png",
+  "kind": "sprite",
+  "width": 28,
+  "colours": 10,
+  "out": "assets/sprites/logs.png"
+ },
+ "stump": {
+  "src": "art/raw/props1/stump.png",
+  "kind": "sprite",
+  "height": 12,
+  "colours": 10,
+  "out": "assets/sprites/stump.png"
+ },
+ "deadtree": {
+  "src": "art/raw/props1/deadtree.png",
+  "kind": "sprite",
+  "height": 38,
+  "colours": 10,
+  "out": "assets/sprites/deadtree.png"
+ },
+ "scrub": {
+  "src": "art/raw/props1/scrub.png",
+  "kind": "sprite",
+  "height": 18,
+  "colours": 10,
+  "out": "assets/sprites/scrub.png"
+ },
+ "flowers": {
+  "src": "art/raw/props1/flowers.png",
+  "kind": "sprite",
+  "height": 18,
+  "colours": 12,
+  "out": "assets/sprites/flowers.png"
+ },
+ "boulder": {
+  "src": "art/raw/props1/boulder.png",
+  "kind": "sprite",
+  "height": 36,
+  "colours": 10,
+  "out": "assets/sprites/boulder.png"
+ },
+ "reeds": {
+  "src": "art/raw/props1/reeds.png",
+  "kind": "sprite",
+  "height": 18,
+  "colours": 10,
+  "out": "assets/sprites/reeds.png"
+ },
+ "parasol": {
+  "src": "art/raw/props1/parasol.png",
+  "kind": "sprite",
+  "height": 22,
+  "colours": 10,
+  "out": "assets/sprites/parasol.png"
+ },
+ "loungers": {
+  "src": "art/raw/props1/loungers.png",
+  "kind": "sprite",
+  "height": 18,
+  "colours": 10,
+  "out": "assets/sprites/loungers.png"
+ },
+ "beachhut": {
+  "src": "art/raw/props1/beachhut.png",
+  "kind": "sprite",
+  "width": 30,
+  "colours": 10,
+  "out": "assets/sprites/beachhut.png"
+ },
+ "gazebo": {
+  "src": "art/raw/props2/gazebo.png",
+  "kind": "sprite",
+  "height": 24,
+  "colours": 10,
+  "out": "assets/sprites/gazebo.png"
+ },
+ "transporter": {
+  "src": "art/raw/props2/transporter.png",
+  "kind": "sprite",
+  "width": 64,
+  "colours": 12,
+  "out": "assets/sprites/transporter.png"
+ },
+ "toilets": {
+  "src": "art/raw/props2/toilets.png",
+  "kind": "sprite",
+  "width": 22,
+  "colours": 10,
+  "out": "assets/sprites/toilets.png"
+ },
+ "crates": {
+  "src": "art/raw/props2/crates.png",
+  "kind": "sprite",
+  "height": 16,
+  "colours": 10,
+  "out": "assets/sprites/crates.png"
+ },
+ "container": {
+  "src": "art/raw/props2/container.png",
+  "kind": "sprite",
+  "width": 40,
+  "colours": 10,
+  "out": "assets/sprites/container.png"
+ },
+ "boat": {
+  "src": "art/raw/props2/boat.png",
+  "kind": "sprite",
+  "width": 30,
+  "colours": 12,
+  "out": "assets/sprites/boat.png"
+ },
+ "pallets": {
+  "src": "art/raw/props2/pallets.png",
+  "kind": "sprite",
+  "height": 16,
+  "colours": 10,
+  "out": "assets/sprites/pallets.png"
+ },
+ "tanker": {
+  "src": "art/raw/props2/tanker.png",
+  "kind": "sprite",
+  "width": 40,
+  "colours": 10,
+  "out": "assets/sprites/tanker.png"
+ },
+ "watertank": {
+  "src": "art/raw/props2/watertank.png",
+  "kind": "sprite",
+  "height": 28,
+  "colours": 10,
+  "out": "assets/sprites/watertank.png"
+ },
+ "marshal": {
+  "src": "art/raw/props2/marshal.png",
+  "kind": "sprite",
+  "height": 16,
+  "colours": 10,
+  "out": "assets/sprites/marshal.png"
+ },
+ "barn": {
+  "src": "art/raw/props2/barn.png",
+  "kind": "sprite",
+  "width": 60,
+  "colours": 12,
+  "out": "assets/sprites/barn.png"
+ },
+ "cabin": {
+  "src": "art/raw/props2/cabin.png",
+  "kind": "sprite",
+  "width": 44,
+  "colours": 12,
+  "out": "assets/sprites/cabin.png"
+ },
+ "toadstool": {
+  "src": "art/raw/props3/toadstool.png",
+  "kind": "sprite",
+  "height": 30,
+  "colours": 10,
+  "out": "assets/sprites/toadstool.png"
+ },
+ "crystals": {
+  "src": "art/raw/props3/crystals.png",
+  "kind": "sprite",
+  "height": 26,
+  "colours": 10,
+  "out": "assets/sprites/crystals.png"
+ },
+ "lavarock": {
+  "src": "art/raw/props3/lavarock.png",
+  "kind": "sprite",
+  "height": 26,
+  "colours": 10,
+  "out": "assets/sprites/lavarock.png"
+ },
+ "fumarole": {
+  "src": "art/raw/props3/fumarole.png",
+  "kind": "sprite",
+  "width": 30,
+  "colours": 10,
+  "out": "assets/sprites/fumarole.png"
+ },
+ "lander": {
+  "src": "art/raw/props3/lander.png",
+  "kind": "sprite",
+  "height": 30,
+  "colours": 12,
+  "out": "assets/sprites/lander.png"
+ },
+ "dish": {
+  "src": "art/raw/props3/dish.png",
+  "kind": "sprite",
+  "height": 34,
+  "colours": 10,
+  "out": "assets/sprites/dish.png"
+ },
+ "cogs": {
+  "src": "art/raw/props3/cogs.png",
+  "kind": "sprite",
+  "height": 36,
+  "colours": 12,
+  "out": "assets/sprites/cogs.png"
+ },
+ "pipes": {
+  "src": "art/raw/props3/pipes.png",
+  "kind": "sprite",
+  "width": 40,
+  "colours": 12,
+  "out": "assets/sprites/pipes.png"
+ },
+ "fallentree": {
+  "src": "art/raw/props3/fallentree.png",
+  "kind": "sprite",
+  "width": 56,
+  "colours": 12,
+  "out": "assets/sprites/fallentree.png"
+ },
+ "snowrock": {
+  "src": "art/raw/props3/snowrock.png",
+  "kind": "sprite",
+  "height": 30,
+  "colours": 10,
+  "out": "assets/sprites/snowrock.png"
+ },
+ "blocks": {
+  "src": "art/raw/props3/blocks.png",
+  "kind": "sprite",
+  "height": 32,
+  "colours": 12,
+  "out": "assets/sprites/blocks.png"
+ },
+ "teacup": {
+  "src": "art/raw/props3/teacup.png",
+  "kind": "sprite",
+  "height": 34,
+  "colours": 12,
+  "out": "assets/sprites/teacup.png"
  }
 }
