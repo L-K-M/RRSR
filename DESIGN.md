@@ -1,14 +1,15 @@
 # RRSR: Radical Ramming Speed Racing — design
 
-An original top-down 2D combat racer for one to four players on one screen, in the style of early-1990s
+An original top-down 2D combat racer for one to eight players on one screen, in the style of early-1990s
 home-computer racers. It follows the classic loop of the genre (race a cup, win prize money, arm and upgrade the
-car between races), with new content, rules for four humans, and a camera that zooms to keep
+car between races), with new content, rules for eight humans, and a camera that zooms to keep
 everybody in view. No names, characters, tracks, graphics, sounds or music from any existing game.
 
 ## Loop
 
 1. **Title → join.** Each player presses A/Start on a controller, a key on one of two keyboard layouts, or taps the
-   screen (Android) to join. One to four humans; the field is filled with computer drivers up to eight cars.
+   screen (Android) to join. One to eight humans; computer drivers fill the field up to nine cars, and every
+   race keeps at least one computer car.
 2. **Pick a cup** (Horizon, Mythic, Wild Scale or Hyperspace; four distinct races each), then **pick a car** from
    the garage, everyone at once in their own panel. The cup caps the class.
 3. **Race.** Standing start, four laps (setting). Weapons, damage, jumps, gates, trains, tunnels, surfaces.
@@ -64,10 +65,12 @@ the surface lookup from that file, so a track editor can come later without chan
 Worlds include the beach, Alps, heaven, hell, fantasy, oversized and miniaturized scenery, and a neon skyway.
 Some circuits add crosswinds or longer low-gravity jumps.
 
-## Four players and the camera
+## Eight players and the camera
 
 - One shared screen. The camera frames the bounding box of all human cars plus look-ahead and padding, smooths
   position and zoom, and stays between a closest and a farthest zoom.
+- The join screen shows eight slots in two rows of four. In a race the per-player panels use the four corners,
+  with the extra four stacked inward so they never overlap.
 - If the humans spread out past the farthest zoom, the camera keeps the leading group; a player off screen sees an
   arrow at the edge and is put back on the road near the pack after three seconds (no position gain).
 - Option: split screen (two halves, or four quarters) for players who prefer it.

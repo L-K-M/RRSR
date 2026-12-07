@@ -51,7 +51,7 @@ func _draw_screen(size: Vector2) -> void:
 		draw_rect(Rect2(x0 + 30, y - 9, 8, 10), d.color)
 		var lap := "%.2f" % d.best_lap if d.best_lap > 0.0 else "-"
 		var nm: String = (d.name if not d.human else "%s (%s)" % [d.name, d.label()]).substr(0, 18)
-		var line := "%-4s     %-18s  %8s  %7s  %4d" % [UI.ordinal(d.last_pos), nm, lap, UI.money(d.last_prize + d.last_bonus), Catalog.POINTS[mini(d.last_pos - 1, 7)]]
+		var line := "%-4s     %-18s  %8s  %7s  %4d" % [UI.ordinal(d.last_pos), nm, lap, UI.money(d.last_prize + d.last_bonus), Catalog.POINTS[mini(d.last_pos - 1, Catalog.POINTS.size() - 1)]]
 		UI.text(self, Vector2(x0, y), line, UI.S, UI.INK if d.human else Color(0.8, 0.82, 0.9))
 	y += 20
 	for n in _notes:

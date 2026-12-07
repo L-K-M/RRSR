@@ -81,11 +81,7 @@ func _done() -> void:
 
 
 func _panel_rect(i: int) -> Rect2:
-	var size := get_viewport_rect().size
-	var n := maxi(panels.size(), 1)
-	var w := minf((size.x - 10.0 * (n + 1)) / n, 230.0)
-	var total := w * n + 10.0 * (n - 1)
-	return Rect2((size.x - total) / 2.0 + i * (w + 10.0), 40, w, size.y - 64)
+	return player_panel_rect(i, maxi(panels.size(), 1), 40.0, get_viewport_rect().size.y - 24.0)
 
 
 func _draw_screen(size: Vector2) -> void:
@@ -104,14 +100,25 @@ func _draw_screen(size: Vector2) -> void:
 		var c := Cars.get_car(id)
 		UI.text(self, r.position + Vector2(8, 14), d.label(), UI.S, d.color)
 		UI.text(self, r.position + Vector2(0, 14), "%d/%d  " % [p.sel + 1, p.list.size()], UI.S, UI.DIM, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x)
-		var box := Vector2(r.size.x - 40, 84)
-		CarCard.sprite(self, id, d.color, r.position + Vector2(r.size.x / 2.0, 26 + box.y / 2.0), CarCard.fit(id, box, 3))
-		if not p.ready:
-			UI.text(self, r.position + Vector2(6, 72), "<", UI.M, UI.GOLD)
-			UI.text(self, r.position + Vector2(0, 72), "> ", UI.M, UI.GOLD, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x)
-		UI.text(self, Vector2(r.position.x, r.position.y + 126), c.name, UI.S, UI.INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-		UI.text(self, Vector2(r.position.x, r.position.y + 139), CarCard.kind(id), UI.S, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-		CarCard.stats(self, r.position + Vector2(8, 146), r.size.x - 16, id)
+		var compact := panels.size() > 4   # two rows of panels: see Shop._compact
+		if compact:
+			var box := Vector2(58, 64)
+			CarCard.sprite(self, id, d.color, r.position + Vector2(35, 58), CarCard.fit(id, box, 2))
+			CarCard.mini_stats(self, r.position + Vector2(68, 24), r.size.x - 76, id)
+			if not p.ready:
+				UI.text(self, r.position + Vector2(5, 64), "<", UI.S, UI.GOLD)
+				UI.text(self, r.position + Vector2(56, 64), ">", UI.S, UI.GOLD)
+			UI.text(self, Vector2(r.position.x, r.position.y + 105), c.name, UI.S, UI.INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+			UI.text(self, Vector2(r.position.x, r.position.y + 117), CarCard.kind(id).replace("  ", " "), UI.S, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		else:
+			var box := Vector2(r.size.x - 40, 84)
+			CarCard.sprite(self, id, d.color, r.position + Vector2(r.size.x / 2.0, 26 + box.y / 2.0), CarCard.fit(id, box, 3))
+			if not p.ready:
+				UI.text(self, r.position + Vector2(6, 72), "<", UI.M, UI.GOLD)
+				UI.text(self, r.position + Vector2(0, 72), "> ", UI.M, UI.GOLD, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x)
+			UI.text(self, Vector2(r.position.x, r.position.y + 126), c.name, UI.S, UI.INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+			UI.text(self, Vector2(r.position.x, r.position.y + 139), CarCard.kind(id), UI.S, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+			CarCard.stats(self, r.position + Vector2(8, 146), r.size.x - 16, id)
 		var foot := Vector2(r.position.x, r.end.y - 10)
 		if not Devices.is_connected_device(d.device):
 			UI.text(self, foot, "CONNECT A CONTROLLER", UI.S, UI.BAD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)

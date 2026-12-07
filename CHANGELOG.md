@@ -7,7 +7,9 @@
 - Dense dust: cars on dirt, sand, grass and snow throw up thick, light clouds
   that hang behind the pack; landings on loose ground, wall hits and wrecks
   burst dust, debris and smoke.
-
+- Up to eight local players can join a race. Every field keeps at least
+  one computer car, and the menus, shop, HUD and podium have compact
+  layouts for five to eight players.
 - `scripts/build.sh` finds Godot outside PATH (`GODOT_BIN`, `/Applications/Godot*.app`)
   and `--install android` (or `--install` with `ANDROID_SERIAL` set) installs the
   debug APK on a phone with adb.

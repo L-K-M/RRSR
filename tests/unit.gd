@@ -201,6 +201,84 @@ func test_settings_type_check() -> void:
 	Game.settings = keep
 
 
+func test_eight_humans_join_and_ninth_is_refused() -> void:
+	check(Game.MAX_HUMANS == 8, "maximum is %d, not 8" % Game.MAX_HUMANS)
+	for i in 8:
+		check(Game.join("joy:%d" % i) != null, "player %d could not join" % (i + 1))
+	check(Game.humans.size() == 8, "%d humans joined" % Game.humans.size())
+	check(Game.join("joy:8") == null, "a ninth human joined")
+	var slots := {}
+	for h in Game.humans:
+		check(h.slot >= 0 and h.slot < 8, "player slot %d out of range" % h.slot)
+		slots[h.slot] = true
+	check(slots.size() == 8, "player slots are not unique")
+
+
+func _color_distance(a: Color, b: Color) -> float:
+	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
+
+
+func test_eight_distinct_player_colours() -> void:
+	check(Catalog.PLAYER_COLORS.size() == 8, "%d player colours" % Catalog.PLAYER_COLORS.size())
+	for i in Catalog.PLAYER_COLORS.size():
+		for j in range(i + 1, Catalog.PLAYER_COLORS.size()):
+			check(_color_distance(Catalog.PLAYER_COLORS[i], Catalog.PLAYER_COLORS[j]) > 0.25, "player colours %d and %d too close" % [i + 1, j + 1])
+		for ai in Catalog.AI_COLORS:
+			check(_color_distance(Catalog.PLAYER_COLORS[i], ai) > 0.25, "player colour %d too close to a computer colour" % (i + 1))
+
+
+func test_eight_human_grid_places_every_car_on_road() -> void:
+	for i in 8:
+		_human("joy:%d" % i)
+	Game.start_quick("storm_spire")
+	check(Game.field.size() == 9, "%d cars in an eight-human race" % Game.field.size())
+	check(Game.field.filter(func(d): return not d.human).size() == 1, "eight humans did not get a computer rival")
+	var r := Race.new()
+	r.headless = true
+	add_child(r)
+	r.setup(Game.track_id(), Game.grid_order(), 1)
+	check(r.cars.size() == 9, "%d cars placed" % r.cars.size())
+	for c in r.cars:
+		var margin := r.track.half_width_at(c.offset) - absf(c.lateral) - c.size.x * 0.5
+		check(margin >= 0.0, "%s starts %.1f px beyond the road edge" % [c.driver.name, -margin])
+	var longest := 0.0
+	for id in Cars.ids():
+		longest = maxf(longest, Cars.get_car(id).size.y)
+	check(Track.GRID_ROW_SPACING > longest, "grid rows overlap the longest car")
+	_drop(r)
+
+
+## A full nine-car grid faces along the road at each slot, and even nine of the longest cars do not overlap,
+## on every track. (Every car used to face the start line's heading, so the back rows of the grid pointed
+## across a nearby bend.)
+func test_full_grid_faces_the_road_without_overlaps() -> void:
+	var longest := ""
+	for id in Cars.ids():
+		if longest == "" or Cars.get_car(id).size.y > Cars.get_car(longest).size.y:
+			longest = id
+	for track_id in Catalog.all_tracks():
+		Game.humans.clear()
+		for i in 8:
+			_human("joy:%d" % i)
+		Game.start_quick(track_id)
+		for d in Game.field:
+			d.model = longest
+		var r := Race.new()
+		r.headless = true
+		add_child(r)
+		r.setup(track_id, Game.grid_order(), 1)
+		var boxes: Array[PackedVector2Array] = []
+		for c in r.cars:
+			var off := rad_to_deg(absf(angle_difference(c.rotation, r.track.heading_at(c.offset))))
+			check(off < 12.0, "%s: a grid car starts %.0f degrees off the road" % [track_id, off])
+			var half := c.size * Vector2(0.9, 0.92) * 0.5
+			boxes.append(c.global_transform * PackedVector2Array([-half, Vector2(half.x, -half.y), half, Vector2(-half.x, half.y)]))
+		for i in boxes.size():
+			for j in range(i + 1, boxes.size()):
+				check(Geometry2D.intersect_polygons(boxes[i], boxes[j]).is_empty(), "%s: grid slots %d and %d overlap" % [track_id, i, j])
+		_drop(r)
+
+
 # --- Input --------------------------------------------------------------------
 
 ## A pad that comes back with a new id (or a spare pad) takes over for the player whose pad is gone.

@@ -47,7 +47,8 @@ func _input_screen() -> void:
 	# Values wrap around, so a tap (which can only step forward) reaches every value.
 	match sel:
 		0: s.laps = wrapi(int(s.laps) + dir, 1, 10)
-		1: s.cars = wrapi(int(s.cars) + dir, 2, 9)
+		# wrapi's upper bound is exclusive: eight humans plus one computer means a 9-car option.
+		1: s.cars = wrapi(int(s.cars) + dir, 2, Game.MAX_HUMANS + 2)
 		2: s.rumble = not s.rumble
 		3: s.touch_gas = not s.touch_gas
 		4:
