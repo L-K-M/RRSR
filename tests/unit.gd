@@ -1790,6 +1790,35 @@ func test_boost_pads() -> void:
 	_drop(r)
 
 
+## A pad counts and sounds its boost each time a car drives onto it, also when it only tops up a boost already
+## running (before, only a boost started from none counted or made a sound). Driving the length of the pad is one
+## pass, so counts once.
+func test_boost_pads_count_every_pass() -> void:
+	var r := _race("greenfield")
+	var t := r.track
+	var car: Car = r.cars[0]
+	var pad: Dictionary = t.pads[0]
+	var sounds := [0]
+	var listen := func(_car: Car, kind: String) -> void:
+		if kind == "boost":
+			sounds[0] += 1
+	car.fired.connect(listen)
+	for running: float in [0.0, 0.5]:
+		var o: float = pad.from - 40.0
+		car.place_at(t.point_at(o) + t.right_at(o) * pad.lat, t.heading_at(o), o)
+		car.boost_timer = running
+		var hits := t.pad_hits
+		sounds[0] = 0
+		while o < pad.to + 40.0:
+			o += 4.0
+			car.global_position = t.point_at(o) + t.right_at(o) * pad.lat
+			car._track_progress()
+		check(t.pad_hits == hits + 1, "boost already %.1f s: %d pad hits counted" % [running, t.pad_hits - hits])
+		check(sounds[0] == 1, "boost already %.1f s: %d boost sounds" % [running, sounds[0]])
+		check(is_equal_approx(car.boost_timer, Track.PAD_BOOST), "boost already %.1f s: not topped up" % running)
+	_drop(r)
+
+
 ## Oil dropped on a pad shows on top of it: drawn under the pad, it still made cars slide there. On a bridge too.
 func test_oil_shows_on_boost_pads() -> void:
 	for id in ["greenfield", "pretzel_flyover"]:

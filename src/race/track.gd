@@ -97,7 +97,7 @@ var time := 0.0
 var train_hits := 0                  ## for tests
 var gate_blocks := 0                 ## ticks a closed gate held somebody up (tests)
 var crossing_meets := 0              ## ticks with traffic coming on both roads of a crossing (tests)
-var pad_hits := 0                    ## boosts started by a pad (tests)
+var pad_hits := 0                    ## times a car drove onto a pad (tests)
 var elevation: Elevation            ## scenery at a height, in perspective about the camera
 var scenery: Node2D                 ## the world's landmarks (themed_scenery.gd)
 var props: Array[Dictionary] = []   ## placed decoration: {kind, pos, size, height}
