@@ -4,6 +4,7 @@ extends Node
 const NAMES := ["engine", "skid", "rocket", "boom", "wreck", "mine", "bump", "beep", "go", "move", "select",
 	"buy", "error", "splash", "boost", "fanfare"]
 const POOL := 10
+const QUIT_WAIT_USEC := 500_000   ## longest the game waits at exit for the audio thread, which mixes every ~10 ms
 
 var _streams := {}
 var _pool: Array[AudioStreamPlayer] = []
@@ -26,6 +27,23 @@ func _ready() -> void:
 		_pool.append(a)
 	_music = AudioStreamPlayer.new()
 	add_child(_music)
+
+
+## On quitting: stop every sound, then wait for the audio thread to start a mix. Godot's audio server lets go of
+## a stopped sound only in its next mix and shuts down without one, so a sound still playing (the music) was
+## reported as leaked at exit. Leaving the tree only pauses a player; it stops when freed, too late for a mix.
+func _exit_tree() -> void:
+	for a in get_children():
+		if a is AudioStreamPlayer:
+			a.stop()
+	var stopped := Time.get_ticks_usec()
+	while Time.get_ticks_usec() - stopped < QUIT_WAIT_USEC:
+		# The clock is read before asking, so the last mix can only seem to begin earlier than it did. A pass means
+		# one began after the stop, and the audio server finishes a mix before it shuts down.
+		var now := Time.get_ticks_usec()
+		if now - int(AudioServer.get_time_since_last_mix() * 1_000_000.0) > stopped:
+			return
+		OS.delay_msec(1)
 
 
 ## Background music by name (assets/music/<name>.mp3), looping; keeps playing if it is already on.
