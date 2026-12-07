@@ -106,8 +106,10 @@ Some circuits add crosswinds or longer low-gravity jumps.
 - Scenery has height, in perspective about the camera centre: buildings, stacks and trees are stacked, shaded
   slices, so their walls show and they lean away from the middle of the screen as the camera passes, over the
   cars behind them. Side-on landmarks lean about their base, and the sky under the roads in the clouds drifts
-  behind them. Most scenery stands close to the track, with grandstands along the start and tyre stacks outside
-  sharp bends.
+  behind them. Scenery stands where it would grow or be built, most of it close to the track: trees in groves
+  edged with bushes, rocks in outcrops round a boulder, houses and sheds in hamlets along a lane, drums and cones
+  near the start, grandstands along the start and tyre stacks outside sharp bends. Nothing stands on a landmark,
+  a railway or a wall.
 - Loose surfaces throw up dense, expanding clouds from both rear wheels, coloured by surface and scaled by speed
   and sideways sliding. The clouds inherit the car's velocity, hang in the air for 1.5 to 3 seconds, and sit above
   the road but below the cars, so a pack on dirt leaves a wall of dust. Landing a jump on loose ground or hitting a

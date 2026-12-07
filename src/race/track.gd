@@ -38,7 +38,7 @@ const PROP_MAX_SLICES := 12
 const PROP_BASE_SHADE := 0.42    ## the lowest slice; the top is fully lit
 const SUN_SHADOW := Vector2(0.35, 0.5)  ## shadow offset per unit of height
 const DECOR_DENSITY := 1.4       ## times each track's decor count
-const DECOR_NEAR_SHARE := 0.75   ## share of the scattered scenery placed near the walls
+const DECOR_NEAR_SHARE := 0.75   ## share of the groves, outcrops and lone plants placed near the walls
 const DECOR_NEAR_BAND := 280.0   ## how far beyond the walls "near" reaches
 const DECOR_CLEARANCE := 12.0    ## gap between a wall and the nearest scenery
 const DECOR_WALL_GAP := 4.0      ## the least gap left to the wall as drawn, which strays from its planned line
@@ -46,6 +46,17 @@ const DECOR_PUSH := 4.0          ## trackside dressing too near a drawn wall mov
 const DECOR_PUSHES := 8          ## at most this many times, or is left out
 const RAILWAY_HALF_WIDTH := 13.0  ## the sleepers either side of a railway line, which no scenery covers
 const DECOR_CELL := 64.0
+## What a kind of scenery is decides where it stands (_build_decor). Grandstands and tyre stacks stand only where
+## they serve the race (_build_trackside).
+const PLANT_KINDS := ["tree", "pine", "snowpine", "palm", "cactus", "bush"]
+const BUILDING_KINDS := ["house", "shed"]
+const CLUTTER_KINDS := ["drums", "cones"]
+const LONE_SHARE := {"cactus": 0.6, "palm": 0.25}   ## of each kind of plant, the share standing alone (else 0.15)
+const GROVE_RADIUS := Vector2(28.0, 80.0)   ## a grove's spread, from a copse to a wood
+const GROVE_BAND := 200.0                   ## how far beyond the walls a grove's middle may lie, in view of the cars
+const MOST_BUILDINGS := 18                  ## in the country, a few hamlets, not a town
+const MOST_CLUTTER := 24                    ## in the country, drums and cones: a few teams' worth
+const HAMLET_GAP := 10.0                    ## between the buildings along a hamlet's lane
 const DECOR_SPACING := 0.4       ## props keep this share of their summed sizes apart
 const TYRE_STACK_TURN := 0.004   ## bends sharper than this (radians per unit) get tyre stacks outside
 const TYRE_STACK_SPACING := 260.0
@@ -1636,6 +1647,11 @@ func _build_patches() -> void:
 		_patch_layer.add_child(poly)
 
 
+## Scenery stands where it would grow or be built: trees in groves with bushes round their edges, and a few on
+## their own; rocks in outcrops round a boulder; houses and sheds in hamlets along a lane; drums and cones in
+## groups by the start, where the teams work. Grandstands and tyre stacks stand only where they serve the race
+## (_build_trackside). Most of it lies near the track, where the camera looks (_scenery_spot). All from the
+## track's own seed.
 func _build_decor() -> void:
 	var dec: Dictionary = data.get("decor", {})
 	var rng := RandomNumberGenerator.new()
@@ -1650,34 +1666,182 @@ func _build_decor() -> void:
 		kinds = ["drums", "cones"]
 	var layer := Node2D.new()
 	add_child(layer)
+	if count <= 0:
+		return
 	var grid := {}
-	if count > 0:
-		_build_trackside(layer, kinds, rng, grid, float(dec.get("scale", 1.0)))
+	# Nothing stands on a landmark: each is noted as a prop that keeps the others as far from its middle as its
+	# drawing reaches.
+	for mark: Dictionary in scenery.landmarks:
+		_note_prop(grid, mark.pos, float(mark.reach) / DECOR_SPACING)
+	var scale_k := float(dec.get("scale", 1.0))
+	_build_trackside(layer, kinds, rng, grid, scale_k)
+	# The rest is shared out by how often each kind of thing is listed. In the country, where mostly plants and
+	# rocks are listed, buildings and clutter beyond their caps go to the plants, or to the rocks where nothing
+	# grows. Where mostly buildings and clutter are listed, as in a harbour or a works, they are the place.
+	var plants := kinds.filter(func(k: String) -> bool: return k in PLANT_KINDS)
+	var rocks := kinds.filter(func(k: String) -> bool: return k == "rock")
+	var buildings := kinds.filter(func(k: String) -> bool: return k in BUILDING_KINDS)
+	var clutter := kinds.filter(func(k: String) -> bool: return k in CLUTTER_KINDS)
+	var listed := maxf(1.0, plants.size() + rocks.size() + buildings.size() + clutter.size())
+	var for_buildings := roundi(count * buildings.size() / listed)
+	var for_clutter := roundi(count * clutter.size() / listed)
+	if buildings.size() + clutter.size() <= plants.size() + rocks.size():
+		for_buildings = mini(for_buildings, MOST_BUILDINGS)
+		for_clutter = mini(for_clutter, MOST_CLUTTER)
+	# Shares rounded one by one can add up to more than the count: the rocks, then the clutter give way.
+	for_clutter = mini(for_clutter, count - for_buildings)
+	var for_rocks := mini(roundi(count * rocks.size() / listed), count - for_buildings - for_clutter)
+	var rest := count - for_buildings - for_clutter - for_rocks
+	var for_plants := rest if not plants.is_empty() else 0
+	if plants.is_empty() and not rocks.is_empty():
+		for_rocks += rest
+	_build_hamlets(layer, rng, grid, buildings, for_buildings, scale_k)
+	_build_groves(layer, rng, grid, plants, for_plants, scale_k)
+	_build_outcrops(layer, rng, grid, for_rocks, scale_k)
+	_build_clutter(layer, rng, grid, clutter, for_clutter, scale_k)
+
+
+## A spot outside the walls on either side of the track, `least` to `least + band` beyond them: more often near.
+func _beside_track(rng: RandomNumberGenerator, least: float, band: float) -> Vector2:
+	var o := rng.randf() * length
+	var side := 1.0 if rng.randf() < 0.5 else -1.0
+	return point_at(o) + right_at(o) * side * (edge_reach(o, side) + least + pow(rng.randf(), 2.0) * band)
+
+
+## Where a grove, an outcrop or a lone plant lies: mostly beside the track (_beside_track), the rest anywhere on
+## the map, so that the open ground the camera shows when it zooms out is not bare.
+func _scenery_spot(rng: RandomNumberGenerator, least: float, band: float) -> Vector2:
+	if rng.randf() < DECOR_NEAR_SHARE:
+		return _beside_track(rng, least, band)
+	return Vector2(rng.randf_range(bounds.position.x, bounds.end.x), rng.randf_range(bounds.position.y, bounds.end.y))
+
+
+## Whether a `kind` of `size` fits at `p`, turned by `turn`: outside the walls and clear of them as drawn, off
+## the railways and clear of the scenery in `grid`.
+func _fits(grid: Dictionary, kind: String, p: Vector2, size: float, turn: float) -> bool:
+	if inside_walls(p, -(DECOR_CLEARANCE + size * 0.5)) or _crowded(grid, p, size):
+		return false
+	if _prop_on_railway(kind, p, size, turn):
+		return false
+	return not _touches_wall(kind, p, size, turn)
+
+
+## Places a `kind` of `size` at `p`, turned by `turn`, if it fits there. Whether it did.
+func _try_prop(layer: Node2D, grid: Dictionary, kind: String, p: Vector2, size: float, turn: float) -> bool:
+	if not _fits(grid, kind, p, size, turn):
+		return false
+	_place_prop(layer, grid, kind, p, size, turn)
+	return true
+
+
+## One of `kinds`, of its own size give or take a fifth, at `p` turned any way. Whether it fitted.
+func _try_any(layer: Node2D, rng: RandomNumberGenerator, grid: Dictionary, kinds: Array, p: Vector2,
+		scale_k: float) -> bool:
+	var kind: String = kinds[rng.randi() % kinds.size()]
+	var size := float(Art.PROP_SIZE.get(kind, 28)) * rng.randf_range(0.8, 1.2) * scale_k
+	return _try_prop(layer, grid, kind, p, size, rng.randf() * TAU)
+
+
+## Trees in groves of a few to a dozen, thickest in the middle, with bushes round the edge; some kinds of plant
+## (cacti, palms) more often stand alone.
+func _build_groves(layer: Node2D, rng: RandomNumberGenerator, grid: Dictionary, plants: Array, budget: int,
+		scale_k: float) -> void:
+	var trees := plants.filter(func(k: String) -> bool: return k != "bush")
+	var bushes := plants.filter(func(k: String) -> bool: return k == "bush")
+	if trees.is_empty():
+		trees = bushes
 	var placed := 0
 	var tries := 0
-	while placed < count and tries < count * 30:
+	while placed < budget and tries < budget * 3:
 		tries += 1
-		var kind: String = kinds[rng.randi() % kinds.size()]
-		var size := float(Art.PROP_SIZE.get(kind, 28)) * rng.randf_range(0.85, 1.2) * float(dec.get("scale", 1.0))
-		var p: Vector2
-		if rng.randf() < DECOR_NEAR_SHARE:
-			# Most scenery stands near the track, where the camera looks; squaring the distance clusters it there.
-			var o := rng.randf() * length
-			var side := 1.0 if rng.randf() < 0.5 else -1.0
-			var away := edge_reach(o, side) + DECOR_CLEARANCE + size * 0.5 + pow(rng.randf(), 2.0) * DECOR_NEAR_BAND
-			p = point_at(o) + right_at(o) * side * away
-		else:
-			p = Vector2(rng.randf_range(bounds.position.x, bounds.end.x), rng.randf_range(bounds.position.y, bounds.end.y))
-		if inside_walls(p, -(DECOR_CLEARANCE + size * 0.5)) or _crowded(grid, p, size) or on_railway(p, size * 0.5):
+		var kind: String = trees[rng.randi() % trees.size()]
+		if rng.randf() < float(LONE_SHARE.get(kind, 0.15)):
+			if _try_any(layer, rng, grid, [kind], _scenery_spot(rng, DECOR_CLEARANCE, DECOR_NEAR_BAND), scale_k):
+				placed += 1
 			continue
-		var turn := rng.randf() * TAU
-		if kind in ["house", "shed", "stand"]:
-			# Buildings line up with the nearest stretch of road.
-			turn = tangent_at(curve.get_closest_offset(p)).angle() + (PI if rng.randf() < 0.5 else 0.0)
-		if _touches_wall(kind, p, size, turn):
+		var centre := _scenery_spot(rng, DECOR_CLEARANCE + 16.0, GROVE_BAND)
+		var radius := rng.randf_range(GROVE_RADIUS.x, GROVE_RADIUS.y)
+		for i in int(radius / 7.0):
+			var d := minf(absf(rng.randfn(0.0, 0.5)), 1.0) * radius
+			var at := centre + Vector2.from_angle(rng.randf() * TAU) * d
+			var pool: Array = bushes if d > radius * 0.6 and not bushes.is_empty() else [kind]
+			if _try_any(layer, rng, grid, pool, at, scale_k):
+				placed += 1
+				if placed >= budget:
+					return
+
+
+## Rocks in outcrops: a boulder with a few smaller stones round it.
+func _build_outcrops(layer: Node2D, rng: RandomNumberGenerator, grid: Dictionary, budget: int, scale_k: float) -> void:
+	var placed := 0
+	var tries := 0
+	while placed < budget and tries < budget * 4:
+		tries += 1
+		var centre := _scenery_spot(rng, DECOR_CLEARANCE, DECOR_NEAR_BAND)
+		var big := float(Art.PROP_SIZE.rock) * rng.randf_range(1.2, 1.6) * scale_k
+		if not _try_prop(layer, grid, "rock", centre, big, rng.randf() * TAU):
 			continue
-		_place_prop(layer, grid, kind, p, size, turn)
 		placed += 1
+		for i in rng.randi_range(2, 5):
+			var size := float(Art.PROP_SIZE.rock) * rng.randf_range(0.4, 0.85) * scale_k
+			var at := centre + Vector2.from_angle(rng.randf() * TAU) * (big * 0.5 + size * 0.4 + rng.randf_range(0.0, 12.0))
+			if placed < budget and _try_prop(layer, grid, "rock", at, size, rng.randf() * TAU):
+				placed += 1
+
+
+## Houses and sheds in hamlets of two to five, in two rows facing each other across a lane that runs the way of
+## the road nearby, set back from the track. Where fewer than two would fit, there is no hamlet.
+func _build_hamlets(layer: Node2D, rng: RandomNumberGenerator, grid: Dictionary, buildings: Array, budget: int,
+		scale_k: float) -> void:
+	var placed := 0
+	var tries := 0
+	while placed < budget and tries < 20 + budget * 2:
+		tries += 1
+		var o := rng.randf() * length
+		var side := 1.0 if rng.randf() < 0.5 else -1.0
+		var centre := point_at(o) + right_at(o) * side * (edge_reach(o, side) + rng.randf_range(60.0, 200.0))
+		var along := tangent_at(o)
+		var across := along.orthogonal()
+		var n := mini(rng.randi_range(2, 5), budget - placed)
+		if n < 2:
+			return
+		var lane := rng.randf_range(6.0, 12.0)
+		var x := 0.0
+		var fitting: Array[Dictionary] = []
+		for i in n:
+			var kind: String = buildings[rng.randi() % buildings.size()]
+			var size := float(Art.PROP_SIZE.get(kind, 28)) * rng.randf_range(0.9, 1.15) * scale_k
+			var row := 1.0 if i % 2 == 0 else -1.0
+			var at := centre + along * x + across * row * (lane + size * 0.5)
+			var turn := along.angle() + (0.0 if row > 0.0 else PI)   # each faces the lane
+			if _fits(grid, kind, at, size, turn):
+				fitting.append({"kind": kind, "at": at, "size": size, "turn": turn})
+			if row < 0.0:
+				x += size + HAMLET_GAP
+		if fitting.size() < 2:
+			continue
+		for b in fitting:
+			if _try_prop(layer, grid, b.kind, b.at, b.size, b.turn):
+				placed += 1
+
+
+## Drums and cones in small groups behind the walls, most of them near the start, where the teams work.
+func _build_clutter(layer: Node2D, rng: RandomNumberGenerator, grid: Dictionary, clutter: Array, budget: int,
+		scale_k: float) -> void:
+	var placed := 0
+	var tries := 0
+	while placed < budget and tries < budget * 4:
+		tries += 1
+		var o := fposmod(rng.randfn(0.0, 0.12) * length, length) if rng.randf() < 0.6 else rng.randf() * length
+		var side := 1.0 if rng.randf() < 0.5 else -1.0
+		var centre := point_at(o) + right_at(o) * side * (edge_reach(o, side) + rng.randf_range(16.0, 70.0))
+		var kind: String = clutter[rng.randi() % clutter.size()]
+		var along := tangent_at(o)
+		for i in rng.randi_range(2, 5):
+			var size := float(Art.PROP_SIZE.get(kind, 16)) * rng.randf_range(0.9, 1.1) * scale_k
+			var at := centre + along * (i - 2) * size * 1.1 + along.orthogonal() * rng.randf_range(-2.0, 2.0)
+			if placed < budget and _try_prop(layer, grid, kind, at, size, rng.randf() * TAU):
+				placed += 1
 
 
 ## Trackside dressing: grandstands along the start straight and tyre stacks round the outside of sharp bends.
@@ -1689,7 +1853,7 @@ func _build_trackside(layer: Node2D, kinds: Array, rng: RandomNumberGenerator, g
 			var size := float(Art.PROP_SIZE.stand) * scale_k
 			var turn := tangent_at(o).angle()
 			var p := _trackside_spot("stand", o, side, edge_reach(o, side) + DECOR_CLEARANCE + size * 0.3, size, turn)
-			if p.is_finite() and not _crowded(grid, p, size) and not on_railway(p, size * 0.5):
+			if p.is_finite() and not _crowded(grid, p, size) and not _prop_on_railway("stand", p, size, turn):
 				_place_prop(layer, grid, "stand", p, size, turn)
 	if not "tyres" in kinds:
 		return
@@ -1713,7 +1877,7 @@ func _build_trackside(layer: Node2D, kinds: Array, rng: RandomNumberGenerator, g
 				continue
 			var turn := rng.randf() * TAU
 			p = _trackside_spot("tyres", ok, side, away, size, turn)
-			if p.is_finite() and not _crowded(grid, p, size) and not on_railway(p, size * 0.5):
+			if p.is_finite() and not _crowded(grid, p, size) and not _prop_on_railway("tyres", p, size, turn):
 				_place_prop(layer, grid, "tyres", p, size, turn)
 		i += int(TYRE_STACK_SPACING / step)
 
@@ -1734,8 +1898,7 @@ func _trackside_spot(kind: String, o: float, side: float, away: float, size: flo
 ## curves round its ends on the inside of a bend, and follows other stretches of road. The prop's footprint is its
 ## sprite's box when it stands up as a box, else a disc.
 func _touches_wall(kind: String, p: Vector2, size: float, turn: float) -> bool:
-	var tex: Texture2D = Art.tex(kind)
-	var half := tex.get_size() * (size / maxf(tex.get_size().x, tex.get_size().y)) * 0.5
+	var half := _box_half(kind, size)
 	var box: bool = PROP_SHAPES.get(kind, [""])[0] == "box"
 	var gap := DECOR_WALL_GAP + WALL_WIDTH / 2.0
 	var reach := (half.length() if box else size * 0.5) + gap
@@ -1792,6 +1955,32 @@ func on_railway(pos: Vector2, radius: float) -> bool:
 		if absf((pos - point_at(tr.at)).dot(tangent_at(tr.at))) < RAILWAY_HALF_WIDTH + radius:
 			return true
 	return false
+
+
+## Whether a prop's footprint covers a railway line (on_railway). A box turned across the line reaches farther
+## towards it than half its size.
+func _prop_on_railway(kind: String, p: Vector2, size: float, turn: float) -> bool:
+	for tr in trains:
+		var across := tangent_at(tr.at)
+		if absf((p - point_at(tr.at)).dot(across)) < RAILWAY_HALF_WIDTH + _reach_along(kind, size, turn, across):
+			return true
+	return false
+
+
+## How far a prop's footprint reaches from its middle along `dir`: half its size for a round one, and for a box
+## (PROP_SHAPES) its sprite's half sides, turned by `turn`.
+func _reach_along(kind: String, size: float, turn: float, dir: Vector2) -> float:
+	if PROP_SHAPES.get(kind, [""])[0] != "box":
+		return size * 0.5
+	var half := _box_half(kind, size)
+	var x := Vector2.from_angle(turn)
+	return absf(dir.dot(x)) * half.x + absf(dir.dot(x.orthogonal())) * half.y
+
+
+## Half the sides of a prop's sprite drawn at `size`, which its longer side spans.
+func _box_half(kind: String, size: float) -> Vector2:
+	var tex: Texture2D = Art.tex(kind)
+	return tex.get_size() * (size / maxf(tex.get_size().x, tex.get_size().y)) * 0.5
 
 
 func _place_prop(layer: Node2D, grid: Dictionary, kind: String, p: Vector2, size: float, turn: float) -> void:

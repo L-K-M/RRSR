@@ -917,15 +917,22 @@ func test_landmarks_stand_clear_of_the_walls() -> void:
 
 
 ## No scenery covers a railway line: the trains run its whole length, across the map, and would drive through
-## it. Measured on the railways as built.
+## it. Measured on the railways as built, and on each prop's footprint: a box turned across the line reaches
+## farther towards it than half its size, which let the corners of sheds and drums onto the sleepers.
 func test_scenery_keeps_off_the_railways() -> void:
 	for id in Catalog.all_tracks():
 		var t := Track.new()
 		t.build(Track.load_file(id))
 		for tr in t.trains:
 			for prop in t.props:
-				var gap := absf((prop.pos - tr.centre).dot(tr.along)) - float(prop.size) * 0.5
-				check(gap >= Track.RAILWAY_HALF_WIDTH, "%s: %s %.0f px from the railway line" % [id, prop.kind, gap])
+				var reach := float(prop.size) * 0.5
+				if Track.PROP_SHAPES.get(prop.kind, [""])[0] == "box":
+					var tex: Texture2D = Art.tex(prop.kind)
+					var half: Vector2 = tex.get_size() * (prop.size / maxf(tex.get_size().x, tex.get_size().y)) * 0.5
+					var x := Vector2.from_angle(prop.turn)
+					reach = absf(tr.along.dot(x)) * half.x + absf(tr.along.dot(x.orthogonal())) * half.y
+				var gap := absf((prop.pos - tr.centre).dot(tr.along)) - reach
+				check(gap >= Track.RAILWAY_HALF_WIDTH, "%s: %s %.1f px from the railway line" % [id, prop.kind, gap])
 			for mark in _landmarks(t):
 				var gap := absf((mark.pos - tr.centre).dot(tr.along))
 				check(gap >= Track.RAILWAY_HALF_WIDTH + 60.0, "%s: landmark %.0f px from the railway line" % [id, gap])
@@ -1164,6 +1171,68 @@ func test_scenery_stands_near_the_track() -> void:
 				check(false, "%s and %s overlap" % [a.kind, b.kind])
 	check(t.elevation.level_count() >= 8, "scenery has no height")
 	t.free()
+
+
+## Every kind of scenery a track lists is drawn from its own sprite. Art.tex falls back to a plain disc for a kind
+## without one, which is how Beach Bay's palms came to be green discs.
+func test_every_kind_of_scenery_has_a_sprite() -> void:
+	for id in Catalog.all_tracks():
+		var kinds: Array = Track.load_file(id).get("decor", {}).get("props", [])
+		for kind: String in kinds:
+			var found := Art.DIRS.any(func(d: String) -> bool: return ResourceLoader.exists(d + kind + ".png"))
+			check(found, "%s: no sprite for its %s scenery" % [id, kind])
+
+
+## Scenery stands where it would: most trees in groves, every building in a hamlet with another beside it,
+## grandstands only by the track, and the same on every build.
+func test_scenery_gathers_where_it_would() -> void:
+	for id in ["greenfield", "castle_keep", "frostbite"]:
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var again := Track.new()
+		again.build(Track.load_file(id))
+		check(t.props == again.props, "%s: the scenery changed between builds" % id)
+		var trees := 0
+		var in_groves := 0
+		for p in t.props:
+			var o := t.offset_of(p.pos)
+			var beyond := absf(t.lateral_of(p.pos, o)) - t.edge_reach(o, t.lateral_of(p.pos, o))
+			if p.kind == "stand":
+				check(beyond < 60.0, "%s: a grandstand %.0f px beyond the walls, too far to watch from" % [id, beyond])
+			if p.kind in ["tree", "pine", "snowpine"]:
+				trees += 1
+				if _has_neighbour(t, p, Track.PLANT_KINDS, 1.2):
+					in_groves += 1
+			if p.kind in Track.BUILDING_KINDS:
+				check(_has_neighbour(t, p, Track.BUILDING_KINDS, 1.5), "%s: a %s at %s stands alone" % [id, p.kind,
+					p.pos.round()])
+		check(in_groves > trees * 0.7, "%s: only %d of %d trees grow near another plant" % [id, in_groves, trees])
+		t.free()
+		again.free()
+
+
+## Whether another prop of one of `kinds` stands within `reach` times their summed sizes of `p`.
+func _has_neighbour(t: Track, p: Dictionary, kinds: Array, reach: float) -> bool:
+	for q in t.props:
+		if q != p and q.kind in kinds and q.pos.distance_to(p.pos) < (p.size + q.size) * reach:
+			return true
+	return false
+
+
+## No house, tree or rock stands on a landmark: in a harbour basin, or on a mountain.
+func test_scenery_keeps_off_the_landmarks() -> void:
+	for id in ["frostbite", "sunset_harbor", "castle_keep", "beach_bay"]:
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var marks := _landmarks(t)
+		check(not marks.is_empty(), "%s: no landmarks to keep off" % id)
+		var on := 0
+		for p in t.props:
+			for mark in marks:
+				if p.pos.distance_to(mark.pos) < float(mark.reach):
+					on += 1
+		check(on == 0, "%s: %d props stand on a landmark" % [id, on])
+		t.free()
 
 
 ## Supply beacons stand on the ground, clear of where a bridge passes over the road: one on a deck would be drawn
