@@ -539,6 +539,11 @@ func _track_progress() -> void:
 		if surface == "gap":
 			_splash()
 			return
+		if track.pad_at(offset, lateral, level):
+			if boost_timer <= 0.0:
+				track.pad_hits += 1
+				fired.emit(self, "boost")
+			boost_timer = maxf(boost_timer, Track.PAD_BOOST)
 		var ramp := track.ramp_at(offset, lateral)
 		if ramp and speed() > 110.0:
 			launch(speed())

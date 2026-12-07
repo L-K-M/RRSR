@@ -1688,3 +1688,72 @@ func test_car_keeps_its_road_under_bridge() -> void:
 				car._track_progress()
 			check(absf(car.offset - o) < 2.0, "pass %.0f lane %.0f: offset %.0f, expected %.0f" % [start, lane, car.offset, o])
 	_drop(r)
+
+
+# --- Boost pads -----------------------------------------------------------------
+
+## The tracks with boost pads.
+const PAD_TRACKS := ["greenfield", "red_mesa", "frostbite", "scissor_junction", "pretzel_flyover"]
+
+
+## Driving over a pad gives a short boost; next to it gives none. Pads on a bridge only work on the bridge.
+func test_boost_pads() -> void:
+	for id in PAD_TRACKS:
+		var r := _race(id)
+		check(r.track.pads.size() >= 2, "%s has %d boost pads" % [id, r.track.pads.size()])
+		_drop(r)
+	var r := _race("greenfield")
+	var t := r.track
+	var car: Car = r.cars[0]
+	var pad: Dictionary = t.pads[0]
+	var o: float = (pad.from + pad.to) / 2.0
+	var n := t.right_at(o)
+	car.place_at(t.point_at(o) + n * (pad.lat + 2.0 * Track.PAD_HALF_WIDTH), t.heading_at(o), o)
+	car.boost_timer = 0.0
+	car._track_progress()
+	check(car.boost_timer == 0.0, "boost beside the pad")
+	car.global_position = t.point_at(o) + n * pad.lat
+	car._track_progress()
+	check(is_equal_approx(car.boost_timer, Track.PAD_BOOST), "no boost on the pad (%.2f)" % car.boost_timer)
+	_drop(r)
+	r = _race("pretzel_flyover")
+	t = r.track
+	var up: Dictionary = t.pads.filter(func(p: Dictionary) -> bool: return p.level > 0)[0]
+	o = (up.from + up.to) / 2.0
+	check(t.pad_at(o, up.lat, 1) and not t.pad_at(o, up.lat, 0), "bridge pad works below the bridge or not on it")
+	_drop(r)
+
+
+## Every pad lies wholly on plain paved road, so the boost goes with what the driver sees: clear of the road edge,
+## jumps, unpaved sections and surface patches. A pad at ground level also stays off the other road of a crossing
+## (whose cars would drive over it without a boost) and out from under a bridge (whose deck would hide it).
+func test_boost_pads_lie_on_clear_road() -> void:
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		for pad in t.pads:
+			var at := "%s pad at %.0f" % [id, pad.from]
+			for k in 9:
+				var o: float = pad.from + Track.PAD_LENGTH * k / 8.0
+				var room := t.half_width_at(o) - absf(pad.lat) - Track.PAD_HALF_WIDTH
+				check(room >= 3.0, "%s: %.1f px from the road edge" % [at, room])
+				for lat: float in [pad.lat - Track.PAD_HALF_WIDTH, pad.lat, pad.lat + Track.PAD_HALF_WIDTH]:
+					var p: Vector2 = t.point_at(o) + t.right_at(o) * lat
+					var surface := t.surface_at(p, o, lat, pad.level)
+					check(surface == t.road_surface and not t.ramp_at(o, lat), "%s: on %s or a ramp" % [at, surface])
+					if pad.level == 0:
+						check(not _on_other_road(t, p, o), "%s: on the other road at a crossing or bridge" % at)
+		t.free()
+
+
+## Is `p`, beside the road at offset `own`, on the other road (or its verge) where the track meets itself?
+func _on_other_road(t: Track, p: Vector2, own: float) -> bool:
+	for m in t.crossings + t.overpasses:
+		var da := absf(t._signed_gap(own, m.a))
+		var db := absf(t._signed_gap(own, m.b))
+		if minf(da, db) > t._crossing_reach():
+			continue
+		var other := t.offset_near(p, m.b if da < db else m.a)
+		if t.point_at(other).distance_to(p) < t.half_width_at(other) + t.verge:
+			return true
+	return false

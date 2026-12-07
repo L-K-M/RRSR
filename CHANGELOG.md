@@ -25,6 +25,10 @@
   below do not collide, the deck hides the cars under it, and weapons, blasts,
   dust and oil stay on their level. New quick-race circuit: Pretzel Flyover, a
   three-lobed knot with a flyover and two crossings.
+- Boost pads: Greenfield, Red Mesa, Frostbite, Scissor Junction and Pretzel
+  Flyover have two each, on the inside of corners, before the water jump,
+  before a crossing and on the bridge. Driving over one gives a short boost,
+  and bolder computer drivers take its line.
 - docs/TRACK_DESIGN.md: research on what makes races and tracks fun, and the
   plan for track features.
 - `scripts/build.sh` finds Godot outside PATH (`GODOT_BIN`, `/Applications/Godot*.app`)

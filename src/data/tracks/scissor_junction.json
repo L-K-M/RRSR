@@ -69,6 +69,16 @@
   {
    "type": "ramp",
    "at": 0.12
+  },
+  {
+   "type": "boost",
+   "at": 0.52,
+   "lat": 16
+  },
+  {
+   "type": "boost",
+   "at": 0.61,
+   "lat": -18
   }
  ],
  "patches": [

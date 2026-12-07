@@ -23,7 +23,8 @@ specification, README.md covers controls and builds, and this file tracks the wo
 - Tracks may cross themselves at road level: both roads stay open, warning lamps flash for cross traffic, and
   cars keep to their own road. Bridges raise a stretch of road over the track, with their own collision level.
   Scissor Junction (a lopsided figure of eight) and Pretzel Flyover (a knot with a flyover and two crossings) are
-  quick-race circuits; Quick Race now has 18. docs/TRACK_DESIGN.md has the research behind the track features.
+  quick-race circuits; Quick Race now has 18. Five tracks have two boost pads each on their riskier lines.
+  docs/TRACK_DESIGN.md has the research behind the track features.
 - The 2026-12-05 notes below are historical and describe the earlier three-track build.
 
 ## Status (2026-12-05)
@@ -106,7 +107,8 @@ Done and verified:
    machines, and play a four-player game on a real Android tablet with controllers. Check the touch buttons on a
    phone: the double coordinate transform that made them unreachable is fixed and unit-tested, but not yet played.
 4. **More game (from DESIGN.md, after the above):**
-   - track features from docs/TRACK_DESIGN.md, in order: boost pads, shortcuts and split routes with a price;
+   - track features from docs/TRACK_DESIGN.md, in order: boost pads on the other tracks, shortcuts and split
+     routes with a price;
    - more tracks (track JSON in `src/data/tracks/`, in a cup in `Catalog.SERIES` or in
      `Catalog.QUICK_RACE_TRACKS`);
    - balancing of prices, prizes and computer difficulty, now also across 108 cars (the stat tables in
