@@ -2133,3 +2133,17 @@ func test_patches_are_driven_as_drawn() -> void:
 func _surface_here(t: Track, pos: Vector2) -> String:
 	var o := t.offset_of(pos)
 	return t.surface_at(pos, o, t.lateral_of(pos, o), 0)
+
+
+# --- Quitting -------------------------------------------------------------------
+
+## Quitting while the music played made Godot report it as leaked at exit ("2 ObjectDB instances were leaked",
+## "resources still in use": the title music and its playback). Starts the game as the player does and quits it.
+func test_quitting_leaks_nothing() -> void:
+	var out := []
+	var code := OS.execute(OS.get_executable_path(),
+		["--headless", "--path", ProjectSettings.globalize_path("res://"), "--quit-after", "120"], out, true)
+	check(code == 0, "the game exited with code %d" % code)
+	for line in "".join(out).split("\n"):
+		if "leaked at exit" in line or "still in use at exit" in line:
+			check(false, "on quitting: %s" % line.strip_edges())
