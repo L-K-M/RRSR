@@ -1875,6 +1875,15 @@ func test_boost_pads_count_every_pass() -> void:
 		check(t.pad_hits == hits + 1, "boost already %.1f s: %d pad hits counted" % [running, t.pad_hits - hits])
 		check(sounds[0] == 1, "boost already %.1f s: %d boost sounds" % [running, sounds[0]])
 		check(is_equal_approx(car.boost_timer, Track.PAD_BOOST), "boost already %.1f s: not topped up" % running)
+	# Put straight from one pad onto the other, as a respawn or a catch-up move can: that counts too.
+	for k in 2:
+		var on: Dictionary = t.pads[k]
+		var o: float = (on.from + on.to) / 2.0
+		car.place_at(t.point_at(o) + t.right_at(o) * on.lat, t.heading_at(o), o)
+		var hits := t.pad_hits
+		sounds[0] = 0
+		car._track_progress()
+		check(t.pad_hits == hits + 1 and sounds[0] == 1, "put on pad %d: %d hits, %d sounds" % [k, t.pad_hits - hits, sounds[0]])
 	_drop(r)
 
 

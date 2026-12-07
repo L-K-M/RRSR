@@ -153,6 +153,7 @@ func place_at(pos: Vector2, h: float, o := NAN) -> void:
 	drift_dir = 0
 	drift_charge = 0.0
 	drift_boost = 0.0
+	_on_pad = false   # a car put onto a pad arrives on it, like one that drives onto it
 	level = track.level_at(offset)
 	_set_layers()
 
