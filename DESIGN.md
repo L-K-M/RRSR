@@ -126,8 +126,13 @@ Some circuits add crosswinds or longer low-gravity jumps.
   runs on across the land, off the map or from a spring, with damp banks and plants along them. A seaside track's
   coast follows the outline of the land a beach's width beyond the walls, smoothed: wet sand, foam and pale
   shallows below parasols and loungers on a beach, or a stone quay with bollards, moored boats and a container
-  yard behind it in a harbour, and boats out at sea. The beach and the harbour have no drawn landmarks. Such
-  dressing reuses each surface's own texture and tint, so the palettes and the pixel size stay as they are.
+  yard behind it in a harbour, and boats out at sea. The beach and the harbour have no drawn landmarks. Kerbs run
+  through the bends of a paved road, in its world's colours, and a line is painted along its edges; a dirt or
+  snow road has neither, and the neon worlds light their edges. Walls are what the world would build: stone at
+  the castle, a hedge in the enchanted wood, a snow bank in the Alps, basalt in hell, a riveted girder in the
+  clockwork, cloud in the sky, sandbags on the beach, a ranch fence in the desert, a picket fence in the garden
+  and toy bricks on the table; each casts a shadow, as the scenery does. Such dressing reuses each surface's own
+  texture and tint, so the palettes and the pixel size stay as they are.
 - Art comes from Codex image generation, then a script cuts out, scales down and quantises it to the palette so
   every sprite has the same pixel size. Prompts never name an existing game; they describe our own designs.
 - Sound effects from CC0 sources; music from public-domain or CC-BY tracker modules (credited), or none.

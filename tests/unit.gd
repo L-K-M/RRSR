@@ -1466,6 +1466,139 @@ func _disc_meets_triangle(p: Vector2, radius: float, tri: PackedVector2Array) ->
 	return false
 
 
+## Each track's walls are drawn from their own texture: Art.tex falls back to a plain colour for a missing one.
+func test_walls_are_drawn_from_their_own_texture() -> void:
+	for id in Catalog.all_tracks():
+		var wall: String = Track.load_file(id).get("wall", "tyrewall")
+		check(ResourceLoader.exists("res://assets/tiles/%s.png" % wall), "%s: no %s texture" % [id, wall])
+
+
+## Kerbs run through the bends of a paved road, in the colours of its world, never along a straight, and a line is
+## painted along its edges; neon worlds light their edges instead, and a dirt or snow road has neither. A straight,
+## here, turns less than STRAIGHT radians per unit throughout, whatever Track.KERB_TURN is set to.
+func test_kerbs_run_through_the_bends() -> void:
+	const STRAIGHT := 0.002
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var theme: String = t.data.get("theme", "")
+		var kerb: String = Track.KERBS.get(theme, "kerb")
+		check(ResourceLoader.exists("res://assets/tiles/%s.png" % kerb), "%s: no %s texture" % [id, kerb])
+		var kerbs: Array[Line2D] = []
+		var painted := 0
+		var lit := 0
+		for child in t.get_children():
+			var line := child as Line2D
+			if line == null or line.z_index != 0:
+				continue   # the gate's boom, over the road, is not a kerb
+			if line.texture == Art.tex(kerb):
+				kerbs.append(line)
+			elif line.default_color == Track.EDGE_LINE:
+				painted += 1
+			elif line.default_color == Track.NEON_EDGE:
+				lit += 1
+		if theme in Track.NEON_EDGES:
+			check(lit > 0 and kerbs.is_empty() and painted == 0, "%s: %d lit edges, %d kerbs, %d painted lines" % [id,
+				lit, kerbs.size(), painted])
+		elif t.road_surface in Track.UNPAVED_ROADS:
+			check(kerbs.is_empty() and painted == 0, "%s: a %s road with %d kerbs and %d painted lines" % [id,
+				t.road_surface, kerbs.size(), painted])
+		else:
+			check(painted > 0 and not kerbs.is_empty(), "%s: %d painted lines, %d kerbs" % [id, painted, kerbs.size()])
+		var n := t.centre.size()
+		var step := t.length / n
+		var straight := 0
+		for line in kerbs:
+			for q in line.points:
+				var i := roundi(t.offset_of(q) / step)
+				var bent := false
+				for j in range(i - ceili((Track.KERB_LEAD + 2.0 * step) / step), i + ceili((Track.KERB_LEAD + 2.0 * step) / step) + 1):
+					var bend := t.normals[(j - 3 + 2 * n) % n].angle_to(t.normals[(j + 3 + 2 * n) % n]) / (6.0 * step)
+					bent = bent or absf(bend) >= STRAIGHT
+				if not bent:
+					straight += 1
+		check(straight == 0, "%s: kerbs along a straight at %d points" % [id, straight])
+		t.free()
+
+
+## A kerb or an edge line runs on unbroken across the sample the road's loop starts from (_edge_cuts). No track's
+## loop starts in a bend with its road paved all the way round, where the kerbs are walked from a point outside them,
+## so one that does is made for the test: Cloud Palace started at its sharpest corner.
+func test_edge_lines_run_on_round_the_loop() -> void:
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		for cut in _edge_cuts(t):
+			check(false, "%s: %s" % [id, cut])
+		t.free()
+	var d := Track.load_file("cloud_causeway")
+	var points: Array = d.points
+	var sharpest := 0
+	var turn := 0.0
+	for i in points.size():
+		var a := Vector2(points[i - 1][0], points[i - 1][1])
+		var b := Vector2(points[i][0], points[i][1])
+		var c := Vector2(points[(i + 1) % points.size()][0], points[(i + 1) % points.size()][1])
+		if absf((b - a).angle_to(c - b)) > turn:
+			turn = absf((b - a).angle_to(c - b))
+			sharpest = i
+	d.points = points.slice(sharpest) + points.slice(0, sharpest)
+	var t := Track.new()
+	t.build(d)
+	var n := t.centre.size()
+	var bend := t.normals[n - 3].angle_to(t.normals[3]) / (6.0 * t.length / n)
+	check(t.sections.is_empty() and t.crossings.is_empty() and absf(bend) >= Track.KERB_TURN,
+		"Cloud Palace started at its sharpest corner should start in a bend, paved all the way round")
+	for cut in _edge_cuts(t):
+		check(false, "Cloud Palace started at its sharpest corner: %s" % cut)
+	t.free()
+
+
+## Where the kerbs and edge lines of a track are cut, as a line running on is not: two of the same kind end at
+## neighbouring samples of one edge, or one ends next to its own start. (At a crossing the lines of its two roads end
+## close together too, but at samples far apart.)
+func _edge_cuts(t: Track) -> Array[String]:
+	var cuts: Array[String] = []
+	var n := t.centre.size()
+	var edges := {}   # side -> where each sample's edge line runs, as Track._paved_edge lays it
+	for side in [1, -1]:
+		var at := PackedVector2Array()
+		for i in n:
+			at.append(t.centre[i] + t.normals[i] * side * (t.half_width_at(float(i) * t.length / n) - 2.0))
+		edges[side] = at
+	var kerb := Art.tex(Track.KERBS.get(t.data.get("theme", ""), "kerb"))
+	var ends := {}   # kind of line -> the edge samples its open lines end at: Vector2i(sample, side)
+	for child in t.get_children():
+		var line := child as Line2D
+		if line == null or line.z_index != 0 or line.closed:
+			continue
+		var kind := ""
+		if line.texture == kerb:
+			kind = "kerb"
+		elif line.default_color in [Track.EDGE_LINE, Track.NEON_EDGE]:
+			kind = "edge line"
+		else:
+			continue
+		for p in [line.points[0], line.points[-1]]:
+			var best := Vector2i(-1, 0)
+			var nearest := 0.5
+			for side: int in edges:
+				for i in n:
+					if p.distance_to(edges[side][i]) < nearest:
+						nearest = p.distance_to(edges[side][i])
+						best = Vector2i(i, side)
+			if best.x < 0:
+				cuts.append("a %s ends off the road's edge at %s" % [kind, p.round()])
+			ends[kind] = ends.get(kind, []) + [best]
+	for kind: String in ends:
+		var at: Array = ends[kind]
+		for a in at.size():
+			for b in range(a + 1, at.size()):
+				if at[a].x >= 0 and at[a].y == at[b].y and posmod(at[a].x - at[b].x, n) in [1, n - 1]:
+					cuts.append("a %s cut at sample %d" % [kind, at[a].x])
+	return cuts
+
+
 ## The water a car jumps is a creek that runs on across the land from its gap, until it runs off the map or rises
 ## from a spring, and the same on every build.
 func test_creek_runs_across_the_land() -> void:

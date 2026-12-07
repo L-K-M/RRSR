@@ -100,6 +100,16 @@ const BANK_PLANTS_REACH := 300.0            ## how far past the track's bounds t
 const FOOT := 0.3                           ## a plant's or rock's foot, as a share of its size (_footing)
 const DECOR_SPACING := 0.4       ## props keep this share of their summed sizes apart
 const TYRE_STACK_TURN := 0.004   ## bends sharper than this (radians per unit) get tyre stacks outside
+const KERB_TURN := 0.003         ## bends sharper than this (radians per unit) have kerbs through them
+const KERB_LEAD := 40.0          ## and the kerbs begin this far before them and run on as far after
+const KERBS := {"alps": "kerb_blue", "heaven": "kerb_blue", "harbor": "kerb_yellow", "clockwork": "kerb_yellow"}
+const NEON_EDGES := ["sci_fi", "moon", "storm"]   ## worlds whose road edges are lit lines instead of kerbs
+const NEON_EDGE := Color("68efff")
+const NEON_WALL := Color("4666a4")
+const WALL_HEIGHT := 6.0             ## how tall a wall stands, for its shadow
+const WALL_SHADOW := Color(0.05, 0.04, 0.03, 0.3)
+const EDGE_LINE := Color("e9e6da")   ## the line painted along each edge of a paved road
+const UNPAVED_ROADS := ["dirt", "packed_snow"]
 const TYRE_STACK_SPACING := 260.0
 const OFF_TRACK_SPEED := 0.62
 const OFF_TRACK_SPEED_OFFROAD := 0.8
@@ -1160,46 +1170,106 @@ func _build_road() -> void:
 	add_child(road)
 	for c in crossings:
 		_build_box_junction(c)
+	_build_kerbs()
+
+
+## Along each edge of a paved road a painted line, and kerbs through the bends on both sides, in the colours of the
+## world (KERBS); neon worlds light both edges instead. A dirt or snow road has neither: it runs out into its verge.
+## Both stop where the edge is unpaved (a section) and at the edge of the other road in a crossing.
+func _build_kerbs() -> void:
+	var theme: String = data.get("theme", "")
+	var neon: bool = theme in NEON_EDGES
+	if road_surface in UNPAVED_ROADS and not neon:
+		return
+	var n := centre.size()
+	var step := length / n
+	var bends := PackedByteArray()
+	bends.resize(n)
+	var lead := ceili(KERB_LEAD / step)
+	for i in n:
+		var bend := normals[(i - 3 + n) % n].angle_to(normals[(i + 3) % n]) / (6.0 * step)
+		if absf(bend) >= KERB_TURN:
+			for j in range(i - lead, i + lead + 1):
+				bends[(j + n) % n] = 1
+	var kerb := Art.tex(KERBS.get(theme, "kerb"))
 	for side in [1.0, -1.0]:
-		var pieces: Array[PackedVector2Array] = []
-		var points := PackedVector2Array()
-		for i in centre.size():
-			var o := float(i) * length / centre.size()
-			var width := half_width_at(o)
-			# Kerbs stop at the edge of the other road in a crossing.
-			var unpaved := not crossings.is_empty() and _near_other_road(centre[i] + normals[i] * side * (width - 2.0), o, 2.0)
-			for section in sections:
-				if section.side != 0.0:
-					if section.side == side and side_section_inner(section, o) <= width + STEP:
-						unpaved = true
-						break
+		for piece in _paved_edge(side):
+			if neon:
+				add_child(_edge_line(piece.points, null, NEON_EDGE, 3.0, piece.closed))
+				continue
+			add_child(_edge_line(piece.points, null, EDGE_LINE, 2.0, piece.closed))
+			var count: int = piece.at.size()
+			# A closed edge is walked from a point outside its kerbs, so that none is cut where the loop starts.
+			var first := 0
+			while piece.closed and first < count and bends[piece.at[first]] == 1:
+				first += 1
+			if first == count:   # bent all the way round
+				add_child(_edge_line(piece.points, kerb, Color.WHITE, 5.0, true))
+				continue
+			var run := PackedVector2Array()
+			for k in count + 1:
+				var i := (first + k) % count
+				if k < count and bends[piece.at[i]] == 1:
+					run.append(piece.points[i])
 					continue
-				var edge := section_edges(section, side * width, edge_reach(o, side))
-				if _in_span(o, edge.x - STEP, edge.y + STEP):
+				if run.size() > 1:
+					add_child(_edge_line(run, kerb, Color.WHITE, 5.0, false))
+				run = PackedVector2Array()
+
+
+## The runs of the road's edge on `side`, just inside it, where it is paved: {points, at (their sample indices),
+## closed (it is paved all the way round)}. A run stops where a section leaves the edge unpaved and at the edge of
+## the other road in a crossing, and goes on across the sample the loop starts from.
+func _paved_edge(side: float) -> Array[Dictionary]:
+	var pieces: Array[Dictionary] = []
+	var points := PackedVector2Array()
+	var at := PackedInt32Array()
+	for i in centre.size():
+		var o := float(i) * length / centre.size()
+		var width := half_width_at(o)
+		var unpaved := not crossings.is_empty() and _near_other_road(centre[i] + normals[i] * side * (width - 2.0), o, 2.0)
+		for section in sections:
+			if section.side != 0.0:
+				if section.side == side and side_section_inner(section, o) <= width + STEP:
 					unpaved = true
 					break
-			if unpaved:
-				if points.size() > 1:
-					pieces.append(points)
-				points = PackedVector2Array()
-			else:
-				points.append(centre[i] + normals[i] * side * (width - 2.0))
-		if points.size() > 1:
-			pieces.append(points)
-		for piece in pieces:
-			var k := Line2D.new()
-			k.points = piece
-			k.closed = sections.is_empty() and crossings.is_empty()
-			k.width = 5.0
-			k.texture = Art.tex("kerb")
-			k.texture_mode = Line2D.LINE_TEXTURE_TILE
-			k.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-			k.joint_mode = Line2D.LINE_JOINT_ROUND
-			if data.get("theme", "") in ["sci_fi", "moon", "storm"]:
-				k.texture = null
-				k.default_color = Color("68efff")
-				k.width = 3.0
-			add_child(k)
+				continue
+			var edge := section_edges(section, side * width, edge_reach(o, side))
+			if _in_span(o, edge.x - STEP, edge.y + STEP):
+				unpaved = true
+				break
+		if unpaved:
+			if points.size() > 1:
+				pieces.append({"points": points, "at": at})
+			points = PackedVector2Array()
+			at = PackedInt32Array()
+		else:
+			points.append(centre[i] + normals[i] * side * (width - 2.0))
+			at.append(i)
+	if points.size() > 1:
+		pieces.append({"points": points, "at": at})
+	var n := centre.size()
+	if pieces.size() > 1 and pieces[0].at[0] == 0 and pieces[-1].at[-1] == n - 1:
+		var last: Dictionary = pieces.pop_back()
+		pieces[0] = {"points": last.points + pieces[0].points, "at": last.at + pieces[0].at}
+	for piece in pieces:
+		piece.closed = piece.at.size() == n
+	return pieces
+
+
+## A line along the edge of the road: textured (a kerb) or a plain colour (a painted or a lit line).
+func _edge_line(points: PackedVector2Array, tex: Texture2D, color: Color, width: float, closed: bool) -> Line2D:
+	var line := Line2D.new()
+	line.points = points
+	line.closed = closed
+	line.width = width
+	line.joint_mode = Line2D.LINE_JOINT_ROUND
+	line.default_color = color
+	if tex != null:
+		line.texture = tex
+		line.texture_mode = Line2D.LINE_TEXTURE_TILE
+		line.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	return line
 
 
 ## Yellow box markings (outline and both diagonals) where the two roads of a crossing overlap.
@@ -1250,17 +1320,15 @@ func _build_walls() -> void:
 			var cs := CollisionShape2D.new()
 			cs.shape = shape
 			body.add_child(cs)
-		var w := Line2D.new()
-		w.points = points
-		w.closed = run.closed
-		w.width = WALL_WIDTH
-		w.texture = wall_tex
-		w.texture_mode = Line2D.LINE_TEXTURE_TILE
-		w.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-		w.joint_mode = Line2D.LINE_JOINT_ROUND
-		if data.get("theme", "") in ["sci_fi", "moon", "storm"]:
-			w.texture = null
-			w.default_color = Color("4666a4")
+		var neon: bool = data.get("theme", "") in NEON_EDGES
+		# A wall stands up from the ground, so it casts a shadow away from the sun as the scenery does: a snow bank
+		# on snow or a hedge on grass reads by it.
+		if not neon:
+			var shadow := _edge_line(points, null, WALL_SHADOW, WALL_WIDTH, run.closed)
+			shadow.position = SUN_SHADOW * WALL_HEIGHT
+			add_child(shadow)
+		var w := _edge_line(points, null if neon else wall_tex, NEON_WALL if neon else Color.WHITE, WALL_WIDTH,
+			run.closed)
 		add_child(w)
 	for b in bridges:
 		_build_bridge(b)

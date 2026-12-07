@@ -4,7 +4,7 @@
  "theme": "giant",
  "ground": "grass",
  "road": "dirt",
- "wall": "tyrewall",
+ "wall": "picketfence",
  "width": 88,
  "verge": 26,
  "points": [
