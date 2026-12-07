@@ -917,15 +917,22 @@ func test_landmarks_stand_clear_of_the_walls() -> void:
 
 
 ## No scenery covers a railway line: the trains run its whole length, across the map, and would drive through
-## it. Measured on the railways as built.
+## it. Measured on the railways as built, and on each prop's footprint: a box turned across the line reaches
+## farther towards it than half its size, which let the corners of sheds and drums onto the sleepers.
 func test_scenery_keeps_off_the_railways() -> void:
 	for id in Catalog.all_tracks():
 		var t := Track.new()
 		t.build(Track.load_file(id))
 		for tr in t.trains:
 			for prop in t.props:
-				var gap := absf((prop.pos - tr.centre).dot(tr.along)) - float(prop.size) * 0.5
-				check(gap >= Track.RAILWAY_HALF_WIDTH, "%s: %s %.0f px from the railway line" % [id, prop.kind, gap])
+				var reach := float(prop.size) * 0.5
+				if Track.PROP_SHAPES.get(prop.kind, [""])[0] == "box":
+					var tex: Texture2D = Art.tex(prop.kind)
+					var half: Vector2 = tex.get_size() * (prop.size / maxf(tex.get_size().x, tex.get_size().y)) * 0.5
+					var x := Vector2.from_angle(prop.turn)
+					reach = absf(tr.along.dot(x)) * half.x + absf(tr.along.dot(x.orthogonal())) * half.y
+				var gap := absf((prop.pos - tr.centre).dot(tr.along)) - reach
+				check(gap >= Track.RAILWAY_HALF_WIDTH, "%s: %s %.1f px from the railway line" % [id, prop.kind, gap])
 			for mark in _landmarks(t):
 				var gap := absf((mark.pos - tr.centre).dot(tr.along))
 				check(gap >= Track.RAILWAY_HALF_WIDTH + 60.0, "%s: landmark %.0f px from the railway line" % [id, gap])

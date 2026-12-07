@@ -1688,7 +1688,9 @@ func _build_decor() -> void:
 	if buildings.size() + clutter.size() <= plants.size() + rocks.size():
 		for_buildings = mini(for_buildings, MOST_BUILDINGS)
 		for_clutter = mini(for_clutter, MOST_CLUTTER)
-	var for_rocks := roundi(count * rocks.size() / listed) if not rocks.is_empty() else 0
+	# Shares rounded one by one can add up to more than the count: the rocks, then the clutter give way.
+	for_clutter = mini(for_clutter, count - for_buildings)
+	var for_rocks := mini(roundi(count * rocks.size() / listed), count - for_buildings - for_clutter)
 	var rest := count - for_buildings - for_clutter - for_rocks
 	var for_plants := rest if not plants.is_empty() else 0
 	if plants.is_empty() and not rocks.is_empty():
@@ -1717,7 +1719,9 @@ func _scenery_spot(rng: RandomNumberGenerator, least: float, band: float) -> Vec
 ## Whether a `kind` of `size` fits at `p`, turned by `turn`: outside the walls and clear of them as drawn, off
 ## the railways and clear of the scenery in `grid`.
 func _fits(grid: Dictionary, kind: String, p: Vector2, size: float, turn: float) -> bool:
-	if inside_walls(p, -(DECOR_CLEARANCE + size * 0.5)) or _crowded(grid, p, size) or on_railway(p, size * 0.5):
+	if inside_walls(p, -(DECOR_CLEARANCE + size * 0.5)) or _crowded(grid, p, size):
+		return false
+	if _prop_on_railway(kind, p, size, turn):
 		return false
 	return not _touches_wall(kind, p, size, turn)
 
@@ -1849,7 +1853,7 @@ func _build_trackside(layer: Node2D, kinds: Array, rng: RandomNumberGenerator, g
 			var size := float(Art.PROP_SIZE.stand) * scale_k
 			var turn := tangent_at(o).angle()
 			var p := _trackside_spot("stand", o, side, edge_reach(o, side) + DECOR_CLEARANCE + size * 0.3, size, turn)
-			if p.is_finite() and not _crowded(grid, p, size) and not on_railway(p, size * 0.5):
+			if p.is_finite() and not _crowded(grid, p, size) and not _prop_on_railway("stand", p, size, turn):
 				_place_prop(layer, grid, "stand", p, size, turn)
 	if not "tyres" in kinds:
 		return
@@ -1873,7 +1877,7 @@ func _build_trackside(layer: Node2D, kinds: Array, rng: RandomNumberGenerator, g
 				continue
 			var turn := rng.randf() * TAU
 			p = _trackside_spot("tyres", ok, side, away, size, turn)
-			if p.is_finite() and not _crowded(grid, p, size) and not on_railway(p, size * 0.5):
+			if p.is_finite() and not _crowded(grid, p, size) and not _prop_on_railway("tyres", p, size, turn):
 				_place_prop(layer, grid, "tyres", p, size, turn)
 		i += int(TYRE_STACK_SPACING / step)
 
@@ -1894,8 +1898,7 @@ func _trackside_spot(kind: String, o: float, side: float, away: float, size: flo
 ## curves round its ends on the inside of a bend, and follows other stretches of road. The prop's footprint is its
 ## sprite's box when it stands up as a box, else a disc.
 func _touches_wall(kind: String, p: Vector2, size: float, turn: float) -> bool:
-	var tex: Texture2D = Art.tex(kind)
-	var half := tex.get_size() * (size / maxf(tex.get_size().x, tex.get_size().y)) * 0.5
+	var half := _box_half(kind, size)
 	var box: bool = PROP_SHAPES.get(kind, [""])[0] == "box"
 	var gap := DECOR_WALL_GAP + WALL_WIDTH / 2.0
 	var reach := (half.length() if box else size * 0.5) + gap
@@ -1952,6 +1955,32 @@ func on_railway(pos: Vector2, radius: float) -> bool:
 		if absf((pos - point_at(tr.at)).dot(tangent_at(tr.at))) < RAILWAY_HALF_WIDTH + radius:
 			return true
 	return false
+
+
+## Whether a prop's footprint covers a railway line (on_railway). A box turned across the line reaches farther
+## towards it than half its size.
+func _prop_on_railway(kind: String, p: Vector2, size: float, turn: float) -> bool:
+	for tr in trains:
+		var across := tangent_at(tr.at)
+		if absf((p - point_at(tr.at)).dot(across)) < RAILWAY_HALF_WIDTH + _reach_along(kind, size, turn, across):
+			return true
+	return false
+
+
+## How far a prop's footprint reaches from its middle along `dir`: half its size for a round one, and for a box
+## (PROP_SHAPES) its sprite's half sides, turned by `turn`.
+func _reach_along(kind: String, size: float, turn: float, dir: Vector2) -> float:
+	if PROP_SHAPES.get(kind, [""])[0] != "box":
+		return size * 0.5
+	var half := _box_half(kind, size)
+	var x := Vector2.from_angle(turn)
+	return absf(dir.dot(x)) * half.x + absf(dir.dot(x.orthogonal())) * half.y
+
+
+## Half the sides of a prop's sprite drawn at `size`, which its longer side spans.
+func _box_half(kind: String, size: float) -> Vector2:
+	var tex: Texture2D = Art.tex(kind)
+	return tex.get_size() * (size / maxf(tex.get_size().x, tex.get_size().y)) * 0.5
 
 
 func _place_prop(layer: Node2D, grid: Dictionary, kind: String, p: Vector2, size: float, turn: float) -> void:
