@@ -911,7 +911,8 @@ func test_landmarks_stand_clear_of_the_walls() -> void:
 			check(not t.inside_walls(mark.pos), "%s: landmark inside the walls" % id)
 			var wall := _distance_to_walls(t, mark.pos)
 			check(wall >= 30.0, "%s: landmark %.0f px from a wall" % [id, wall])
-		if str(t.data.get("theme", "")) != "":
+		var theme := str(t.data.get("theme", ""))
+		if theme != "" and not theme in preload("res://src/race/themed_scenery.gd").NO_LANDMARKS:
 			check(marks.size() >= 15, "%s: only %d landmarks left" % [id, marks.size()])
 		t.free()
 
@@ -1219,9 +1220,9 @@ func _has_neighbour(t: Track, p: Dictionary, kinds: Array, reach: float) -> bool
 	return false
 
 
-## No house, tree or rock stands on a landmark: in a harbour basin, or on a mountain.
+## No house, tree or rock stands on a landmark: on a mountain, a castle or a lava pool.
 func test_scenery_keeps_off_the_landmarks() -> void:
-	for id in ["frostbite", "sunset_harbor", "castle_keep", "beach_bay"]:
+	for id in ["frostbite", "inferno_caldera", "castle_keep", "enchanted_wood"]:
 		var t := Track.new()
 		t.build(Track.load_file(id))
 		var marks := _landmarks(t)
@@ -1320,6 +1321,83 @@ func _by_the_start(t: Track, pos: Vector2) -> Vector2:
 			best = Vector2(o, absf(lat) - t.edge_reach(at, lat))
 		o += 2.0
 	return best
+
+
+## A coastal track's sea keeps off the land: its water, wet sand or quay come near no wall and no railway (which
+## runs right across the map), it runs along the track in view of it, and it is the same on every build.
+func test_the_sea_keeps_off_the_land() -> void:
+	for id in ["beach_bay", "sunset_harbor"]:
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		check(t.sea != null, "%s: no sea" % id)
+		if t.sea == null:
+			t.free()
+			continue
+		var beach := float(t.data.coast.beach)
+		var on := 0
+		var near := 0
+		var samples := t.centre.size()
+		for i in samples:
+			var o := float(i) / samples * t.length
+			for side: float in [-1.0, 1.0]:
+				var wall := t.point_at(o) + t.right_at(o) * side * t.edge_reach(o, side)
+				if t.sea.covers(wall, Track.DECOR_CLEARANCE):
+					on += 1
+				elif t.sea.covers(wall, beach + Sea.COVES + 40.0):
+					near += 1
+		check(on == 0, "%s: the sea reaches the walls at %d points" % [id, on])
+		check(near > samples / 20, "%s: the sea is in view of the track at only %d points" % [id, near])
+		for tr in t.trains:
+			var wet := 0
+			for k in range(-400, 401):
+				if t.sea.covers(t.point_at(tr.at) + t.right_at(tr.at) * k * 10.0, Track.RAILWAY_HALF_WIDTH):
+					wet += 1
+			check(wet == 0, "%s: the sea reaches the railway at %d points" % [id, wet])
+		var again := Track.new()
+		again.build(Track.load_file(id))
+		check(again.sea.waterline(t.bounds.grow(500.0), 40.0) == t.sea.waterline(t.bounds.grow(500.0), 40.0),
+			"%s: the shore changed between builds" % id)
+		again.free()
+		t.free()
+
+
+## The things of a shore stand where they would: on a beach, parasols on the dry sand with loungers beside them;
+## along a quay, boats moored alongside it and a container yard just behind it; boats afloat, clear of the shore.
+## Nothing else stands on the water, the wet sand or the quay.
+func test_shore_things_stand_where_they_would() -> void:
+	for id in ["beach_bay", "sunset_harbor"]:
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var counts := {}
+		var moored := 0
+		var yard := 0
+		for p in t.props:
+			counts[p.kind] = int(counts.get(p.kind, 0)) + 1
+			if p.kind == "boat":
+				var out := t._reach_along("boat", p.size, p.turn, t.sea.towards)
+				check(t.sea.afloat(p.pos, out, t._reach_along("boat", p.size, p.turn, t.sea.across)),
+					"%s: a boat aground at %s" % [id, p.pos.round()])
+				if t.sea.covers(p.pos, out + 4.0 + t.sea.shore_width(p.pos)):
+					moored += 1
+				continue
+			var foot: float = p.size * Track.FOOT
+			if Track.PROP_SHAPES.get(p.kind, [""])[0] == "box":
+				var tex: Texture2D = Art.tex(p.kind)
+				foot = (tex.get_size() * (p.size / maxf(tex.get_size().x, tex.get_size().y)) * 0.5).length()
+			check(not t.sea.covers(p.pos, foot), "%s: a %s on the shore at %s" % [id, p.kind, p.pos.round()])
+			if p.kind == "loungers":
+				check(_has_neighbour(t, p, ["parasol"], 0.8), "%s: loungers with no parasol at %s" % [id,
+					p.pos.round()])
+			if p.kind == "container" and t.sea.covers(p.pos, 100.0):
+				yard += 1
+		check(int(counts.get("boat", 0)) >= 3, "%s: only %d boats" % [id, counts.get("boat", 0)])
+		if t.sea.quay:
+			check(moored >= 8, "%s: only %d boats moored along the quay" % [id, moored])
+			check(yard >= 12, "%s: only %d containers in the yard behind the quay" % [id, yard])
+		else:
+			check(int(counts.get("parasol", 0)) >= 8, "%s: only %d parasols on the beach" % [id,
+				counts.get("parasol", 0)])
+		t.free()
 
 
 ## The water a car jumps is a creek that runs on across the land from its gap, until it runs off the map or rises

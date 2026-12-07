@@ -87,6 +87,13 @@ const PADDOCK_GAP := 18.0                   ## between the trucks parked in the 
 const PADDOCK_STEP := 4.0                   ## how finely the paddock's rows are measured out along the road
 const MARSHAL_SPACING := 620.0              ## between marshal posts round the lap
 const REEDS := 0.35                         ## the chance of reeds at each bank, every few steps along a creek
+const SHORE_SPACING := 20.0                 ## between the places along a shore where things may stand
+const PARASOLS := 0.5                       ## the chance of a parasol with loungers at a place on a beach
+const BOATS_OUT := Vector2i(3, 6)           ## boats out at sea, fewest and most
+const MOORED := 0.6                         ## the chance of a boat moored at a berth along a quay
+const YARD_ROWS := Vector2i(2, 3)           ## the rows of a block in a container yard behind a quay
+const YARD_COLUMNS := Vector2i(3, 6)        ## and how many containers end to end in each row
+const YARD_GAP := 4.0                       ## between the containers in a yard
 const HAMLET_GAP := 10.0                    ## between the buildings along a hamlet's lane
 const BANK_PLANTS := 0.5                    ## the chance of a plant on each bank, every few steps along a creek
 const BANK_PLANTS_REACH := 300.0            ## how far past the track's bounds they grow, as far as cameras see
@@ -152,6 +159,7 @@ var pad_hits := 0                    ## times a car drove onto a pad (tests)
 var elevation: Elevation            ## scenery at a height, in perspective about the camera
 var scenery: Node2D                 ## the world's landmarks (themed_scenery.gd)
 var creeks: Array[Creek] = []       ## the water each gap jumps, running on across the land (creek.gd)
+var sea: Sea = null                   ## the sea beside a coastal track (its "coast"), or none
 var marks: Array[TyreMarks] = []    ## tyre marks on the ground, then on the bridge decks if any (tyre_marks.gd)
 var props: Array[Dictionary] = []   ## placed decoration: {kind, pos, size, height, turn}
 var ground_look := {}               ## how the ground is drawn: {texture (null for a plain colour), tint, scale}
@@ -228,6 +236,10 @@ func build(d: Dictionary) -> void:
 		creek.build(self, g, creeks.size(), laid)
 		add_child(creek)
 		creeks.append(creek)
+	if d.has("coast"):
+		sea = Sea.new()
+		sea.build(self, d.coast)
+		add_child(sea)
 	elevation = Elevation.new()
 	add_child(elevation)
 	scenery = preload("res://src/race/themed_scenery.gd").new()
@@ -686,8 +698,10 @@ func ramp_at(o: float, lat: float) -> bool:
 	return false
 
 
-## Whether the water of a creek, or its banks, come within `radius` of `p`.
+## Whether the water of a creek or its banks, or the sea, its wet sand or its quay, come within `radius` of `p`.
 func on_water(p: Vector2, radius: float) -> bool:
+	if sea != null and sea.covers(p, radius):
+		return true
 	return creeks.any(func(c: Creek) -> bool: return c.covers(p, radius))
 
 
@@ -1733,6 +1747,7 @@ func _build_decor() -> void:
 			_note_prop(grid, pool.pos, (pool.radius + Creek.BANK.y) / DECOR_SPACING)
 	_build_trackside(layer, kinds, rng, grid, scale_k)
 	count = maxi(0, count - _build_paddock(layer, kinds, rng, grid, scale_k))
+	count = maxi(0, count - _build_shore(layer, rng, grid, scale_k))
 	count = maxi(0, count - _build_banks(layer, rng, grid, scale_k))
 	# The rest is shared out by how often each kind of thing is listed. In the country, where mostly plants and
 	# rocks are listed, buildings, clutter and scattered things beyond their caps go to the plants, or to the
@@ -2111,6 +2126,99 @@ func _paddock_place(kind: String, at: float, side: float, back: float, rng: Rand
 ## The spot `back` beyond the wall on `side` of offset `at`.
 func _paddock_spot(at: float, side: float, back: float) -> Vector2:
 	return point_at(at) + right_at(at) * side * (edge_reach(at, side) + back)
+
+
+## The things of the shore where a track has a sea, in view of it: on a beach, parasols with loungers beside them
+## on the dry sand; along a quay, boats moored end to end and a container yard behind them; and a few boats out
+## at sea. How many.
+func _build_shore(layer: Node2D, rng: RandomNumberGenerator, grid: Dictionary, scale_k: float) -> int:
+	if sea == null:
+		return 0
+	var points := sea.waterline(bounds.grow(BANK_PLANTS_REACH), SHORE_SPACING)
+	if points.is_empty():
+		return 0
+	var placed := _build_quay(layer, rng, grid, points, scale_k) if sea.quay \
+		else _build_beach(layer, rng, grid, points, scale_k)
+	for k in rng.randi_range(BOATS_OUT.x, BOATS_OUT.y):
+		var at := points[rng.randi() % points.size()] + sea.towards * rng.randf_range(40.0, 260.0)
+		var size := float(Art.PROP_SIZE.boat) * rng.randf_range(0.9, 1.15) * scale_k
+		if _try_boat(layer, grid, at, size, rng.randf() * TAU):
+			placed += 1
+	return placed
+
+
+## Parasols on the dry sand above the wet, each with a lounger or two beside it, heads up the beach.
+func _build_beach(layer: Node2D, rng: RandomNumberGenerator, grid: Dictionary, points: PackedVector2Array,
+		scale_k: float) -> int:
+	var placed := 0
+	var face := sea.towards.angle() - PI / 2.0
+	var i := rng.randi() % 4
+	while i < points.size():
+		var w := points[i]
+		i += rng.randi_range(2, 4)
+		if rng.randf() > PARASOLS:
+			continue
+		var size := float(Art.PROP_SIZE.parasol) * rng.randf_range(0.9, 1.1) * scale_k
+		var at := w - sea.towards * (sea.shore_width(w) + rng.randf_range(14.0, 50.0))
+		if not _try_prop(layer, grid, "parasol", at, size, rng.randf() * TAU):
+			continue
+		placed += 1
+		var sides := [1.0, -1.0] if rng.randf() < 0.4 else [1.0 if rng.randf() < 0.5 else -1.0]
+		for side: float in sides:
+			var lounger := float(Art.PROP_SIZE.loungers) * rng.randf_range(0.95, 1.05) * scale_k
+			var by := at + sea.across * side * (size * 0.5 + lounger * 0.4 + 2.0)
+			if _try_prop(layer, grid, "loungers", by, lounger, face + rng.randf_range(-0.15, 0.15)):
+				placed += 1
+	return placed
+
+
+## Boats moored end to end along a quay, and behind the quay a container yard: blocks of rows of containers end to
+## end along it, a lane between the blocks. A block is laid whole or not at all.
+func _build_quay(layer: Node2D, rng: RandomNumberGenerator, grid: Dictionary, points: PackedVector2Array,
+		scale_k: float) -> int:
+	var placed := 0
+	var along := sea.across.angle()
+	var i := 0
+	while i < points.size():
+		if rng.randf() > MOORED:
+			i += 1
+			continue
+		var size := float(Art.PROP_SIZE.boat) * rng.randf_range(0.9, 1.15) * scale_k
+		var turn := along + (PI if rng.randf() < 0.5 else 0.0)
+		var at := points[i] + sea.towards * (_reach_along("boat", size, turn, sea.towards) + 1.0)
+		if _try_boat(layer, grid, at, size, turn):
+			placed += 1
+		i += ceili((size + 6.0) / SHORE_SPACING)
+	var size := float(Art.PROP_SIZE.container) * scale_k
+	var half := _box_half("container", size)
+	i = rng.randi() % 6
+	while i < points.size():
+		var rows := rng.randi_range(YARD_ROWS.x, YARD_ROWS.y)
+		var columns := rng.randi_range(YARD_COLUMNS.x, YARD_COLUMNS.y)
+		var back := sea.shore_width(points[i]) + 16.0 + half.y
+		var block := PackedVector2Array()
+		for r in rows:
+			for c in columns:
+				var at := points[i] - sea.towards * (back + r * (half.y * 2.0 + YARD_GAP)) \
+					+ sea.across * c * (half.x * 2.0 + YARD_GAP)
+				if _fits(grid, "container", at, size, along):
+					block.append(at)
+		if block.size() == rows * columns:
+			for at in block:
+				_place_prop(layer, grid, "container", at, size, along)
+				placed += 1
+		i += ceili((columns * (half.x * 2.0 + YARD_GAP) + rng.randf_range(30.0, 120.0)) / SHORE_SPACING)
+	return placed
+
+
+## Places a boat at `at`, turned by `turn`, if it lies wholly on the water and clear of the other scenery. Whether
+## it did.
+func _try_boat(layer: Node2D, grid: Dictionary, at: Vector2, size: float, turn: float) -> bool:
+	var out := _reach_along("boat", size, turn, sea.towards)
+	if not sea.afloat(at, out, _reach_along("boat", size, turn, sea.across)) or _crowded(grid, at, size):
+		return false
+	_place_prop(layer, grid, "boat", at, size, turn)
+	return true
 
 
 ## Drums and cones in small groups behind the walls, most of them near the start, where the teams work.

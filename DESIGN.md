@@ -123,8 +123,11 @@ Some circuits add crosswinds or longer low-gravity jumps.
   meet, the tarmac crumbles into the dirt and cars carry the dirt onto the road in their tyre tracks; verges fray
   into the ground; patches have ragged outlines that the cars drive on as drawn. The same rule applies to tyre
   marks, water and its banks, where scenery stands, and walls and kerbs. The water a car jumps is a creek that
-  runs on across the land, off the map or from a spring, with damp banks and plants along them. Such dressing
-  reuses each surface's own texture and tint, so the palettes and the pixel size stay as they are.
+  runs on across the land, off the map or from a spring, with damp banks and plants along them. A seaside track's
+  coast follows the outline of the land a beach's width beyond the walls, smoothed: wet sand, foam and pale
+  shallows below parasols and loungers on a beach, or a stone quay with bollards, moored boats and a container
+  yard behind it in a harbour, and boats out at sea. The beach and the harbour have no drawn landmarks. Such
+  dressing reuses each surface's own texture and tint, so the palettes and the pixel size stay as they are.
 - Art comes from Codex image generation, then a script cuts out, scales down and quantises it to the palette so
   every sprite has the same pixel size. Prompts never name an existing game; they describe our own designs.
 - Sound effects from CC0 sources; music from public-domain or CC-BY tracker modules (credited), or none.

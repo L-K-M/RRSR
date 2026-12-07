@@ -16,9 +16,11 @@ const RAILWAY_CLEARANCE := 60.0
 
 ## How far a landmark's drawing reaches from its middle, by theme, or by theme and variant where the variants
 ## differ. Scenery keeps this far away (Track._build_decor).
-const REACH := {"alps": 56.0, "heaven": 56.0, "hell": 42.0, "castle": 66.0, "fantasy": 48.0, "harbor": 56.0,
-	"giant": 28.0, "clockwork": 42.0, "storm": 52.0, "sci_fi": 37.0, "moon": 37.0}
-const VARIANT_REACH := {"beach": [30.0, 38.0, 82.0], "tiny": [89.0, 70.0, 92.0], "toys": [89.0, 70.0, 92.0]}
+const REACH := {"alps": 56.0, "heaven": 56.0, "hell": 42.0, "castle": 66.0, "fantasy": 48.0, "giant": 28.0,
+	"clockwork": 42.0, "storm": 52.0, "sci_fi": 37.0, "moon": 37.0}
+const VARIANT_REACH := {"tiny": [89.0, 70.0, 92.0], "toys": [89.0, 70.0, 92.0]}
+## The beach and the harbour have none: their sea, its shore and the things on it give them their look.
+const NO_LANDMARKS := ["beach", "harbor"]
 
 var theme := ""
 var landmarks: Array[Dictionary] = []
@@ -28,7 +30,7 @@ var camera := Vector2.INF   ## camera centre, once the race has one (upright lan
 
 func setup(track: Track) -> void:
 	theme = str(track.data.get("theme", ""))
-	if theme.is_empty():
+	if theme.is_empty() or theme in NO_LANDMARKS:
 		return
 	if theme in ["heaven", "sci_fi", "moon"]:
 		var rng := RandomNumberGenerator.new()
@@ -134,28 +136,6 @@ func _draw() -> void:
 				draw_circle(Vector2(0, -13), 24, Color("d25aa7"))
 				for p in [Vector2(-12, -15), Vector2(4, -23), Vector2(14, -7)]:
 					draw_circle(p, 5, Color("ffeac7"))
-			"beach":
-				if variant == 0:
-					draw_circle(Vector2.ZERO, 30, Color("d24f5f"))
-					draw_colored_polygon(PackedVector2Array([Vector2.ZERO, Vector2(-30, 0), Vector2(-20, -22)]), Color("ffe6bd"))
-					draw_colored_polygon(PackedVector2Array([Vector2.ZERO, Vector2(30, 0), Vector2(20, 22)]), Color("ffe6bd"))
-				elif variant == 1:
-					draw_circle(Vector2(5, 7), 20, Color(0, 0, 0, 0.2))
-					for a in 6:
-						var angle := TAU * a / 6.0
-						var tip := Vector2.from_angle(angle) * 38.0
-						var wing := Vector2.from_angle(angle + PI / 2.0) * 7.0
-						draw_colored_polygon(PackedVector2Array([Vector2.ZERO, tip * 0.55 + wing, tip, tip * 0.55 - wing]), Color("247b56"))
-					draw_circle(Vector2.ZERO, 6, Color("a87843"))
-				else:
-					draw_circle(Vector2.ZERO, 82, Color("f2e7bf"))
-					draw_circle(Vector2.ZERO, 75, Color("49a8b7"))
-					draw_arc(Vector2.ZERO, 61, 0.2, 2.5, 20, Color("96d9da"), 3)
-			"harbor":
-				draw_rect(Rect2(-49, -26, 98, 52), Color("2e7889"))
-				draw_colored_polygon(PackedVector2Array([Vector2(-36, -14), Vector2(30, -14), Vector2(42, 0), Vector2(30, 14), Vector2(-36, 14)]), Color("e7d2a6"))
-				draw_rect(Rect2(-13, -9, 30, 18), Color("9d5148"))
-				draw_rect(Rect2(-5, -6, 12, 12), Color("e4e8d9"))
 			"tiny", "toys":
 				if variant == 0:
 					draw_circle(Vector2(60, 0), 29, Color("eef4e8"))
