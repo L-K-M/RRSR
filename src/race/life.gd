@@ -29,9 +29,8 @@ const TRIES := 30                ## spots tried for each group
 const SEE := 900.0               ## only what is this near the camera moves, but for the birds in the sky, which
                                  ## cross it or drift with it: about half the view's diagonal at the race camera's
                                  ## farthest zoom, on a wide screen
-const SCENERY_GAP := 0.3         ## an animal keeps this share of its sprite's longer side clear of the scenery
-const FLUTTER_GAP := 6.0         ## what flutters keeps this far from scenery that stands taller than it flies
-const FLUTTER_LEAST := 10.0      ## its smallest loops, out from its spot; where there is less room it is not
+const FLUTTER_LEAST := 10.0      ## the smallest loops of what flutters, out from its spot; where there is less room
+                                 ## among the scenery standing taller than it flies, it is not
 const FLEE := 60.0               ## a car this near frightens an animal on the ground
 const FLEE_TIME := Vector2(1.0, 2.2)   ## how long it runs, in seconds: shortest and longest
 const FLEE_SPEED := 4.0          ## how many times faster than it walks it runs
@@ -205,6 +204,7 @@ var _time := 0.0
 var _wind := Vector2.RIGHT       ## where the flags fly
 var _bends: Array[Vector2] = []  ## the sharpest bends, sharpest first: (offset of the apex, side of the outside)
 var _bend_used := {}             ## how many groups of each kind stand at a bend so far: "sheet/col" -> count
+static var _bodies := {}         ## how far each kind's sprites reach (_body): "sheet/col" -> pixels
 
 
 func build(track: Track) -> void:
@@ -321,17 +321,19 @@ func _lay(e: Dictionary, by: Dictionary = {}, index := 0) -> _Group:
 			g.cells.append(Rect2(Vector2(float(col), float(row)) * cell, cell))
 	g.speed = e.get("speed", 0.0)
 	g.reach = e.get("reach", 30.0)
+	if g.how == How.FLAG:
+		g.pivot = Vector2(-POLE_X, -cell.y * 0.5)
+	g.clear = _body(g)
 	var size: Array = e.get("group", [1, 1])
 	var count := _rng.randi_range(size[0], size[1])
 	match g.how:
 		How.HERD, How.ROAM:
 			if _track.ground_look.get("texture") == null:
 				return null
-			g.centre = _patch(e, g.reach)
+			g.centre = _patch(g, g.reach)
 			if not g.centre.is_finite():
 				return null
 			g.height = e.height
-			g.clear = maxf(cell.x, cell.y) * SCENERY_GAP
 			g.props = _props_near(g.centre, g.reach + g.clear + 1.0)
 			for k in count:
 				var a := _agent(g)
@@ -354,11 +356,11 @@ func _lay(e: Dictionary, by: Dictionary = {}, index := 0) -> _Group:
 		How.FLOCK, How.SOAR, How.FLUTTER:
 			g.height = roundf(_rng.randf_range(e.height[0], e.height[1]))
 			if g.how == How.FLUTTER:
-				g.centre = _patch(e, g.reach, g.height)
+				g.centre = _patch(g, g.reach)
 				if not g.centre.is_finite():
 					return null
 				# Its loops reach `reach` across and along from its spot: smaller where taller scenery stands near.
-				g.reach = minf(g.reach, (_headroom(g.centre, g.height) - FLUTTER_GAP) / sqrt(2.0))
+				g.reach = minf(g.reach, (_headroom(g.centre, g.height) - g.clear) / sqrt(2.0))
 			else:
 				var b := _track.bounds
 				g.centre = b.position + b.size * Vector2(_rng.randf(), _rng.randf())
@@ -423,7 +425,6 @@ func _lay(e: Dictionary, by: Dictionary = {}, index := 0) -> _Group:
 			g.centre = at
 			g.reach = 0.0
 			g.height = POLE
-			g.pivot = Vector2(-POLE_X, -cell.y * 0.5)
 			var layer := _Layer.new()
 			layer.life = self
 			layer.groups.append(g)
@@ -431,6 +432,32 @@ func _lay(e: Dictionary, by: Dictionary = {}, index := 0) -> _Group:
 			_layers.append(layer)
 			_ripple(g)
 	return g
+
+
+## How far the group's sprites reach from where each stands, turned any way and in any frame: to the far corner of
+## their farthest pixel that is not see-through; for a crowd, the most of any kind in its sheet. Each kind is
+## measured once (_bodies).
+func _body(g: _Group) -> float:
+	var most := 0.0
+	for col in SheetQuads.GRID.x:
+		if int(g.e.col) >= 0 and col != int(g.e.col):
+			continue
+		var key := "%s/%d" % [g.e.sheet, col]
+		if not _bodies.has(key):
+			var img := g.texture.get_image()
+			if img.is_compressed():
+				img.decompress()
+			var far := 0.0
+			for row in SheetQuads.GRID.y:
+				var cell := g.cells[col * SheetQuads.GRID.y + row]
+				var corner := g.pivot if g.pivot.is_finite() else -cell.size * 0.5
+				for y in int(cell.size.y):
+					for x in int(cell.size.x):
+						if img.get_pixel(int(cell.position.x) + x, int(cell.position.y) + y).a > 0.5:
+							far = maxf(far, (corner + Vector2(x + 0.5, y + 0.5)).length() + sqrt(0.5))
+			_bodies[key] = far
+		most = maxf(most, _bodies[key])
+	return most
 
 
 ## A new member of the group: of the entry's kind, or any kind in its sheet for a crowd.
@@ -475,11 +502,11 @@ func _by_wall(o: float, side: float, back: float) -> Vector2:
 	return _track.point_at(o) + _track.right_at(o) * side * reach
 
 
-## Whether a person can stand at `p`: beyond the walls of every stretch of road, off the water, the railways and the
-## scenery, and clear of the others.
-func _room_for(p: Vector2, others: Array[_Agent]) -> bool:
+## Whether a person of the group can stand at `p`: beyond the walls of every stretch of road, off the water and the
+## railways, their body (or a flag's cloth) clear of the scenery, and clear of the others.
+func _room_for(g: _Group, p: Vector2, others: Array[_Agent]) -> bool:
 	if _track.inside_walls(p, -(_track.wall_width() * 0.5 + 1.0)) or _track.on_water(p, 2.0) \
-			or _track.on_railway(p, 2.0) or _in_props(p):
+			or _track.on_railway(p, 2.0) or _in_props(p, g.clear):
 		return false
 	for a in others:
 		if a.pos.distance_to(p) < PERSON_GAP * 0.75:
@@ -506,7 +533,7 @@ func _crowd(g: _Group, count: int, index: int) -> bool:
 	var o := at.x - span
 	while o < at.x + span:
 		var p := _by_wall(o, at.y, _rng.randf_range(0.0, 1.0) + (PERSON_GAP if _rng.randf() < 0.3 else 0.0))
-		if _room_for(p, g.agents):
+		if _room_for(g, p, g.agents):
 			var a := _agent(g)
 			a.pos = p
 			_face_road(a)
@@ -532,7 +559,7 @@ func _post(g: _Group, by: Dictionary) -> Vector2:
 		var along := _track.tangent_at(o)
 		for k in [1.0, -1.0]:
 			var p: Vector2 = by.pos + along * k * (float(by.size) * 0.5 + PERSON_GAP)
-			if _room_for(p, none):
+			if _room_for(g, p, none):
 				return p
 		return Vector2.INF
 	var at := _next_bend(g.e)
@@ -540,7 +567,7 @@ func _post(g: _Group, by: Dictionary) -> Vector2:
 		return Vector2.INF
 	for k in 6:
 		var p := _by_wall(at.x + _rng.randf_range(-30.0, 30.0), at.y, PERSON_GAP * 2.0)
-		if _room_for(p, none) and not _near_people(p):
+		if _room_for(g, p, none) and not _near_people(p):
 			return p
 	return Vector2.INF
 
@@ -562,10 +589,10 @@ func _flag_spot(g: _Group, index: int) -> Vector2:
 		var side := 1.0 if index % 2 == 0 else -1.0
 		for k in 16:
 			var p := _by_wall(float(k) * 6.0 * (1.0 if k % 2 == 0 else -1.0), side, PERSON_GAP * 2.0)
-			if _room_for(p, none) and not _near_people(p):
+			if _room_for(g, p, none) and not _near_people(p):
 				return p
 		return Vector2.INF
-	return _patch(g.e, g.reach)
+	return _patch(g, g.reach)
 
 
 ## A bird's place in a flock of `count`, FLOCK_GAP or more from the others where there is room.
@@ -579,10 +606,12 @@ func _flock_place(others: Array[_Agent], count: int) -> Vector2:
 	return p
 
 
-## A spot for a patch of land `reach` across: in view of the road and clear (_clear), and off the scenery and the
-## other patches; round the scenery the entry names, or at the water's edge if it keeps to the shore. For what
-## flies at `flight`, room for its smallest loops among the scenery standing taller. INF if there is none.
-func _patch(e: Dictionary, reach: float, flight := INF) -> Vector2:
+## A spot for a patch of land `reach` across for the group: in view of the road and clear (_clear), its middle clear
+## of the scenery by the group's body, and off the other patches; round the scenery its entry names, or at the
+## water's edge if it keeps to the shore. For what flutters, room for its smallest loops among the scenery standing
+## taller than it flies. INF if there is none.
+func _patch(g: _Group, reach: float) -> Vector2:
+	var e := g.e
 	var near: Array = e.get("near", [])
 	var by: Array[Dictionary] = []
 	for prop in _track.props:
@@ -600,9 +629,9 @@ func _patch(e: Dictionary, reach: float, flight := INF) -> Vector2:
 			var o := _rng.randf() * _track.length
 			var side := 1.0 if _rng.randf() < 0.5 else -1.0
 			p = _track.point_at(o) + _track.right_at(o) * side * (_far + KEEP_OFF + reach + _rng.randf() * BAND)
-		if not _clear(p, reach) or (shore and not _track.on_water(p, reach + 30.0)) or _taken(p, reach):
+		if not _clear(p, reach) or (shore and not _track.on_water(p, reach + 30.0)) or _taken(p, reach, g.clear):
 			continue
-		if flight < INF and _headroom(p, flight) < FLUTTER_GAP + FLUTTER_LEAST * sqrt(2.0):
+		if g.how == How.FLUTTER and _headroom(p, g.height) < g.clear + FLUTTER_LEAST * sqrt(2.0):
 			continue
 		return p
 	return Vector2.INF
@@ -617,15 +646,13 @@ func _clear(p: Vector2, r: float) -> bool:
 	return not _track.on_water(p, r + KEEP_OFF) and not _track.on_railway(p, r + KEEP_OFF)
 
 
-## Whether a patch at `p`, `reach` across, would overlap another's, or its middle stand in the scenery.
-func _taken(p: Vector2, reach: float) -> bool:
+## Whether a patch at `p`, `reach` across, would overlap another's, or its middle stand within `clear` of the
+## scenery.
+func _taken(p: Vector2, reach: float, clear: float) -> bool:
 	for g in _groups:
 		if g.how in [How.HERD, How.ROAM, How.TRAIL, How.FLUTTER] and p.distance_to(g.centre) < reach + g.reach + 8.0:
 			return true
-	for prop in _track.props:
-		if _track.prop_gap(prop, p) < 4.0:
-			return true
-	return false
+	return _in_props(p, clear)
 
 
 ## The scenery whose footprint comes within `reach` of `p`.
@@ -667,7 +694,7 @@ func _free_spot(g: _Group) -> Vector2:
 ## False if there is no room for one.
 func _trail(g: _Group) -> bool:
 	for k in TRIES:
-		var start := _patch(g.e, 6.0)
+		var start := _patch(g, 6.0)
 		if not start.is_finite():
 			return false
 		var path := PackedVector2Array([start])
@@ -676,7 +703,7 @@ func _trail(g: _Group) -> bool:
 		while path.size() < n:
 			heading += _rng.randf_range(-0.45, 0.45)
 			var p := path[-1] + Vector2.from_angle(heading) * TRAIL_STEP
-			if not _clear(p, 3.0) or _in_props(p):
+			if not _clear(p, 3.0) or _in_props(p, g.clear):
 				break
 			path.append(p)
 		if path.size() < TRAIL_POINTS.x:
@@ -689,9 +716,10 @@ func _trail(g: _Group) -> bool:
 	return false
 
 
-func _in_props(p: Vector2) -> bool:
+## Whether `p` lies within `clear` of any of the scenery.
+func _in_props(p: Vector2, clear: float) -> bool:
 	for prop in _track.props:
-		if _track.prop_gap(prop, p) < 3.0:
+		if _track.prop_gap(prop, p) < clear:
 			return true
 	return false
 
@@ -908,7 +936,7 @@ class _Group:
 	var speed := 0.0
 	var agents: Array[_Agent] = []
 	var props: Array[Dictionary] = []   ## the scenery on its patch
-	var clear := 0.0                    ## how far an animal keeps from that scenery
+	var clear := 0.0                    ## how far its sprites reach (_body), which it keeps clear of the scenery
 	var path := PackedVector2Array()    ## an ants' trail
 	var length := 0.0                   ## of the trail
 	var heading := Vector2.RIGHT        ## where a flock is going, or a rising current drifting

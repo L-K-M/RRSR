@@ -1449,13 +1449,15 @@ func test_cars_run_wide_inside_the_walls() -> void:
 
 
 ## The animals and the people on the ground, and the flags' poles, keep to their own land, clear of the road and its
-## walls, the water, the railways and the scenery, never on its sprite as it stands on the ground, even running from
-## a car: one visits each patch in turn for half a minute. What flutters near the ground keeps out of the scenery
-## that stands taller than it flies.
+## walls, the water, the railways and the scenery, even running from a car: one visits each patch in turn for half
+## a minute. None stands on the scenery's sprite as it stands on the ground, nor does any pixel of its own sprite lie
+## on it (looked at every second). What flutters near the ground keeps out of the scenery that stands taller than
+## it flies, wings and all.
 func test_animals_keep_to_their_land() -> void:
 	var car := Node2D.new()
 	add_child(car)
 	var sprites := {}
+	var frames := {}
 	for id in Catalog.all_tracks():
 		var t := Track.new()
 		t.build(Track.load_file(id))
@@ -1468,6 +1470,7 @@ func test_animals_keep_to_their_land() -> void:
 			near[g] = t.props.filter(func(prop: Dictionary) -> bool: return g.centre.distance_to(prop.pos) \
 				< g.reach * 1.5 + _prop_reach(prop) + 10.0)
 		var bad := 0
+		var partly := 0
 		var flown := 0
 		for k in 300:
 			if not patches.is_empty():
@@ -1480,16 +1483,45 @@ func test_animals_keep_to_their_land() -> void:
 					for prop: Dictionary in near[g]:
 						if _on_sprite(prop, a.pos, sprites):
 							bad += 1
+						elif k % 10 == 0 and _overlaps(g, a, prop, sprites, frames):
+							partly += 1
 			for g in flutters:
 				for a in g.agents:
 					for prop: Dictionary in near[g]:
-						if prop.height > g.height and _on_sprite(prop, a.pos, sprites):
+						if prop.height > g.height and (_on_sprite(prop, a.pos, sprites) \
+								or k % 10 == 0 and _overlaps(g, a, prop, sprites, frames)):
 							flown += 1
 		check(bad == 0, "%s: %d times an animal or a person stood on the road, the water, a railway or the scenery" \
 			% [id, bad])
+		check(partly == 0, "%s: %d times an animal or a person stood partly on the scenery" % [id, partly])
 		check(flown == 0, "%s: %d times something flew into scenery standing taller than it flies" % [id, flown])
 		t.free()
 	car.free()
+
+
+## Whether any pixel of a life agent's sprite, as drawn (Life._sprite), lies on a piece of scenery's sprite as it
+## stands on the ground. `frames` keeps each frame's pixels.
+func _overlaps(g, a, prop: Dictionary, sprites: Dictionary, frames: Dictionary) -> bool:
+	if a.pos.distance_to(prop.pos) > _prop_reach(prop) + 30.0:
+		return false
+	var key := "%s/%d/%d" % [g.e.sheet, a.col, a.frame]
+	if not frames.has(key):
+		var img: Image = g.texture.get_image()
+		if img.is_compressed():
+			img.decompress()
+		var cell: Rect2 = g.cells[a.col * SheetQuads.GRID.y + a.frame]
+		var corner: Vector2 = g.pivot if g.pivot.is_finite() else -cell.size * 0.5
+		var pixels := PackedVector2Array()
+		for y in int(cell.size.y):
+			for x in int(cell.size.x):
+				if img.get_pixel(int(cell.position.x) + x, int(cell.position.y) + y).a > 0.5:
+					pixels.append(corner + Vector2(x + 0.5, y + 0.5))
+		frames[key] = pixels
+	var turn: float = a.dir.angle() + PI / 2.0
+	for px: Vector2 in frames[key]:
+		if _on_sprite(prop, a.pos + px.rotated(turn), sprites):
+			return true
+	return false
 
 
 ## Whether `p` lies on a piece of scenery's sprite as it stands on the ground (Track._place_prop): on a pixel of it
