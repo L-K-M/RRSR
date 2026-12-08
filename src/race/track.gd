@@ -225,6 +225,7 @@ var cover: GroundCover              ## what lies on the ground (ground_cover.gd)
 var wall_lines: Array[PackedVector2Array] = []   ## the walls as drawn on the ground, each a line of points
 var dressing: SurfaceDressing       ## where the surfaces meet (surface_dressing.gd)
 var wear: RoadWear                  ## how the road has worn under earlier races (road_wear.gd)
+var life: Life                      ## what lives round the track, and moves (life.gd)
 var _largest_prop := 0.0            ## while placing decoration: the biggest prop so far
 
 var _patch_layer: Node2D
@@ -328,6 +329,10 @@ func build(d: Dictionary) -> void:
 	_build_decor()
 	terrain.settle(self)
 	cover.build(self, ground_look.surface)
+	# On the land round the walls, over the scenery's feet; what flies goes in the height levels.
+	life = Life.new()
+	life.build(self)
+	add_child(life)
 	if not bridges.is_empty():
 		# Over the decks, under the oil and the cars on them (DECK_Z + 1).
 		marks.append(_tyre_marks(1))
@@ -2707,3 +2712,4 @@ static func _disc(r: float) -> PackedVector2Array:
 ## Called every frame with the camera centre: scenery at a height is drawn in perspective from there.
 func update_prop_depth(camera_position: Vector2) -> void:
 	elevation.set_camera(camera_position)
+	life.camera = camera_position

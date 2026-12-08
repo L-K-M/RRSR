@@ -1448,6 +1448,90 @@ func test_cars_run_wide_inside_the_walls() -> void:
 	check(ruts > 0, "no car ran wide anywhere")
 
 
+## The animals on the ground keep to their own land, clear of the road and its walls, the water, the railways and
+## the scenery, even running from a car: one visits each patch in turn for half a minute.
+func test_animals_keep_to_their_land() -> void:
+	var car := Node2D.new()
+	add_child(car)
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		t.cars = [car]
+		var patches: Array = t.life._groups.filter(func(g) -> bool: return g.how != Life.How.FLOCK \
+			and g.how != Life.How.SOAR and g.how != Life.How.FLUTTER)
+		var bad := 0
+		for k in 300:
+			if not patches.is_empty():
+				car.global_position = patches[k % patches.size()].centre + Vector2(10.0, 0.0)
+			t.life.advance(0.1)
+			for p in t.life.on_ground():
+				if t.inside_walls(p, -t.wall_width() / 2.0) or t.on_water(p, 1.0) or t.on_railway(p, 1.0):
+					bad += 1
+				for prop: Dictionary in t.props:
+					if p.distance_to(prop.pos) < float(prop.size) * 0.5:
+						bad += 1
+		check(bad == 0, "%s: %d times an animal stood on the road, the water, a railway or the scenery" % [id, bad])
+		t.free()
+	car.free()
+
+
+## Each world has the life that belongs to it (Life.LIFE): every kind listed, but those that keep to scenery the
+## track does not have (hens with no farm). The moon and the neon skyway have none.
+func test_each_world_has_its_life() -> void:
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var listed: Array = Life.LIFE.get(t.data.get("theme", ""), Life.LIFE.get(t.ground_look.surface, []))
+		var kinds := t.life.kinds()
+		for e: Dictionary in listed:
+			var near: Array = e.get("near", [])
+			var can := near.is_empty() or t.props.any(func(p: Dictionary) -> bool: return p.kind in near)
+			var key := "%s/%d" % [e.sheet, e.col]
+			check(kinds.has(key) == can, "%s: %d groups of %s" % [id, int(kinds.get(key, 0)), key])
+		if id in ["lunar_loop", "neon_skyway"]:
+			check(kinds.is_empty(), "%s: life where there is none" % id)
+		t.free()
+
+
+## A track's life is laid the same each time, and moves the same, on its own random stream.
+func test_life_is_the_same_each_time() -> void:
+	var a := Track.new()
+	a.build(Track.load_file("greenfield"))
+	var b := Track.new()
+	b.build(Track.load_file("greenfield"))
+	check(a.life.on_ground() == b.life.on_ground(), "greenfield's animals stand elsewhere each time")
+	for k in 50:
+		a.life.advance(0.1)
+		b.life.advance(0.1)
+	check(a.life.on_ground() == b.life.on_ground(), "greenfield's animals move differently each time")
+	a.free()
+	b.free()
+
+
+## An animal runs from a car that comes close, and settles once it has gone.
+func test_animals_take_fright_at_a_car() -> void:
+	var t := Track.new()
+	t.build(Track.load_file("greenfield"))
+	var car := Node2D.new()
+	add_child(car)
+	t.cars = [car]
+	var herd = t.life._groups.filter(func(g) -> bool: return g.how == Life.How.HERD)[0]
+	var sheep = herd.agents[0]
+	var out: Vector2 = (sheep.pos - herd.centre).normalized() if sheep.pos != herd.centre else Vector2.RIGHT
+	car.global_position = sheep.pos + out * 20.0
+	var was: float = sheep.pos.distance_to(car.global_position)
+	for k in 5:
+		t.life.advance(0.1)
+	check(sheep.fear > 0.0, "a sheep does not take fright at a car beside it")
+	check(sheep.pos.distance_to(car.global_position) > was + 4.0, "a sheep does not run from a car beside it")
+	car.global_position = Vector2(1e6, 1e6)
+	for k in 40:
+		t.life.advance(0.1)
+	check(sheep.fear <= 0.0, "a sheep keeps running with no car near")
+	car.free()
+	t.free()
+
+
 ## A world with more than one kind of ground shows each where the land grows it: its damp and its dry ground each
 ## over a share of the land, damp ground along a creek, and dry, worn ground round rocks, buildings and the paddock.
 ## Every mesh of the ground under a creek's banks, the sea's wet sand and a verge frayed into the ground is drawn by
