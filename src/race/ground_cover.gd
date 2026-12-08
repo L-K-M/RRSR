@@ -10,7 +10,6 @@ extends Node2D
 ## flat on the ground under everything else: the road, the water and the scenery lie over it. Each entry draws as
 ## one mesh.
 
-const SHEET_GRID := Vector2i(4, 3)   ## things in a sheet: columns, rows (tools/process_art.py "sheet")
 const REACH := 500.0                 ## past the track's bounds, about as far as a camera at its farthest sees
 const AREA_UNIT := 100000.0          ## square world pixels a "meadow" amount is given per
 const PROP_UNIT := 40.0              ## world pixels of a tree, rock or landmark that a round amount is given per
@@ -20,7 +19,7 @@ const FAVOURITE := 0.7               ## the share of a group that is of its favo
 
 ## Per world (by theme, or else by the surface its ground is drawn from), the things that lie on it, drawn in this
 ## order, so the flat ones go first:
-## - sheet: the art, assets/sprites/<sheet>.png, a grid of SHEET_GRID things (cells: only these of them).
+## - sheet: the art, assets/sprites/<sheet>.png, a grid of SheetQuads.GRID things (cells: only these of them).
 ## - how: "meadow": groups over the open land, `amount` per AREA_UNIT of it, on the grounds listed in `on`
 ##   (Terrain.ground_at; "" is the plain ground), `group` things to a group spread over `spread` pixels.
 ##   "shade", "rocks", "near": round each tree, rock or landmark of the kinds in `near`, `amount` per PROP_UNIT of
@@ -107,7 +106,6 @@ var sheets := {}                      ## sheet name -> things laid from it (test
 var _track: Track
 var _rng := RandomNumberGenerator.new()
 var _tint := Color.WHITE
-static var _sheets := {}   ## sheet name -> the used part of each of its cells (Rect2, empty if nothing is drawn)
 
 
 func build(track: Track, surface: String) -> void:
@@ -121,7 +119,7 @@ func build(track: Track, surface: String) -> void:
 		var cells := _cells(e)
 		if cells.is_empty():
 			continue
-		var quads := _Quads.new(Art.tex(e.sheet), _tint if e.get("tint", false) else Color.WHITE)
+		var quads := SheetQuads.new(e.sheet, _tint if e.get("tint", false) else Color.WHITE)
 		match e.how:
 			"meadow":
 				_meadow(e, cells, quads)
@@ -147,7 +145,7 @@ func _area() -> Rect2:
 
 
 ## Groups over the open land, on the grounds the entry keeps to.
-func _meadow(e: Dictionary, cells: Array[Rect2], quads: _Quads) -> void:
+func _meadow(e: Dictionary, cells: Array[Rect2], quads: SheetQuads) -> void:
 	var area := _area()
 	var spread: float = e.spread
 	for g in roundi(area.get_area() / AREA_UNIT * float(e.amount)):
@@ -165,7 +163,7 @@ func _meadow(e: Dictionary, cells: Array[Rect2], quads: _Quads) -> void:
 
 
 ## Round each of `props`, the more the bigger it is.
-func _round(e: Dictionary, cells: Array[Rect2], quads: _Quads, props: Array) -> void:
+func _round(e: Dictionary, cells: Array[Rect2], quads: SheetQuads, props: Array) -> void:
 	for prop: Dictionary in props:
 		var size: float = prop.size
 		var reach := size * float(e.spread)
@@ -176,7 +174,7 @@ func _round(e: Dictionary, cells: Array[Rect2], quads: _Quads, props: Array) -> 
 
 
 ## Along `line`, out to the side `out` (Vector2.ZERO: away from the road).
-func _along(e: Dictionary, cells: Array[Rect2], quads: _Quads, line: PackedVector2Array, out: Vector2) -> void:
+func _along(e: Dictionary, cells: Array[Rect2], quads: SheetQuads, line: PackedVector2Array, out: Vector2) -> void:
 	var far: float = e.spread[1]
 	for i in line.size() - 1:
 		var a := line[i]
@@ -205,7 +203,7 @@ func _biggest(cells: Array[Rect2]) -> float:
 
 ## Lays the thing in `cells[cell]` at `p`, unless it would lie on the road, in the water or on a railway (`clear`:
 ## known to be clear of them). A flat thing may run under the edge of the road; one standing up keeps clear of it.
-func _put(e: Dictionary, cells: Array[Rect2], cell: int, p: Vector2, quads: _Quads, clear: bool) -> void:
+func _put(e: Dictionary, cells: Array[Rect2], cell: int, p: Vector2, quads: SheetQuads, clear: bool) -> void:
 	var rect := cells[cell]
 	var turn: bool = e.get("turn", false)
 	var reach := 0.0 if turn else rect.size.length() * 0.5
@@ -229,77 +227,9 @@ func _clear(p: Vector2, r: float) -> bool:
 
 ## The used part of each cell of the entry's sheet it may take things from.
 func _cells(e: Dictionary) -> Array[Rect2]:
-	var all := _sheet_cells(e.sheet)
+	var all := SheetQuads.cells(e.sheet)
 	var cells: Array[Rect2] = []
 	for i in all.size():
 		if all[i].has_area() and (not e.has("cells") or i in e.cells):
 			cells.append(all[i])
 	return cells
-
-
-static func _sheet_cells(name: String) -> Array[Rect2]:
-	if _sheets.has(name):
-		return _sheets[name]
-	var img := Art.tex(name).get_image()
-	if img.is_compressed():
-		img.decompress()
-	var cell := Vector2i(img.get_width() / SHEET_GRID.x, img.get_height() / SHEET_GRID.y)
-	var cells: Array[Rect2] = []
-	for row in SHEET_GRID.y:
-		for col in SHEET_GRID.x:
-			var at := Vector2i(col, row) * cell
-			var used := img.get_region(Rect2i(at, cell)).get_used_rect()
-			cells.append(Rect2(Vector2(at + used.position), Vector2(used.size)) if used.has_area() else Rect2())
-	_sheets[name] = cells
-	return cells
-
-
-## Things from one sheet as textured quads, drawn as one mesh.
-class _Quads:
-	var texture: Texture2D
-	var tint := Color.WHITE
-	var count := 0
-	var verts := PackedVector2Array()
-	var uvs := PackedVector2Array()
-
-	func _init(tex: Texture2D, col: Color) -> void:
-		texture = tex
-		tint = col
-
-	## The part `rect` of the sheet, centred at `at`, turned by `angle` and mirrored if `flip`.
-	func add(rect: Rect2, at: Vector2, angle: float, flip: bool) -> void:
-		var half := rect.size * 0.5
-		var x := Vector2(half.x, 0.0).rotated(angle)
-		var y := Vector2(0.0, half.y).rotated(angle)
-		# Unturned, a thing's corners fall on whole pixels, so its pixels are the art's.
-		var c := at - (half - half.floor()) if angle == 0.0 else at
-		var tl := c - x - y
-		var tr := c + x - y
-		var br := c + x + y
-		var bl := c - x + y
-		verts.append_array([tl, tr, br, tl, br, bl])
-		var size := texture.get_size()
-		var u0 := rect.position.x / size.x
-		var u1 := rect.end.x / size.x
-		if flip:
-			var u := u0
-			u0 = u1
-			u1 = u
-		var v0 := rect.position.y / size.y
-		var v1 := rect.end.y / size.y
-		uvs.append_array([Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v0), Vector2(u1, v1),
-			Vector2(u0, v1)])
-		count += 1
-
-	func mesh() -> MeshInstance2D:
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = verts
-		arrays[Mesh.ARRAY_TEX_UV] = uvs
-		var m := ArrayMesh.new()
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		var mi := MeshInstance2D.new()
-		mi.mesh = m
-		mi.texture = texture
-		mi.modulate = tint
-		return mi

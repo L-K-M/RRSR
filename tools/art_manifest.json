@@ -1340,5 +1340,24 @@
   "cell": 20,
   "colours": 24,
   "out": "assets/sprites/cover_harbor.png"
+ },
+ "asphalt_patch": {
+  "src": "art/raw/ground1/asphalt_patch.png",
+  "kind": "tile",
+  "size": 96,
+  "colours": 8,
+  "match": {
+   "tile": "asphalt",
+   "share": 0.82,
+   "spread": 0.85
+  },
+  "out": "assets/tiles/asphalt_patch.png"
+ },
+ "cover_roadwear": {
+  "src": "art/raw/ground3/roadwear.png",
+  "kind": "sheet",
+  "cell": 24,
+  "colours": 16,
+  "out": "assets/sprites/cover_roadwear.png"
  }
 }

@@ -1340,6 +1340,114 @@ func test_ground_is_the_same_each_time() -> void:
 	b.free()
 
 
+## The road wears where the cars drive on it: no stain, crack, repair, stone or rut lies on the water a car jumps,
+## the sea, or a railway.
+func test_road_wear_keeps_off_water_and_railways() -> void:
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var w := t.wear
+		var points := PackedVector2Array(w.spots)
+		points.append_array(w._lines)
+		points.append_array(w._ruts)
+		points.append_array(w._patch_tris)
+		var bad := 0
+		for p in points:
+			if t.on_water(p, 1.0) or t.on_railway(p, 1.0):
+				bad += 1
+		check(bad == 0, "%s: %d of %d points of the road's wear lie on water or a railway" % [id, bad, points.size()])
+		t.free()
+
+
+## The edges of a dirt or snow road fray into the ground beside them, but keep clear of a railway, and of a patch,
+## whose outline the cars drive on as drawn. A fray reaches up to 15 px from its spot on the edge.
+func test_road_edges_fray_clear_of_railways_and_patches() -> void:
+	var frayed := 0
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var bad := 0
+		for p in t.dressing.frayed:
+			if t.on_railway(p, 15.0):
+				bad += 1
+			for patch: Dictionary in t.patches:
+				if patch.level == 0 and p.distance_to(patch.pos) < patch.radius * (1.0 + Track.PATCH_RAG) + 15.0:
+					bad += 1
+		check(bad == 0, "%s: %d of %d frays of the road's edge lie on a railway or a patch" % [id, bad, t.dressing.frayed.size()])
+		frayed += t.dressing.frayed.size()
+		t.free()
+	check(frayed > 0, "no road's edge frays anywhere")
+
+
+## A dirt road in the sky has no ground beside it to fray into, and still builds.
+func test_a_dirt_road_in_the_sky_does_not_fray() -> void:
+	var d := Track.load_file("cloud_causeway")
+	d.road = "dirt"
+	var t := Track.new()
+	t.build(d)
+	check(t.dressing.frayed.is_empty(), "a dirt road in the sky frays at %d spots" % t.dressing.frayed.size())
+	t.free()
+
+
+## A track wears the same way each time it is built, from its own random stream.
+func test_road_wear_is_the_same_each_time() -> void:
+	for id in ["greenfield", "enchanted_wood"]:
+		var a := Track.new()
+		a.build(Track.load_file(id))
+		var b := Track.new()
+		b.build(Track.load_file(id))
+		var same := a.wear.spots == b.wear.spots and a.wear._lines == b.wear._lines and a.wear._ruts == b.wear._ruts \
+			and a.wear._patch_tris == b.wear._patch_tris
+		check(same, "%s wears differently each time" % id)
+		a.free()
+		b.free()
+
+
+## Each road wears as it would: asphalt is mended in patches and cracks, concrete cracks, and rubber and oil lie
+## on both; a dirt road has puddles and stones instead, and a snow road ice and stones.
+func test_each_road_wears_as_it_would() -> void:
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var w := t.wear
+		var paved: bool = t.road_surface in TyreMarks.PAVED
+		if paved:
+			check(w.cracks > 0, "%s: no cracks in its %s" % [id, t.road_surface])
+			check(int(w.sheets.get("cover_roadwear", 0)) > 0, "%s: no rubber or oil on its %s" % [id, t.road_surface])
+		else:
+			check(w.cracks == 0, "%s: %d cracks in its %s" % [id, w.cracks, t.road_surface])
+			var wet := "cover_snowcover" if t.road_surface == "packed_snow" else "cover_puddles"
+			check(int(w.sheets.get(wet, 0)) > 0, "%s: nothing from %s on its %s" % [id, wet, t.road_surface])
+			check(int(w.sheets.get("cover_stones", 0)) > 0, "%s: no stones on its %s" % [id, t.road_surface])
+		if t.road_surface == "asphalt":
+			check(w.repairs > 0, "%s: its asphalt is never mended" % id)
+		else:
+			check(w.repairs == 0, "%s: %d asphalt repairs in its %s" % [id, w.repairs, t.road_surface])
+		t.free()
+
+
+## Where cars ran wide out of a bend, their ruts cross the verge into the runoff and come back short of the
+## walls, and only grass (as drawn) is torn up: the toy box's grass is a tabletop.
+func test_cars_run_wide_inside_the_walls() -> void:
+	var ruts := 0
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var w := t.wear
+		var points := PackedVector2Array(w._ruts)
+		points.append_array(w.spots)
+		var out := 0
+		for p in points:
+			if not t.inside_walls(p, t.wall_width() / 2.0):
+				out += 1
+		check(out == 0, "%s: %d of %d ruts and things lie under or beyond the walls" % [id, out, points.size()])
+		if t.ground_look.get("surface", "") != "grass":
+			check(not w.sheets.has("cover_earth"), "%s: turf torn up from ground that is not grass" % id)
+		ruts += w._ruts.size()
+		t.free()
+	check(ruts > 0, "no car ran wide anywhere")
+
+
 ## A world with more than one kind of ground shows each where the land grows it: its damp and its dry ground each
 ## over a share of the land, damp ground along a creek, and dry, worn ground round rocks, buildings and the paddock.
 ## Every mesh of the ground under a creek's banks, the sea's wet sand and a verge frayed into the ground is drawn by

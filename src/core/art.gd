@@ -155,6 +155,7 @@ const _GROUND := {
 	"lavafield": [Color("26242a"), Color("1c1b20"), Color("e0702a")],
 	"regolith": [Color("7a8496"), Color("8a94a6"), Color("6a7486")],
 	"mare": [Color("5a6274"), Color("4e5668"), Color("666e80")],
+	"asphalt_patch": [Color("3a3a42"), Color("42424a"), Color("34343b")],
 }
 
 

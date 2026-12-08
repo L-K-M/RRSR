@@ -238,7 +238,7 @@ func laid_with_track() -> PackedVector2Array:
 ## Streaks along the line through each bend on this level, and braking streaks into the sharpest.
 func _lay_bends(chunk: _Chunk) -> void:
 	var col := RUBBER if _track.road_surface in PAVED else RUT
-	var road := _Survey.new(_track, _level)
+	var road := Survey.new(_track, _level)
 	for b: Vector2i in road.bends():
 		var span := b.y - b.x
 		for i in int(clampf(span * STREAK_STEP / 14.0, 4.0, 22.0)):
@@ -258,9 +258,9 @@ func _lay_bends(chunk: _Chunk) -> void:
 				false)
 
 
-## The track along its centre line every STREAK_STEP, as the streaks need it: worked out once per build, since a
-## track takes thousands of pieces of streak.
-class _Survey:
+## The track along its centre line every STREAK_STEP, as the streaks and the road's wear (RoadWear) need it:
+## worked out once per build, since a track takes thousands of pieces of streak.
+class Survey:
 	var count := 0
 	var centre := PackedVector2Array()
 	var right := PackedVector2Array()
@@ -324,7 +324,7 @@ class _Survey:
 
 ## One car's streak, `steps` pieces long from survey index `from`: both rear wheels on the line of a driver keeping
 ## to `lane`, fading in and out at its ends. A `cornering` streak is darkest where the bend is sharpest.
-func _streak(road: _Survey, chunk: _Chunk, col: Color, from: int, steps: int, lane: float, dark: float,
+func _streak(road: Survey, chunk: _Chunk, col: Color, from: int, steps: int, lane: float, dark: float,
 		cornering: bool) -> void:
 	var phase := _rng.randf() * TAU
 	var prev := PackedVector2Array([Vector2.INF, Vector2.INF])
