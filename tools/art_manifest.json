@@ -1131,5 +1131,228 @@
   "width": 150,
   "colours": 14,
   "out": "assets/sprites/cloudisle_small.png"
+ },
+ "grass_lush": {
+  "src": "art/raw/ground1/grass_lush.png",
+  "kind": "tile",
+  "size": 96,
+  "colours": 10,
+  "out": "assets/tiles/grass_lush.png",
+  "match": {
+   "tile": "grass",
+   "share": 0.6
+  }
+ },
+ "grass_dry": {
+  "src": "art/raw/ground1/grass_dry.png",
+  "kind": "tile",
+  "size": 96,
+  "colours": 10,
+  "out": "assets/tiles/grass_dry.png",
+  "match": {
+   "tile": "grass",
+   "share": 0.45
+  }
+ },
+ "gravel": {
+  "src": "art/raw/ground1/gravel.png",
+  "kind": "tile",
+  "size": 96,
+  "colours": 10,
+  "out": "assets/tiles/gravel.png"
+ },
+ "hardpan": {
+  "src": "art/raw/ground1/hardpan.png",
+  "kind": "tile",
+  "size": 96,
+  "colours": 10,
+  "out": "assets/tiles/hardpan.png",
+  "match": {
+   "tile": "sand",
+   "share": 0.4
+  }
+ },
+ "dunegrass": {
+  "src": "art/raw/ground1/dunegrass.png",
+  "kind": "tile",
+  "size": 96,
+  "colours": 10,
+  "out": "assets/tiles/dunegrass.png",
+  "match": {
+   "tile": "sand",
+   "share": 0.6
+  }
+ },
+ "snow_crust": {
+  "src": "art/raw/ground1/snow_crust.png",
+  "kind": "tile",
+  "size": 96,
+  "colours": 10,
+  "out": "assets/tiles/snow_crust.png"
+ },
+ "scree": {
+  "src": "art/raw/ground1/scree.png",
+  "kind": "tile",
+  "size": 96,
+  "colours": 10,
+  "out": "assets/tiles/scree.png"
+ },
+ "ash": {
+  "src": "art/raw/ground1/ash.png",
+  "kind": "tile",
+  "size": 96,
+  "colours": 10,
+  "out": "assets/tiles/ash.png"
+ },
+ "lavafield": {
+  "src": "art/raw/ground1/lavafield.png",
+  "kind": "tile",
+  "size": 96,
+  "colours": 10,
+  "out": "assets/tiles/lavafield.png"
+ },
+ "regolith": {
+  "src": "art/raw/ground1/regolith.png",
+  "kind": "tile",
+  "size": 96,
+  "colours": 10,
+  "out": "assets/tiles/regolith.png"
+ },
+ "mare": {
+  "src": "art/raw/ground1/mare.png",
+  "kind": "tile",
+  "size": 96,
+  "colours": 10,
+  "out": "assets/tiles/mare.png",
+  "match": {
+   "tile": "regolith",
+   "share": 0.3
+  }
+ },
+ "cover_flowers": {
+  "src": "art/raw/ground2/flowers.png",
+  "kind": "sheet",
+  "cell": 16,
+  "colours": 24,
+  "out": "assets/sprites/cover_flowers.png"
+ },
+ "cover_weeds": {
+  "src": "art/raw/ground2/weeds.png",
+  "kind": "sheet",
+  "cell": 16,
+  "colours": 24,
+  "out": "assets/sprites/cover_weeds.png"
+ },
+ "cover_stones": {
+  "src": "art/raw/ground2/stones.png",
+  "kind": "sheet",
+  "cell": 12,
+  "colours": 24,
+  "out": "assets/sprites/cover_stones.png"
+ },
+ "cover_earth": {
+  "src": "art/raw/ground2/earth.png",
+  "kind": "sheet",
+  "cell": 20,
+  "colours": 24,
+  "out": "assets/sprites/cover_earth.png"
+ },
+ "cover_litter": {
+  "src": "art/raw/ground2/litter.png",
+  "kind": "sheet",
+  "cell": 10,
+  "colours": 24,
+  "out": "assets/sprites/cover_litter.png"
+ },
+ "cover_puddles": {
+  "src": "art/raw/ground2/puddles.png",
+  "kind": "sheet",
+  "cell": 32,
+  "colours": 16,
+  "out": "assets/sprites/cover_puddles.png"
+ },
+ "cover_mushrooms": {
+  "src": "art/raw/ground2/mushrooms.png",
+  "kind": "sheet",
+  "cell": 12,
+  "colours": 24,
+  "out": "assets/sprites/cover_mushrooms.png"
+ },
+ "cover_garden": {
+  "src": "art/raw/ground2/garden.png",
+  "kind": "sheet",
+  "cell": 40,
+  "colours": 24,
+  "out": "assets/sprites/cover_garden.png"
+ },
+ "cover_desert": {
+  "src": "art/raw/ground3/desert.png",
+  "kind": "sheet",
+  "cell": 16,
+  "colours": 24,
+  "out": "assets/sprites/cover_desert.png"
+ },
+ "cover_beach": {
+  "src": "art/raw/ground3/beach.png",
+  "kind": "sheet",
+  "cell": 12,
+  "colours": 24,
+  "out": "assets/sprites/cover_beach.png"
+ },
+ "cover_snowcover": {
+  "src": "art/raw/ground3/snowcover.png",
+  "kind": "sheet",
+  "cell": 16,
+  "colours": 24,
+  "out": "assets/sprites/cover_snowcover.png"
+ },
+ "cover_hellcover": {
+  "src": "art/raw/ground3/hellcover.png",
+  "kind": "sheet",
+  "cell": 24,
+  "colours": 24,
+  "out": "assets/sprites/cover_hellcover.png"
+ },
+ "cover_craters": {
+  "src": "art/raw/ground3/craters.png",
+  "kind": "sheet",
+  "cell": 80,
+  "colours": 16,
+  "out": "assets/sprites/cover_craters.png"
+ },
+ "cover_moonbits": {
+  "src": "art/raw/ground3/moonbits.png",
+  "kind": "sheet",
+  "cell": 16,
+  "colours": 24,
+  "out": "assets/sprites/cover_moonbits.png"
+ },
+ "cover_kitchen": {
+  "src": "art/raw/ground3/kitchen.png",
+  "kind": "sheet",
+  "cell": 40,
+  "colours": 24,
+  "out": "assets/sprites/cover_kitchen.png"
+ },
+ "cover_toybox": {
+  "src": "art/raw/ground3/toybox.png",
+  "kind": "sheet",
+  "cell": 40,
+  "colours": 24,
+  "out": "assets/sprites/cover_toybox.png"
+ },
+ "cover_workshop": {
+  "src": "art/raw/ground3/workshop.png",
+  "kind": "sheet",
+  "cell": 24,
+  "colours": 24,
+  "out": "assets/sprites/cover_workshop.png"
+ },
+ "cover_harbor": {
+  "src": "art/raw/ground3/harbor.png",
+  "kind": "sheet",
+  "cell": 20,
+  "colours": 24,
+  "out": "assets/sprites/cover_harbor.png"
  }
 }
