@@ -901,8 +901,8 @@ func test_side_sections_cover_one_side() -> void:
 
 
 ## Each world's landmarks stand on it, and no other world's: every kind it lists at least once and no more than its
-## most, LANDMARK_BAND beyond the walls of the nearest road, in view of it, and apart from each other but for a kind
-## that stands together. The beach, the harbour and the tracks without a world have none.
+## most, LANDMARK_BAND beyond the walls of the nearest road, in view of it, and apart from each other but for the
+## members of one group. The beach, the harbour and the tracks without a world have none.
 func test_each_world_has_its_landmarks() -> void:
 	for id in Catalog.all_tracks():
 		var t := Track.new()
@@ -924,8 +924,8 @@ func test_each_world_has_its_landmarks() -> void:
 			check(n >= 1 and n <= int(kinds[kind][0]), "%s: %d %s, of %d at most" % [id, n, kind, kinds[kind][0]])
 		for a in marks.size():
 			for b in range(a + 1, marks.size()):
-				if marks[a].kind == marks[b].kind and int(kinds[marks[a].kind][1]) > 1:
-					continue   # maybe of one group
+				if marks[a].group == marks[b].group:
+					continue
 				var gap: float = marks[a].pos.distance_to(marks[b].pos) - _landmark_reach(marks[a]) \
 					- _landmark_reach(marks[b])
 				check(gap >= Track.LANDMARK_GAP - 0.01, "%s: a %s and a %s %.0f px apart" % [id, marks[a].kind,

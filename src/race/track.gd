@@ -208,7 +208,7 @@ var scenery: Node2D                 ## what lies under the road: moon craters, t
 var creeks: Array[Creek] = []       ## the water each gap jumps, running on across the land (creek.gd)
 var sea: Sea = null                   ## the sea beside a coastal track (its "coast"), or none
 var marks: Array[TyreMarks] = []    ## tyre marks on the ground, then on the bridge decks if any (tyre_marks.gd)
-var props: Array[Dictionary] = []   ## placed decoration: {kind, pos, size, height, turn}
+var props: Array[Dictionary] = []   ## placed decoration: {kind, pos, size, height, turn}, and a landmark's group
 var ground_look := {}               ## how the ground is drawn: {texture (null for a plain colour), tint, scale}
 var dressing: SurfaceDressing       ## where the surfaces meet (surface_dressing.gd)
 var _largest_prop := 0.0            ## while placing decoration: the biggest prop so far
@@ -1964,6 +1964,7 @@ func _stand_landmark(layer: Node2D, grid: Dictionary, kind: String, p: Vector2, 
 	if LANDMARK_BASES.has(kind):
 		_place_prop(layer, grid, LANDMARK_BASES[kind], p, float(Art.PROP_SIZE[LANDMARK_BASES[kind]]), turn)
 	_place_prop(layer, grid, kind, p, float(Art.PROP_SIZE[kind]), turn)
+	props[-1].group = group
 	_note_prop(grid, p, reach / DECOR_SPACING)
 	stood.append({"pos": p, "reach": reach, "group": group})
 
