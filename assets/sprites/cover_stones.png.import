@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bi7g20hupj8rj"
-path="res://.godot/imported/crater.png-d3a5ca83e4819af60b9ef02f4c15dc6b.ctex"
+uid="uid://iw4uyw58fvft"
+path="res://.godot/imported/cover_stones.png-d014752acc209059194b378877a6d082.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/crater.png"
-dest_files=["res://.godot/imported/crater.png-d3a5ca83e4819af60b9ef02f4c15dc6b.ctex"]
+source_file="res://assets/sprites/cover_stones.png"
+dest_files=["res://.godot/imported/cover_stones.png-d014752acc209059194b378877a6d082.ctex"]
 
 [params]
 

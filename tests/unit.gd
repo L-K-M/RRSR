@@ -1280,6 +1280,115 @@ func test_scenery_keeps_off_the_landmarks() -> void:
 		t.free()
 
 
+## What lies on the ground lies off the road and its verge, out of the water and off the railways: the whole of a
+## thing standing up, the middle of a flat one, which may run under the road's edge. A group, a stretch of wall or
+## the ground round a tree that is found clear as a whole must be clear for each thing in it.
+func test_ground_cover_lies_off_the_road() -> void:
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var c := t.cover
+		var bad := 0
+		for i in c.spots.size():
+			var p := c.spots[i]
+			var r := c.reaches[i]
+			var o := t.offset_of(p)
+			if absf(t.lateral_of(p, o)) - r < t.half_width_at(o) + t.verge or t.on_water(p, r) or t.on_railway(p, r):
+				bad += 1
+		check(bad == 0, "%s: %d of %d things lie on the road, in water or on a railway" % [id, bad, c.spots.size()])
+		t.free()
+
+
+## Every world with ground under its road has things lying on it from each of its sheets; a road in the sky has
+## none under it. The moon's craters are among them, no longer drawn under its road.
+func test_each_world_has_its_ground_cover() -> void:
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var theme: String = t.data.get("theme", "")
+		var listed: Array = GroundCover.COVER.get(theme, GroundCover.COVER.get(t.ground_look.surface, []))
+		if t.ground_look.texture == null:
+			check(t.cover.spots.is_empty(), "%s: %d things lie in the sky" % [id, t.cover.spots.size()])
+		else:
+			check(not listed.is_empty(), "%s: nothing listed to lie on its ground" % id)
+			for e: Dictionary in listed:
+				check(int(t.cover.sheets.get(e.sheet, 0)) > 0, "%s: nothing from %s" % [id, e.sheet])
+		t.free()
+	var moon := Track.new()
+	moon.build(Track.load_file("lunar_loop"))
+	check(int(moon.cover.sheets.get("cover_craters", 0)) >= 20, "the moon has %d big craters" % moon.cover.sheets.get("cover_craters", 0))
+	check(moon.ground_look.texture != null, "the moon's ground is a plain colour")
+	moon.free()
+
+
+## A track lays the same ground, and the same things on it, every time it is built.
+func test_ground_is_the_same_each_time() -> void:
+	var a := Track.new()
+	a.build(Track.load_file("greenfield"))
+	var b := Track.new()
+	b.build(Track.load_file("greenfield"))
+	check(a.cover.spots == b.cover.spots, "greenfield lays its ground cover differently each time")
+	var differ := 0
+	for i in 30:
+		for j in 30:
+			var p := a.bounds.position + a.bounds.size * Vector2(i / 30.0, j / 30.0)
+			if a.terrain.damp_at(p) != b.terrain.damp_at(p):
+				differ += 1
+	check(differ == 0, "greenfield's lie of the land differs at %d of 900 spots" % differ)
+	a.free()
+	b.free()
+
+
+## A world with more than one kind of ground shows each where the land grows it: its damp and its dry ground each
+## over a share of the land, damp ground along a creek, and dry, worn ground round rocks, buildings and the paddock.
+## Every mesh of the ground under a creek's banks, the sea's wet sand and a verge frayed into the ground is drawn by
+## the same lie of the land, so it never shows another ground than the ground beside it.
+func test_the_ground_shows_the_lie_of_the_land() -> void:
+	var worn_sum := 0.0
+	var worn_n := 0
+	var land_sum := 0.0
+	var land_n := 0
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var kinds := t.terrain.kinds
+		if kinds.is_empty():
+			check(t.ground_look.material == null, "%s: a ground of one kind drawn by a lie of the land" % id)
+			t.free()
+			continue
+		var shares := {"damp": 0.0, "dry": 0.0, "": 0.0}
+		for i in 40:
+			for j in 40:
+				var p := t.bounds.position + t.bounds.size * Vector2((i + 0.5) / 40.0, (j + 0.5) / 40.0)
+				shares[t.terrain.ground_at(p)] += 1.0 / 1600.0
+				land_sum += t.terrain.damp_at(p)
+				land_n += 1
+		for which in ["damp", "dry"]:
+			if kinds[which] != "":
+				check(shares[which] > 0.03 and shares[which] < 0.5, "%s: %s ground over %.2f of the land" % [id, which, shares[which]])
+		for creek in t.creeks:
+			var damp := 0
+			for p in creek.course:
+				if t.terrain.damp_at(p) > Terrain.DAMP:
+					damp += 1
+			check(damp >= creek.course.size() * 0.9, "%s: %d of %d points of its creek lie damp" % [id, damp, creek.course.size()])
+		for prop in t.props:
+			if prop.kind in Terrain.WORN:
+				worn_sum += t.terrain.damp_at(prop.pos)
+				worn_n += 1
+		var ground: Texture2D = t.ground_look.texture
+		var drawn: Array = []
+		for water: Node in t.creeks + ([t.sea] if t.sea != null else []):
+			drawn.append_array(water.get_children().filter(func(m: Node) -> bool: return m is MeshInstance2D and m.texture == ground))
+		var fray: Variant = t.dressing._paints.get("ground")
+		var stray := drawn.filter(func(m: MeshInstance2D) -> bool: return m.material != t.ground_look.material).size()
+		check(stray == 0, "%s: %d of %d meshes of its ground drawn without the lie of the land" % [id, stray, drawn.size()])
+		check(fray == null or fray.material == t.ground_look.material, "%s: its frayed verge shows another ground" % id)
+		t.free()
+	check(worn_n > 0 and worn_sum / worn_n < land_sum / land_n - 0.1,
+		"the ground round rocks and buildings lies no drier (%.2f) than the land (%.2f)" % [worn_sum / maxi(worn_n, 1), land_sum / land_n])
+
+
 ## Every kind of scenery a track lists is somewhere on it, and the rare ones (a water tank, a landing craft) no
 ## more often than they would be: a listed kind that never fits, or a rare thing everywhere, is a placement bug.
 func test_every_listed_kind_of_scenery_stands_somewhere() -> void:

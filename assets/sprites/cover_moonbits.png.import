@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://coxn8nk7i44yd"
-path="res://.godot/imported/crater_small.png-5ec1d690854dbd4baedf19644c902a29.ctex"
+uid="uid://bj048jinac8ab"
+path="res://.godot/imported/cover_moonbits.png-2ca532fcb0c6abccee10057977c11c4f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/crater_small.png"
-dest_files=["res://.godot/imported/crater_small.png-5ec1d690854dbd4baedf19644c902a29.ctex"]
+source_file="res://assets/sprites/cover_moonbits.png"
+dest_files=["res://.godot/imported/cover_moonbits.png-2ca532fcb0c6abccee10057977c11c4f.ctex"]
 
 [params]
 

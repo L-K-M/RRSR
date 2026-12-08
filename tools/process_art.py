@@ -6,6 +6,12 @@ Each entry in tools/art_manifest.json names a raw image and how to treat it:
   tile    - centre square crop, scale to `size`, make seamless in both directions, reduce colours
   strip   - with `trim`, crop to the rows its drawing fills; scale to `width` x `height`, make seamless
             left-right, reduce colours
+  sheet   - a grid of `grid` (columns, rows; default 4 x 3) separate things: each trimmed to what is drawn in its
+            cell and scaled by the same factor, so that a cell's height becomes `cell`, then laid out again in a
+            grid of equal cells, centred in them, and reduced to `colours` together. Cells listed in `skip` are
+            left empty.
+A tile may `match` another tile: its colours are pulled by `share` (0 to 1) towards that tile's mean colour, so a
+second ground of a world sits beside its first.
 
 Usage: tools/.venv/bin/python tools/process_art.py [--sheet out.png] [names...]
 """
@@ -75,6 +81,46 @@ def trim_rows(img: Image.Image, src: str) -> Image.Image:
     return img.crop((0, int(rows.min()), img.width, int(rows.max()) + 1))
 
 
+def load_manifest() -> dict:
+    return json.loads(MANIFEST.read_text())
+
+
+def match_mean(img: Image.Image, ref: Image.Image, share: float) -> Image.Image:
+    """Scale each colour channel so the image's mean moves `share` of the way to `ref`'s (opaque pixels only)."""
+    a = np.array(img.convert("RGBA")).astype(np.float32)
+    r = np.array(ref.convert("RGBA")).astype(np.float32)
+    own = a[a[:, :, 3] > 0][:, :3].mean(axis=0)
+    want = r[r[:, :, 3] > 0][:, :3].mean(axis=0)
+    gain = (want / np.maximum(own, 1.0)) ** share
+    a[:, :, :3] *= gain
+    return Image.fromarray(a.clip(0, 255).astype(np.uint8), "RGBA")
+
+
+def sheet(img: Image.Image, entry: dict) -> Image.Image:
+    cols, rows = entry.get("grid", [4, 3])
+    cw = img.width / cols
+    ch = img.height / rows
+    scale = entry["cell"] / ch
+    out_w = int(np.ceil(cw * scale))
+    out_h = entry["cell"]
+    atlas = Image.new("RGBA", (out_w * cols, out_h * rows), (0, 0, 0, 0))
+    skip = set(entry.get("skip", []))
+    for r in range(rows):
+        for c in range(cols):
+            if r * cols + c in skip:
+                continue
+            cell = img.crop((round(c * cw), round(r * ch), round((c + 1) * cw), round((r + 1) * ch)))
+            a = np.array(cell)[:, :, 3]
+            if not (a > 40).any():
+                continue
+            thing = trim(cell)
+            w = max(1, min(out_w, round(thing.width * scale)))
+            h = max(1, min(out_h, round(thing.height * scale)))
+            small = box_down(thing, (w, h))
+            atlas.paste(small, (c * out_w + (out_w - w) // 2, r * out_h + (out_h - h) // 2))
+    return reduce_colours(atlas, entry.get("colours", 24))
+
+
 def process(entry: dict) -> Image.Image:
     src = Image.open(ROOT / entry["src"])
     kind = entry["kind"]
@@ -92,7 +138,11 @@ def process(entry: dict) -> Image.Image:
         s = min(src.width, src.height)
         img = src.convert("RGBA").crop(((src.width - s) // 2, (src.height - s) // 2, (src.width + s) // 2, (src.height + s) // 2))
         img = box_down(img, (entry["size"], entry["size"]))
+        if "match" in entry:
+            img = match_mean(img, process(load_manifest()[entry["match"]["tile"]]), entry["match"]["share"])
         return reduce_colours(seamless(img, "xy"), colours)
+    if kind == "sheet":
+        return sheet(src.convert("RGBA"), entry)
     if kind == "strip":
         img = src.convert("RGBA")
         if entry.get("trim", False):
@@ -129,6 +179,8 @@ def main() -> None:
                     for dy in (0, 1):
                         t.paste(img, (dx * img.width, dy * img.height))
                 img = t
+            elif entry["kind"] == "sheet":
+                img = img.resize((img.width * 2, img.height * 2), Image.Resampling.NEAREST)
             elif entry["kind"] == "strip":
                 t = Image.new("RGBA", (img.width * 3, img.height))
                 for dx in range(3):

@@ -141,8 +141,20 @@ Some circuits add crosswinds or longer low-gravity jumps.
   clockwork, cloud in the sky, sandbags on the beach, a ranch fence in the desert, a picket fence in the garden
   and toy bricks on the table; each casts a shadow, as the scenery does. Such dressing reuses each surface's own
   texture and tint, so the palettes and the pixel size stay as they are.
+- The ground varies as land does. Where a world has more than one kind of ground, its damp hollows grow one and its
+  dry rises another: lush and dry grass, a clay pan and wind-scoured gravel in the desert, dune grass behind a
+  beach, drifted crust and scree in the snow, old lava and ash in hell, the dark plains in the moon's basins. The
+  ground lies damper along a creek and in the shade of trees, and drier and worn round rocks, buildings and the
+  paddock; each boundary is ragged, and each pixel is one ground's own, so the palettes hold. On it lie the small
+  things that would: wild flowers in clumps, molehills and worn patches, puddles in the hollows, long grass along
+  the far side of the walls where no mower reaches, stones round the rocks, leaves, needles and mushrooms under
+  the trees, shells and weed along a beach's strand line, ropes and chains along a quay, glowing cracks and embers
+  round hell's lava, crumbs round the kitchen's bread board, toys round the toy box's castle, nuts, bolts and oil
+  round a boiler, and craters of every size over the moon with boot prints round its base. They lie flat, under
+  the road, the water and the scenery.
 - Art comes from Codex image generation, then a script cuts out, scales down and quantises it to the palette so
-  every sprite has the same pixel size. Prompts never name an existing game; they describe our own designs.
+  every sprite has the same pixel size; small things come twelve to a sheet. Prompts never name an existing game;
+  they describe our own designs.
 - Sound effects from CC0 sources; music from public-domain or CC-BY tracker modules (credited), or none.
 
 ## Platforms
