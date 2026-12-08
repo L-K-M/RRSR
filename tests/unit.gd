@@ -1448,6 +1448,148 @@ func test_cars_run_wide_inside_the_walls() -> void:
 	check(ruts > 0, "no car ran wide anywhere")
 
 
+## The animals on the ground keep to their own land, clear of the road and its walls, the water, the railways and
+## the scenery, never on its sprite as it stands on the ground, even running from a car: one visits each patch in
+## turn for half a minute. What flutters near the ground keeps out of the scenery that stands taller than it flies.
+func test_animals_keep_to_their_land() -> void:
+	var car := Node2D.new()
+	add_child(car)
+	var sprites := {}
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		t.cars = [car]
+		var patches: Array = t.life._groups.filter(func(g) -> bool: return g.how in [Life.How.HERD, Life.How.ROAM,
+			Life.How.TRAIL])
+		var flutters: Array = t.life._groups.filter(func(g) -> bool: return g.how == Life.How.FLUTTER)
+		var near := {}   # group -> the scenery it could reach
+		for g in patches + flutters:
+			near[g] = t.props.filter(func(prop: Dictionary) -> bool: return g.centre.distance_to(prop.pos) \
+				< g.reach * 1.5 + _prop_reach(prop) + 10.0)
+		var bad := 0
+		var flown := 0
+		for k in 300:
+			if not patches.is_empty():
+				car.global_position = patches[k % patches.size()].centre + Vector2(10.0, 0.0)
+			t.life.advance(0.1)
+			for g in patches:
+				for a in g.agents:
+					if t.inside_walls(a.pos, -t.wall_width() / 2.0) or t.on_water(a.pos, 1.0) or t.on_railway(a.pos, 1.0):
+						bad += 1
+					for prop: Dictionary in near[g]:
+						if _on_sprite(prop, a.pos, sprites):
+							bad += 1
+			for g in flutters:
+				for a in g.agents:
+					for prop: Dictionary in near[g]:
+						if prop.height > g.height and _on_sprite(prop, a.pos, sprites):
+							flown += 1
+		check(bad == 0, "%s: %d times an animal stood on the road, the water, a railway or the scenery" % [id, bad])
+		check(flown == 0, "%s: %d times something flew into scenery standing taller than it flies" % [id, flown])
+		t.free()
+	car.free()
+
+
+## Whether `p` lies on a piece of scenery's sprite as it stands on the ground (Track._place_prop): on a pixel of it
+## that is not see-through. `sprites` keeps each kind's image.
+func _on_sprite(prop: Dictionary, p: Vector2, sprites: Dictionary) -> bool:
+	if not sprites.has(prop.kind):
+		var img := Art.tex(prop.kind).get_image()
+		if img.is_compressed():
+			img.decompress()
+		sprites[prop.kind] = img
+	var img: Image = sprites[prop.kind]
+	var k: float = prop.size / maxf(img.get_width(), img.get_height())
+	var at: Vector2 = (p - prop.pos).rotated(-prop.turn) / k + Vector2(img.get_size()) * 0.5
+	if at.x < 0.0 or at.y < 0.0 or at.x >= img.get_width() or at.y >= img.get_height():
+		return false
+	return img.get_pixelv(Vector2i(at.floor())).a > 0.5
+
+
+## Birds draw at their height among the scenery's levels, hidden by what stands taller (the enchanted wood's great
+## trees over its bats); where a bridge carries the road, over all of it, as they fly higher than its deck and the
+## cars on it.
+func test_birds_fly_among_the_scenery() -> void:
+	for id in ["enchanted_wood", "pretzel_flyover"]:
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var birds: Array = t.life._layers.filter(func(layer) -> bool: return layer.groups.size() == 1 \
+			and layer.groups[0].how in [Life.How.FLOCK, Life.How.SOAR])
+		check(not birds.is_empty(), "%s: no birds" % id)
+		for layer in birds:
+			var height: float = layer.groups[0].height
+			if not t.bridges.is_empty():
+				check(_z_index(layer) > Track.DECK_Z + 1, "%s: birds drawn under the cars on its bridge" % id)
+				continue
+			var taller := 0
+			for level: Node2D in t.elevation.get_children():
+				var h: float = level.get_meta("height")
+				if h == height:
+					continue
+				taller += 1 if h > height else 0
+				check(_draws_over(layer, level) == (h < height), "%s: birds at %.0f drawn %s the scenery at %.0f" \
+					% [id, height, "under" if h < height else "over", h])
+			check(taller > 0, "%s: no scenery stands taller than its birds at %.0f" % [id, height])
+		t.free()
+
+
+## Each world has the life that belongs to it (Life.LIFE): every kind listed, but those that keep to scenery the
+## track does not have (hens with no farm). The moon and the neon skyway have none.
+func test_each_world_has_its_life() -> void:
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var listed: Array = Life.LIFE.get(t.data.get("theme", ""), Life.LIFE.get(t.ground_look.surface, []))
+		var kinds := t.life.kinds()
+		for e: Dictionary in listed:
+			var near: Array = e.get("near", [])
+			var can := near.is_empty() or t.props.any(func(p: Dictionary) -> bool: return p.kind in near)
+			var key := "%s/%d" % [e.sheet, e.col]
+			check(kinds.has(key) == can, "%s: %d groups of %s" % [id, int(kinds.get(key, 0)), key])
+		if id in ["lunar_loop", "neon_skyway"]:
+			check(kinds.is_empty(), "%s: life where there is none" % id)
+		t.free()
+
+
+## A track's life is laid the same each time, and moves the same, on its own random stream.
+func test_life_is_the_same_each_time() -> void:
+	var a := Track.new()
+	a.build(Track.load_file("greenfield"))
+	var b := Track.new()
+	b.build(Track.load_file("greenfield"))
+	check(a.life.on_ground() == b.life.on_ground(), "greenfield's animals stand elsewhere each time")
+	for k in 50:
+		a.life.advance(0.1)
+		b.life.advance(0.1)
+	check(a.life.on_ground() == b.life.on_ground(), "greenfield's animals move differently each time")
+	a.free()
+	b.free()
+
+
+## An animal runs from a car that comes close, and settles once it has gone.
+func test_animals_take_fright_at_a_car() -> void:
+	var t := Track.new()
+	t.build(Track.load_file("greenfield"))
+	var car := Node2D.new()
+	add_child(car)
+	t.cars = [car]
+	var herd = t.life._groups.filter(func(g) -> bool: return g.how == Life.How.HERD)[0]
+	var sheep = herd.agents[0]
+	var out: Vector2 = (sheep.pos - herd.centre).normalized() if sheep.pos != herd.centre else Vector2.RIGHT
+	car.global_position = sheep.pos + out * 20.0
+	var was: float = sheep.pos.distance_to(car.global_position)
+	for k in 5:
+		t.life.advance(0.1)
+	check(sheep.fear > 0.0, "a sheep does not take fright at a car beside it")
+	check(sheep.pos.distance_to(car.global_position) > was + 4.0, "a sheep does not run from a car beside it")
+	car.global_position = Vector2(1e6, 1e6)
+	for k in 40:
+		t.life.advance(0.1)
+	check(sheep.fear <= 0.0, "a sheep keeps running with no car near")
+	car.free()
+	t.free()
+
+
 ## A world with more than one kind of ground shows each where the land grows it: its damp and its dry ground each
 ## over a share of the land, damp ground along a creek, and dry, worn ground round rocks, buildings and the paddock.
 ## Every mesh of the ground under a creek's banks, the sea's wet sand and a verge frayed into the ground is drawn by

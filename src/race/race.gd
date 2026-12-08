@@ -39,6 +39,7 @@ var effects_enabled := true:
 				fx.active = value
 			for m in track.marks:
 				m.active = value
+			track.life.active = value
 
 var _car_layer: Node2D
 var _weapon_layer: Node2D
@@ -79,6 +80,7 @@ func setup(track_id: String, order: Array[Driver], lap_count: int) -> void:
 		fx.active = effects_enabled
 	for m in track.marks:
 		m.active = effects_enabled
+	track.life.active = effects_enabled
 	world.add_child(particles)     # after the road, before weapons and cars
 	world.add_child(_weapon_layer)
 	world.add_child(_car_layer)

@@ -225,6 +225,7 @@ var cover: GroundCover              ## what lies on the ground (ground_cover.gd)
 var wall_lines: Array[PackedVector2Array] = []   ## the walls as drawn on the ground, each a line of points
 var dressing: SurfaceDressing       ## where the surfaces meet (surface_dressing.gd)
 var wear: RoadWear                  ## how the road has worn under earlier races (road_wear.gd)
+var life: Life                      ## what lives round the track, and moves (life.gd)
 var _largest_prop := 0.0            ## while placing decoration: the biggest prop so far
 
 var _patch_layer: Node2D
@@ -328,6 +329,10 @@ func build(d: Dictionary) -> void:
 	_build_decor()
 	terrain.settle(self)
 	cover.build(self, ground_look.surface)
+	# On the land round the walls, over the scenery's feet; what flies goes in the height levels.
+	life = Life.new()
+	life.build(self)
+	add_child(life)
 	if not bridges.is_empty():
 		# Over the decks, under the oil and the cars on them (DECK_Z + 1).
 		marks.append(_tyre_marks(1))
@@ -2623,6 +2628,16 @@ func _footing(kind: String, size: float) -> float:
 	return size * FOOT
 
 
+## How far `p` lies outside a prop's footprint (props), negative inside it: its sprite's box, turned with it, when
+## it stands up as a box (PROP_SHAPES), else a disc as wide as its sprite.
+func prop_gap(prop: Dictionary, p: Vector2) -> float:
+	var d: Vector2 = p - prop.pos
+	if PROP_SHAPES.get(prop.kind, [""])[0] != "box":
+		return d.length() - float(prop.size) * 0.5
+	var out := d.rotated(-float(prop.turn)).abs() - _box_half(prop.kind, prop.size)
+	return out.max(Vector2.ZERO).length() + minf(maxf(out.x, out.y), 0.0)
+
+
 ## Half the sides of a prop's sprite drawn at `size`, which its longer side spans.
 func _box_half(kind: String, size: float) -> Vector2:
 	var tex: Texture2D = Art.tex(kind)
@@ -2707,3 +2722,4 @@ static func _disc(r: float) -> PackedVector2Array:
 ## Called every frame with the camera centre: scenery at a height is drawn in perspective from there.
 func update_prop_depth(camera_position: Vector2) -> void:
 	elevation.set_camera(camera_position)
+	life.camera = camera_position

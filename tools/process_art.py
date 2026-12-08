@@ -110,10 +110,30 @@ def match_spread(img: Image.Image, ref: Image.Image, share: float) -> Image.Imag
     return Image.fromarray(a.clip(0, 255).astype(np.uint8), "RGBA")
 
 
+def column_box(img: Image.Image, c: int, cols: int, rows: int) -> tuple[int, int, int, int] | None:
+    """The box, within a cell, that holds what is drawn in every cell of column `c`; None if nothing is."""
+    cw = img.width / cols
+    ch = img.height / rows
+    box = None
+    for r in range(rows):
+        a = np.array(img.crop((round(c * cw), round(r * ch), round((c + 1) * cw), round((r + 1) * ch))))[:, :, 3]
+        ys, xs = np.where(a > 40)
+        if len(xs) == 0:
+            continue
+        b = (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)
+        box = b if box is None else (min(box[0], b[0]), min(box[1], b[1]), max(box[2], b[2]), max(box[3], b[3]))
+    return box
+
+
 def sheet(img: Image.Image, entry: dict) -> Image.Image:
+    """Cuts a sheet into its things, scales them all by one factor and lays them out in equal cells. With "frames",
+    each column holds the frames of one animation: all its cells are cut by the one box that holds every frame, so
+    the frames keep their places relative to each other. "sizes" scales each column's things further, so kinds
+    drawn alike can come out as big as each other really is."""
     cols, rows = entry.get("grid", [4, 3])
     cw = img.width / cols
     ch = img.height / rows
+    boxes = [column_box(img, c, cols, rows) for c in range(cols)] if entry.get("frames", False) else None
     scale = entry["cell"] / ch
     out_w = int(np.ceil(cw * scale))
     out_h = entry["cell"]
@@ -127,9 +147,10 @@ def sheet(img: Image.Image, entry: dict) -> Image.Image:
             a = np.array(cell)[:, :, 3]
             if not (a > 40).any():
                 continue
-            thing = trim(cell)
-            w = max(1, min(out_w, round(thing.width * scale)))
-            h = max(1, min(out_h, round(thing.height * scale)))
+            thing = cell.crop(boxes[c]) if boxes else trim(cell)
+            k = scale * entry.get("sizes", [1.0] * cols)[c]
+            w = max(1, min(out_w, round(thing.width * k)))
+            h = max(1, min(out_h, round(thing.height * k)))
             small = box_down(thing, (w, h))
             atlas.paste(small, (c * out_w + (out_w - w) // 2, r * out_h + (out_h - h) // 2))
     return reduce_colours(atlas, entry.get("colours", 24))

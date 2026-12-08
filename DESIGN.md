@@ -160,9 +160,17 @@ Some circuits add crosswinds or longer low-gravity jumps.
   round hell's lava, crumbs round the kitchen's bread board, toys round the toy box's castle, nuts, bolts and oil
   round a boiler, and craters of every size over the moon with boot prints round its base. They lie flat, under
   the road, the water and the scenery.
+- The land is alive. Sheep and cows graze in herds on farmland, deer in the enchanted wood and goats in the Alps,
+  with rabbits about, hens round the farms, lizards by the desert rocks and crabs at the water's edge; ants march
+  in lines across the kitchen counter and the garden, wind-up mice and clockwork beetles scurry about, and
+  butterflies, bees, flies and fairies flutter near the ground, over the lower scenery and round the taller. Each
+  animal keeps to its own patch of land, off the road and out of the scenery, and runs from a car that comes close.
+  Crows, gulls and bats cross the sky in flocks and vultures circle over the desert, drawn at their height so they
+  lean as the scenery does and pass under what stands taller, their shadows on the ground below. Life moves on its
+  own random stream, near the camera but for the birds in the sky, and touches nothing in the race.
 - Art comes from Codex image generation, then a script cuts out, scales down and quantises it to the palette so
-  every sprite has the same pixel size; small things come twelve to a sheet. Prompts never name an existing game;
-  they describe our own designs.
+  every sprite has the same pixel size; small things come twelve to a sheet, an animal's frames down a column of
+  one. Prompts never name an existing game; they describe our own designs.
 - Sound effects from CC0 sources; music from public-domain or CC-BY tracker modules (credited), or none.
 
 ## Platforms
