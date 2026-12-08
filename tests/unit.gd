@@ -1614,6 +1614,9 @@ func test_each_world_has_its_life() -> void:
 			var flags := t.life._groups.filter(func(g) -> bool: return g.how == Life.How.FLAG \
 				and g.e.get("where", "") == "start").size()
 			check(flags == 2, "%s: %d flags at the start" % [id, flags])
+			var crowds := t.life._groups.filter(func(g) -> bool: return g.how == Life.How.CROWD \
+				and g.e.where == "start").size()
+			check(crowds == 2, "%s: %d crowds at the start" % [id, crowds])
 			var people := PackedVector2Array()
 			for g in t.life._groups:
 				if g.how in [Life.How.CROWD, Life.How.POST, Life.How.FLAG]:
