@@ -1355,7 +1355,7 @@ func _build_walls() -> void:
 	var wall_tex: Texture2D = Art.tex(wall)
 	var neon: bool = data.get("theme", "") in NEON_EDGES
 	var height: float = 0.0 if neon else WALL_HEIGHTS.get(wall, WALL_HEIGHTS.tyrewall)
-	var width: float = WALL_WIDTHS.get(wall, WALL_WIDTH)
+	var width := wall_width()
 	# A wall stands up from the ground, so it casts a shadow away from the sun as the scenery does: a snow bank on
 	# snow or a hedge on grass reads by it. The shadows lie under every wall, as the top of a wall beside another is
 	# still in the sun.
@@ -1397,6 +1397,14 @@ func _build_walls() -> void:
 				run.closed))
 	for b in bridges:
 		_build_bridge(b)
+
+
+## How wide this track's walls are drawn: WALL_WIDTHS for a soft wall, else WALL_WIDTH, as is a neon world's line
+## of light.
+func wall_width() -> float:
+	if data.get("theme", "") in NEON_EDGES:
+		return WALL_WIDTH
+	return WALL_WIDTHS.get(data.get("wall", "tyrewall"), WALL_WIDTH)
 
 
 ## Drawn above ground cars (z 0) and the scenery standing over them, below cars on the bridge (DECK_Z + 1).
@@ -2525,7 +2533,7 @@ func _trackside_spot(kind: String, o: float, side: float, away: float, size: flo
 func _touches_wall(kind: String, p: Vector2, size: float, turn: float) -> bool:
 	var half := _box_half(kind, size)
 	var box: bool = PROP_SHAPES.get(kind, [""])[0] == "box"
-	var gap := DECOR_WALL_GAP + WALL_WIDTH / 2.0
+	var gap := DECOR_WALL_GAP + wall_width() / 2.0
 	var reach := (half.length() if box else size * 0.5) + gap
 	var r := Vector2(reach, reach)
 	for cell in _cells_along(p - r, p + r):

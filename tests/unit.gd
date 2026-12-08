@@ -953,9 +953,10 @@ func test_scenery_keeps_off_the_railways() -> void:
 		t.free()
 
 
-## No scenery stands on a wall as drawn. Placed against the walls' planned line, a shed on Greenfield and the start
-## grandstand on Castle Keep stood across the drawn wall, which strays from that line. Each prop's footprint is
-## its sprite's box when it stands up as a box, else a disc.
+## No scenery stands on a wall as drawn, or within DECOR_WALL_GAP of it. Placed against the walls' planned line, a
+## shed on Greenfield and the start grandstand on Castle Keep stood across the drawn wall, which strays from that
+## line, and tyre stacks on Frostbite kept only 2 px from its wider snow bank. Each prop's footprint is its
+## sprite's box when it stands up as a box, else a disc.
 func test_scenery_keeps_clear_of_the_walls() -> void:
 	for id in Catalog.all_tracks():
 		var t := Track.new()
@@ -969,7 +970,7 @@ func test_scenery_keeps_clear_of_the_walls() -> void:
 				var a: Vector2 = (t._wall_segments[i] - prop.pos).rotated(-prop.turn)
 				var b: Vector2 = (t._wall_segments[i + 1] - prop.pos).rotated(-prop.turn)
 				gap = minf(gap, _box_gap(a, b, half) if box else Geometry2D.get_closest_point_to_segment(Vector2.ZERO, a, b).length() - prop.size * 0.5)
-			check(gap > Track.WALL_WIDTH / 2.0, "%s: %s at (%.0f, %.0f) is %.1f px from a wall's centre line" % [id, prop.kind, prop.pos.x, prop.pos.y, gap])
+			check(gap > t.wall_width() / 2.0 + Track.DECOR_WALL_GAP - 0.01, "%s: %s at (%.0f, %.0f) is %.1f px from a wall's centre line" % [id, prop.kind, prop.pos.x, prop.pos.y, gap])
 		t.free()
 
 
