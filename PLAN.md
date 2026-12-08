@@ -18,19 +18,21 @@ specification, README.md covers controls and builds, and this file tracks the wo
   debris and smoke, an 800-particle cap per layer, and regression tests for replay determinism.
 - Cars can leave the road into a runoff before the walls, at a speed penalty. Ten tracks have one or two unpaved
   sections: across the whole road, or only on the inside line of a bend.
-- Scenery stands up in perspective (walls, tree crowns, leaning landmarks, a sky that drifts under the cloud
-  roads) and clusters near the track, about 1.4 times as dense, with grandstands and tyre stacks.
+- Scenery stands up in perspective (walls, tree crowns, landmarks, a sky that drifts under the cloud roads) and
+  clusters near the track, about 1.4 times as dense, with grandstands and tyre stacks.
 - Tracks may cross themselves at road level: both roads stay open, warning lamps flash for cross traffic, and
   cars keep to their own road. Bridges raise a stretch of road over the track, with their own collision level.
   Scissor Junction (a lopsided figure of eight) and Pretzel Flyover (a knot with a flyover and two crossings) are
   quick-race circuits; Quick Race now has 18. Every track has two boost pads on its riskier lines.
   docs/TRACK_DESIGN.md has the research behind the track features.
 - Making the world look organic and physically plausible (2026-12-07), at the same resolution and palettes, in
-  focused steps. Done: where surfaces meet (edges, ruts, carried dirt, ragged patches), tyre marks, where
-  scenery stands (groves, outcrops, hamlets), the creek a gap jumps, new scenery for each world (36 sprites:
-  paddocks and marshal posts, barns and cabins, reeds, rocks and plants of each world's own kind), the sea along
-  Beach Bay's beach and Sunset Harbor's quay, and walls and kerbs by world (kerbs through the bends only, painted
-  edge lines, ten new walls with shadows). Next: a rework of the drawn landmarks. DESIGN.md (Look) states the rule.
+  focused steps. Done: where surfaces meet (edges, ruts, carried dirt, ragged patches), tyre marks, where scenery
+  stands (groves, outcrops, hamlets), the creek a gap jumps, new scenery for each world (36 sprites: paddocks and
+  marshal posts, barns and cabins, reeds, rocks and plants of each world's own kind), the sea along Beach Bay's
+  beach and Sunset Harbor's quay, walls and kerbs by world (kerbs through the bends only, painted edge lines, ten
+  new walls with shadows), and each world's landmarks as scenery (33 sprites seen from above in place of the
+  shapes drawn in code, standing where there is room in view of the road, those in the sky on clouds), with
+  sprite craters on the moon. DESIGN.md (Look) states the rule.
 - The 2026-12-05 notes below are historical and describe the earlier three-track build.
 
 ## Status (2026-12-05)

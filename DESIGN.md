@@ -105,14 +105,22 @@ Some circuits add crosswinds or longer low-gravity jumps.
   top-down view. Cars are drawn once facing up and rotated in the low-resolution view.
 - Scenery has height, in perspective about the camera centre: buildings, stacks and trees are stacked, shaded
   slices, so their walls show and they lean away from the middle of the screen as the camera passes, over the
-  cars behind them. Side-on landmarks lean about their base, and the sky under the roads in the clouds drifts
-  behind them. Scenery stands where it would grow or be built, most of it close to the track: trees in groves
-  edged with undergrowth, rocks in outcrops round a big rock, mostly of the world's own kind, houses, barns and
-  cabins in hamlets along a lane, things that lie about the land (hay bales, logs, stumps, cogs) in small groups
-  of one kind and a fallen tree or a water tank alone, drums and cones near the start, grandstands along the
-  start with the teams' paddock behind them, marshal posts round the lap, tyre stacks outside sharp bends and
-  reeds at the water's edge. Each world lists its own kinds of these, and rare things (a water tank, a landing
-  craft) stand only once or twice. Nothing stands on a landmark, a railway or a wall.
+  cars behind them, and the sky under the roads in the clouds drifts behind them. Scenery stands where it would
+  grow or be built, most of it close to the track. First each world's landmarks, where there is room in view of
+  the road: crags and a chapel in the Alps, a keep, towers and a ruin at the castle, lava pools, volcanic vents
+  and obsidian spires in hell, great trees, standing stones, fairy rings and a stump house in the enchanted wood,
+  temples and fountains on clouds in the sky, gear trains, boilers and a fallen clock face in the clockwork, a
+  lightning spire and weather stations in the storm, landing pads and beacons over the skyway, habitats and solar
+  panels on the moon, windmills and a church in the miniature garden, and on the kitchen counter and in the toy
+  box what lies about there, at their scale. Built ones stand along the nearest road, solar panels all face the
+  sun, and the rest lie about upright, so the light drawn into them still falls from the top-left; crags, vents
+  and spires stand in small groups. Then trees in groves edged with undergrowth, rocks in outcrops round a big
+  rock, mostly of the world's own kind, houses, barns and cabins in hamlets along a lane, things that lie about
+  the land (hay bales, logs, stumps, cogs) in small groups of one kind and a fallen tree or a water tank alone,
+  drums and cones near the start, grandstands along the start with the teams' paddock behind them, marshal posts
+  round the lap, tyre stacks outside sharp bends and reeds at the water's edge. Each world lists its own kinds of
+  these, and rare things (a water tank, a landing craft) stand only once or twice. Nothing stands on a landmark,
+  a railway or a wall.
 - Loose surfaces throw up dense, expanding clouds from both rear wheels, coloured by surface and scaled by speed
   and sideways sliding. The clouds inherit the car's velocity, hang in the air for 1.5 to 3 seconds, and sit above
   the road but below the cars, so a pack on dirt leaves a wall of dust. Landing a jump on loose ground or hitting a
@@ -126,7 +134,7 @@ Some circuits add crosswinds or longer low-gravity jumps.
   runs on across the land, off the map or from a spring, with damp banks and plants along them. A seaside track's
   coast follows the outline of the land a beach's width beyond the walls, smoothed: wet sand, foam and pale
   shallows below parasols and loungers on a beach, or a stone quay with bollards, moored boats and a container
-  yard behind it in a harbour, and boats out at sea. The beach and the harbour have no drawn landmarks. Kerbs run
+  yard behind it in a harbour, and boats out at sea. The beach and the harbour have no landmarks. Kerbs run
   through the bends of a paved road, in its world's colours, and a line is painted along its edges; a dirt or
   snow road has neither, and the neon worlds light their edges. Walls are what the world would build: stone at
   the castle, a hedge in the enchanted wood, a snow bank in the Alps, basalt in hell, a riveted girder in the

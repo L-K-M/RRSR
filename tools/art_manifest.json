@@ -872,5 +872,264 @@
   "height": 8,
   "colours": 8,
   "out": "assets/tiles/kerb_yellow.png"
+ },
+ "keep": {
+  "src": "art/raw/landmarks1/keep.png",
+  "kind": "sprite",
+  "height": 100,
+  "colours": 14,
+  "out": "assets/sprites/keep.png"
+ },
+ "tower": {
+  "src": "art/raw/landmarks1/tower.png",
+  "kind": "sprite",
+  "height": 48,
+  "colours": 12,
+  "out": "assets/sprites/tower.png"
+ },
+ "ruin": {
+  "src": "art/raw/landmarks1/ruin.png",
+  "kind": "sprite",
+  "height": 64,
+  "colours": 12,
+  "out": "assets/sprites/ruin.png"
+ },
+ "chapel": {
+  "src": "art/raw/landmarks1/chapel.png",
+  "kind": "sprite",
+  "width": 80,
+  "colours": 12,
+  "out": "assets/sprites/chapel.png"
+ },
+ "crag": {
+  "src": "art/raw/landmarks1/crag.png",
+  "kind": "sprite",
+  "height": 120,
+  "colours": 14,
+  "out": "assets/sprites/crag.png"
+ },
+ "temple": {
+  "src": "art/raw/landmarks1/temple.png",
+  "kind": "sprite",
+  "height": 84,
+  "colours": 12,
+  "out": "assets/sprites/temple.png"
+ },
+ "fountain": {
+  "src": "art/raw/landmarks1/fountain.png",
+  "kind": "sprite",
+  "height": 52,
+  "colours": 12,
+  "out": "assets/sprites/fountain.png"
+ },
+ "lavapool": {
+  "src": "art/raw/landmarks1/lavapool.png",
+  "kind": "sprite",
+  "width": 120,
+  "colours": 14,
+  "out": "assets/sprites/lavapool.png"
+ },
+ "vent": {
+  "src": "art/raw/landmarks1/vent.png",
+  "kind": "sprite",
+  "height": 80,
+  "colours": 12,
+  "out": "assets/sprites/vent.png"
+ },
+ "spires": {
+  "src": "art/raw/landmarks1/spires.png",
+  "kind": "sprite",
+  "width": 56,
+  "colours": 12,
+  "out": "assets/sprites/spires.png"
+ },
+ "fairyring": {
+  "src": "art/raw/landmarks2/fairyring.png",
+  "kind": "sprite",
+  "width": 84,
+  "colours": 12,
+  "out": "assets/sprites/fairyring.png"
+ },
+ "stumphouse": {
+  "src": "art/raw/landmarks2/stumphouse.png",
+  "kind": "sprite",
+  "width": 64,
+  "colours": 12,
+  "out": "assets/sprites/stumphouse.png"
+ },
+ "stones": {
+  "src": "art/raw/landmarks2/stones.png",
+  "kind": "sprite",
+  "height": 96,
+  "colours": 12,
+  "out": "assets/sprites/stones.png"
+ },
+ "greattree": {
+  "src": "art/raw/landmarks2/greattree.png",
+  "kind": "sprite",
+  "width": 120,
+  "colours": 14,
+  "out": "assets/sprites/greattree.png"
+ },
+ "plate": {
+  "src": "art/raw/landmarks2/plate.png",
+  "kind": "sprite",
+  "height": 220,
+  "colours": 14,
+  "out": "assets/sprites/plate.png"
+ },
+ "board": {
+  "src": "art/raw/landmarks2/board.png",
+  "kind": "sprite",
+  "width": 260,
+  "colours": 14,
+  "out": "assets/sprites/board.png"
+ },
+ "toaster": {
+  "src": "art/raw/landmarks2/toaster.png",
+  "kind": "sprite",
+  "width": 200,
+  "colours": 14,
+  "out": "assets/sprites/toaster.png"
+ },
+ "fruitbowl": {
+  "src": "art/raw/landmarks2/fruitbowl.png",
+  "kind": "sprite",
+  "height": 200,
+  "colours": 14,
+  "out": "assets/sprites/fruitbowl.png"
+ },
+ "blockcastle": {
+  "src": "art/raw/landmarks2/blockcastle.png",
+  "kind": "sprite",
+  "width": 240,
+  "colours": 14,
+  "out": "assets/sprites/blockcastle.png"
+ },
+ "top": {
+  "src": "art/raw/landmarks2/top.png",
+  "kind": "sprite",
+  "height": 80,
+  "colours": 12,
+  "out": "assets/sprites/top.png"
+ },
+ "ringtower": {
+  "src": "art/raw/landmarks2/ringtower.png",
+  "kind": "sprite",
+  "height": 100,
+  "colours": 14,
+  "out": "assets/sprites/ringtower.png"
+ },
+ "ball": {
+  "src": "art/raw/landmarks2/ball.png",
+  "kind": "sprite",
+  "width": 110,
+  "colours": 14,
+  "out": "assets/sprites/ball.png"
+ },
+ "windmill": {
+  "src": "art/raw/landmarks3/windmill.png",
+  "kind": "sprite",
+  "width": 40,
+  "colours": 12,
+  "out": "assets/sprites/windmill.png"
+ },
+ "geartrain": {
+  "src": "art/raw/landmarks3/geartrain.png",
+  "kind": "sprite",
+  "height": 120,
+  "colours": 14,
+  "out": "assets/sprites/geartrain.png"
+ },
+ "clockface": {
+  "src": "art/raw/landmarks3/clockface.png",
+  "kind": "sprite",
+  "height": 110,
+  "colours": 14,
+  "out": "assets/sprites/clockface.png"
+ },
+ "skypad": {
+  "src": "art/raw/landmarks3/skypad.png",
+  "kind": "sprite",
+  "height": 100,
+  "colours": 14,
+  "out": "assets/sprites/skypad.png"
+ },
+ "crater": {
+  "src": "art/raw/landmarks3/crater.png",
+  "kind": "sprite",
+  "width": 48,
+  "colours": 12,
+  "out": "assets/sprites/crater.png"
+ },
+ "crater_small": {
+  "src": "art/raw/landmarks3/crater_small.png",
+  "kind": "sprite",
+  "height": 22,
+  "colours": 12,
+  "out": "assets/sprites/crater_small.png"
+ },
+ "church": {
+  "src": "art/raw/landmarks4/church.png",
+  "kind": "sprite",
+  "width": 44,
+  "colours": 12,
+  "out": "assets/sprites/church.png"
+ },
+ "boiler": {
+  "src": "art/raw/landmarks4/boiler.png",
+  "kind": "sprite",
+  "width": 80,
+  "colours": 12,
+  "out": "assets/sprites/boiler.png"
+ },
+ "spire": {
+  "src": "art/raw/landmarks4/spire.png",
+  "kind": "sprite",
+  "width": 72,
+  "colours": 12,
+  "out": "assets/sprites/spire.png"
+ },
+ "weatherstation": {
+  "src": "art/raw/landmarks4/weatherstation.png",
+  "kind": "sprite",
+  "width": 52,
+  "colours": 12,
+  "out": "assets/sprites/weatherstation.png"
+ },
+ "beacon": {
+  "src": "art/raw/landmarks4/beacon.png",
+  "kind": "sprite",
+  "width": 48,
+  "colours": 12,
+  "out": "assets/sprites/beacon.png"
+ },
+ "habitat": {
+  "src": "art/raw/landmarks4/habitat.png",
+  "kind": "sprite",
+  "width": 100,
+  "colours": 14,
+  "out": "assets/sprites/habitat.png"
+ },
+ "solar": {
+  "src": "art/raw/landmarks4/solar.png",
+  "kind": "sprite",
+  "width": 80,
+  "colours": 12,
+  "out": "assets/sprites/solar.png"
+ },
+ "cloudisle": {
+  "src": "art/raw/landmarks4/cloudisle.png",
+  "kind": "sprite",
+  "width": 225,
+  "colours": 14,
+  "out": "assets/sprites/cloudisle.png"
+ },
+ "cloudisle_small": {
+  "src": "art/raw/landmarks4/cloudisle.png",
+  "kind": "sprite",
+  "width": 150,
+  "colours": 14,
+  "out": "assets/sprites/cloudisle_small.png"
  }
 }

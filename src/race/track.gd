@@ -23,7 +23,7 @@ const NO_RUNOFF_THEMES := ["heaven", "sci_fi"]   ## roads in the sky: the wall s
 const WALL_GAP := 3.0           ## wall distance outside the verge where there is no runoff
 const WALL_SLOPE := 0.7         ## how quickly a wall may swing in or out along the track
 const WALL_CELL_BUFFER := 24.0  ## a wall stays this much nearer its own road than any other part of the track
-const WALL_GRID_CELL := 64.0    ## cell size of the grid that finds the wall segments near a shot or a landmark
+const WALL_GRID_CELL := 64.0    ## cell size of the grid that finds the wall segments near a shot or a prop
 const WALL_WIDTH := 8.0         ## the drawn wall line
 const GAP_WATER := 6.0          ## how far past the verge the water of a gap is drawn
 const FEATURE_GUARD := 70.0     ## walls hug the verge this far around gaps, gates and level crossings
@@ -41,7 +41,18 @@ const PROP_SHAPES := {"house": ["box", 0.5], "shed": ["box", 0.45], "stand": ["b
 	"barn": ["box", 0.6], "cabin": ["box", 0.5], "toadstool": ["crown", 0.8], "crystals": ["cone", 0.8],
 	"lavarock": ["lump", 0.45], "lander": ["box", 0.6], "dish": ["crown", 0.6], "cogs": ["box", 0.15],
 	"pipes": ["box", 0.25], "fallentree": ["lump", 0.25], "snowrock": ["lump", 0.5], "blocks": ["box", 0.5],
-	"teacup": ["box", 0.45]}
+	"teacup": ["box", 0.45],
+	# Landmarks (LANDMARKS). A lava pool, a fairy ring, a clock face and a cloud island lie flat. Round things stand
+	# as low boxes: as a lump or a cone, a ball, a stack of rings or a temple would show only a shrunken top over a
+	# dark heap of its lower slices.
+	"crag": ["box", 0.18], "chapel": ["box", 0.5], "temple": ["box", 0.3], "fountain": ["box", 0.12],
+	"vent": ["cone", 0.45], "spires": ["cone", 1.0], "keep": ["box", 0.6], "ruin": ["box", 0.3], "tower": ["box", 1.0],
+	"greattree": ["crown", 0.9], "stones": ["box", 0.4], "stumphouse": ["box", 0.45], "board": ["box", 0.05],
+	"plate": ["box", 0.04], "toaster": ["box", 0.6], "fruitbowl": ["box", 0.25], "blockcastle": ["box", 0.35],
+	"ball": ["box", 0.3], "ringtower": ["box", 0.35], "top": ["box", 0.2], "church": ["box", 0.6],
+	"windmill": ["crown", 1.0], "geartrain": ["box", 0.2], "boiler": ["box", 0.5], "spire": ["cone", 1.2],
+	"weatherstation": ["box", 0.6], "skypad": ["box", 0.1], "beacon": ["box", 0.2], "habitat": ["box", 0.3],
+	"solar": ["box", 0.12]}
 const PROP_SLICE := 3.0          ## height between stacked slices
 const PROP_MAX_SLICES := 12
 const PROP_BASE_SHADE := 0.42    ## the lowest slice; the top is fully lit
@@ -72,6 +83,32 @@ const SCATTERED := {
 	"cogs": [2, 0], "pipes": [2, 0], "container": [3, 0], "blocks": [3, 0],
 	"watertank": [1, 2], "lander": [1, 1], "dish": [2, 3], "teacup": [1, 2],
 }
+## Each world's landmarks (_build_landmarks), the biggest first: the things its land is known by, by kind, as how
+## many stand at most and how many of them stand together. The beach and the harbour have their shore instead.
+const LANDMARKS := {
+	"alps": {"crag": [4, 2], "chapel": [2, 1]},
+	"heaven": {"temple": [3, 1], "fountain": [3, 1]},
+	"hell": {"lavapool": [4, 1], "vent": [6, 2], "spires": [6, 3]},
+	"castle": {"keep": [1, 1], "ruin": [2, 1], "tower": [4, 1]},
+	"fantasy": {"greattree": [3, 1], "stones": [1, 1], "fairyring": [3, 1], "stumphouse": [2, 1]},
+	"tiny": {"board": [2, 1], "plate": [3, 1], "toaster": [1, 1], "fruitbowl": [2, 1]},
+	"toys": {"blockcastle": [1, 1], "ball": [3, 1], "ringtower": [3, 1], "top": [3, 1]},
+	"giant": {"windmill": [3, 1], "church": [2, 1]},
+	"clockwork": {"geartrain": [3, 1], "clockface": [2, 1], "boiler": [3, 1]},
+	"storm": {"spire": [1, 1], "weatherstation": [2, 1]},
+	"sci_fi": {"skypad": [3, 1], "beacon": [6, 1]},
+	"moon": {"habitat": [2, 1], "solar": [4, 2]},
+}
+## Landmarks that are built stand along the road, and those that face the sun all face it. The rest lie within
+## LANDMARK_TILT of upright, so that the light drawn into their sprites still falls from the top-left.
+const BUILT_LANDMARKS := ["keep", "chapel", "church", "boiler", "weatherstation", "blockcastle", "habitat"]
+const SUN_LANDMARKS := ["solar"]
+const LANDMARK_TILT := 0.35
+## Landmarks that stand on something of their own, which decides where they fit: in the sky, on a cloud.
+const LANDMARK_BASES := {"temple": "cloudisle", "fountain": "cloudisle_small"}
+const LANDMARK_BAND := Vector2(24.0, 200.0)  ## how far beyond the walls a landmark's edge stands, in view of the road
+const LANDMARK_GAP := 140.0                 ## between the edges of two landmarks, but for those standing together
+const LANDMARK_TRIES := 80                  ## spots tried for each group
 const PADDOCK_KINDS := ["transporter", "gazebo", "toilets", "tanker"]
 ## Of each kind of tree, the share standing alone (else 0.15).
 const LONE_SHARE := {"cactus": 0.6, "palm": 0.25, "deadtree": 0.7, "toadstool": 0.3}
@@ -167,11 +204,11 @@ var gate_blocks := 0                 ## ticks a closed gate held somebody up (te
 var crossing_meets := 0              ## ticks with traffic coming on both roads of a crossing (tests)
 var pad_hits := 0                    ## times a car drove onto a pad (tests)
 var elevation: Elevation            ## scenery at a height, in perspective about the camera
-var scenery: Node2D                 ## the world's landmarks (themed_scenery.gd)
+var scenery: Node2D                 ## what lies under the road: moon craters, the sky (themed_scenery.gd)
 var creeks: Array[Creek] = []       ## the water each gap jumps, running on across the land (creek.gd)
 var sea: Sea = null                   ## the sea beside a coastal track (its "coast"), or none
 var marks: Array[TyreMarks] = []    ## tyre marks on the ground, then on the bridge decks if any (tyre_marks.gd)
-var props: Array[Dictionary] = []   ## placed decoration: {kind, pos, size, height, turn}
+var props: Array[Dictionary] = []   ## placed decoration: {kind, pos, size, height, turn}, and a landmark's group
 var ground_look := {}               ## how the ground is drawn: {texture (null for a plain colour), tint, scale}
 var dressing: SurfaceDressing       ## where the surfaces meet (surface_dressing.gd)
 var _largest_prop := 0.0            ## while placing decoration: the biggest prop so far
@@ -678,17 +715,6 @@ func inside_walls(pos: Vector2, margin := 0.0) -> bool:
 	var o := offset_of(pos)
 	var lat := lateral_of(pos, o)
 	return absf(lat) + margin <= edge_reach(o, lat)
-
-
-## Whether a drawn wall passes within `radius` of `pos`.
-func near_wall(pos: Vector2, radius: float) -> bool:
-	var r := Vector2(radius, radius)
-	for cell in _cells_along(pos - r, pos + r):
-		for idx in _wall_cells.get(cell, []):
-			var q := Geometry2D.get_closest_point_to_segment(pos, _wall_segments[idx], _wall_segments[idx + 1])
-			if pos.distance_squared_to(q) < radius * radius:
-				return true
-	return false
 
 
 func section_edges(section: Dictionary, lateral: float, corridor_width := -1.0) -> Vector2:
@@ -1420,7 +1446,7 @@ func _build_bridge(b: Dictionary) -> void:
 	body.add_child(cs)
 
 
-## Files a wall's segments in a grid so that blocks_shot and near_wall test only the nearby ones.
+## Files a wall's segments in a grid so that blocks_shot and _touches_wall test only the nearby ones.
 func _index_wall(points: PackedVector2Array, closed: bool) -> void:
 	for k in (points.size() if closed else points.size() - 1):
 		var a := points[k]
@@ -1801,13 +1827,10 @@ func _build_decor() -> void:
 		kinds = ["drums", "cones", "teacup" if theme == "tiny" else "blocks"]
 	var layer := Node2D.new()
 	add_child(layer)
+	var grid := {}
+	_build_landmarks(layer, rng, grid)
 	if count <= 0:
 		return
-	var grid := {}
-	# Nothing stands on a landmark: each is noted as a prop that keeps the others as far from its middle as its
-	# drawing reaches.
-	for mark: Dictionary in scenery.landmarks:
-		_note_prop(grid, mark.pos, float(mark.reach) / DECOR_SPACING)
 	# Reeds grow where the water meets the banks; then the creeks keep everything else off their water and banks,
 	# but for the plants that grow along them.
 	var scale_k := float(dec.get("scale", 1.0))
@@ -1857,6 +1880,93 @@ func _build_decor() -> void:
 	_build_outcrops(layer, rng, grid, rocks, for_rocks, scale_k)
 	_build_clutter(layer, rng, grid, clutter, for_clutter, scale_k)
 	_build_scattered(layer, rng, grid, scattered, for_scattered, scale_k)
+
+
+## The world's landmarks (LANDMARKS) stand before the rest of the scenery, which stands round them: one group of
+## each kind, the biggest first, then more up to each kind's most, wherever there is room in view of the road.
+## Each group stands apart from the others; its own members (crags, vents, solar panels) stand close together.
+func _build_landmarks(layer: Node2D, rng: RandomNumberGenerator, grid: Dictionary) -> void:
+	var kinds: Dictionary = LANDMARKS.get(data.get("theme", ""), {})
+	var stood: Array[Dictionary] = []
+	var placed := {}
+	for pass_ in 2:
+		for kind: String in kinds:
+			var most: int = kinds[kind][0]
+			for _attempt in (1 if pass_ == 0 else most):
+				var left: int = most - placed.get(kind, 0)
+				if left <= 0:
+					break
+				placed[kind] = placed.get(kind, 0) + _build_landmark_group(layer, rng, grid, kind,
+					mini(int(kinds[kind][1]), left), stood)
+
+
+## A group of up to `together` landmarks of `kind`: the first at a spot in view of the road where it fits, the rest
+## round it. How many stood.
+func _build_landmark_group(layer: Node2D, rng: RandomNumberGenerator, grid: Dictionary, kind: String,
+		together: int, stood: Array[Dictionary]) -> int:
+	var foot: String = LANDMARK_BASES.get(kind, kind)   # what it stands on
+	var reach := _box_half(foot, float(Art.PROP_SIZE[foot])).length()
+	var group := stood.size()
+	for t in LANDMARK_TRIES:
+		var o := rng.randf() * length
+		var side := 1.0 if rng.randf() < 0.5 else -1.0
+		var beyond := rng.randf_range(LANDMARK_BAND.x, LANDMARK_BAND.y)
+		var p := point_at(o) + right_at(o) * side * (edge_reach(o, side) + reach + beyond)
+		var turn := _landmark_turn(kind, p, rng)
+		if not _landmark_fits(grid, foot, p, turn, reach, stood, group):
+			continue
+		_stand_landmark(layer, grid, kind, p, turn, reach, stood, group)
+		var count := 1
+		for k in (together - 1) * 8:
+			if count >= together:
+				break
+			var q := p + Vector2.from_angle(rng.randf() * TAU) * reach * rng.randf_range(1.7, 2.4)
+			var q_turn := turn if kind in BUILT_LANDMARKS or kind in SUN_LANDMARKS else _landmark_turn(kind, q, rng)
+			if _landmark_fits(grid, foot, q, q_turn, reach, stood, group):
+				_stand_landmark(layer, grid, kind, q, q_turn, reach, stood, group)
+				count += 1
+		return count
+	return 0
+
+
+## How a landmark at `p` lies: a building with its long side along the nearest road, as it was built; solar
+## panels all facing the sun; anything else about upright (LANDMARK_TILT).
+func _landmark_turn(kind: String, p: Vector2, rng: RandomNumberGenerator) -> float:
+	if kind in BUILT_LANDMARKS:
+		var tex: Texture2D = Art.tex(kind)
+		var along := tangent_at(offset_of(p)).angle() + (PI / 2.0 if tex.get_height() > tex.get_width() else 0.0)
+		return along + (PI if rng.randf() < 0.5 else 0.0)
+	if kind in SUN_LANDMARKS:
+		return 0.0
+	return rng.randf_range(-LANDMARK_TILT, LANDMARK_TILT)
+
+
+## Whether a landmark standing on `foot` (itself, or its base) fits at `p`: LANDMARK_BAND beyond the walls of the
+## nearest road, as any scenery does (_fits), off a creek's banks as well as its water, and LANDMARK_GAP from the
+## edges of the landmarks of other groups.
+func _landmark_fits(grid: Dictionary, foot: String, p: Vector2, turn: float, reach: float,
+		stood: Array[Dictionary], group: int) -> bool:
+	if inside_walls(p, -(reach + LANDMARK_BAND.x)) or not inside_walls(p, -(reach + LANDMARK_BAND.y)):
+		return false
+	for other in stood:
+		var gap := 0.0 if other.group == group else LANDMARK_GAP
+		if p.distance_to(other.pos) < reach + float(other.reach) + gap:
+			return false
+	if on_water(p, reach + Creek.BANK.y):
+		return false
+	return _fits(grid, foot, p, float(Art.PROP_SIZE[foot]), turn)
+
+
+## Stands a landmark on its base, if it has one, which the rest of the scenery keeps off out to the farthest
+## corner, `reach`.
+func _stand_landmark(layer: Node2D, grid: Dictionary, kind: String, p: Vector2, turn: float, reach: float,
+		stood: Array[Dictionary], group: int) -> void:
+	if LANDMARK_BASES.has(kind):
+		_place_prop(layer, grid, LANDMARK_BASES[kind], p, float(Art.PROP_SIZE[LANDMARK_BASES[kind]]), turn)
+	_place_prop(layer, grid, kind, p, float(Art.PROP_SIZE[kind]), turn)
+	props[-1].group = group
+	_note_prop(grid, p, reach / DECOR_SPACING)
+	stood.append({"pos": p, "reach": reach, "group": group})
 
 
 ## Bushes and the odd tree along a creek's banks and round its springs, where the ground is wet, in view of the
@@ -2429,7 +2539,7 @@ func _crowded(grid: Dictionary, p: Vector2, size: float) -> bool:
 
 ## Would something reaching `radius` from `pos` cover a railway line? A train runs the whole length of its line,
 ## across the map, and would drive through it. Uses only the crossing's offset, so it works before the trains
-## are built (the landmarks are placed first).
+## are built (the creeks are laid first).
 func on_railway(pos: Vector2, radius: float) -> bool:
 	for tr in trains:
 		if absf((pos - point_at(tr.at)).dot(tangent_at(tr.at))) < RAILWAY_HALF_WIDTH + radius:
@@ -2549,4 +2659,3 @@ static func _disc(r: float) -> PackedVector2Array:
 ## Called every frame with the camera centre: scenery at a height is drawn in perspective from there.
 func update_prop_depth(camera_position: Vector2) -> void:
 	elevation.set_camera(camera_position)
-	scenery.call("set_camera", camera_position)

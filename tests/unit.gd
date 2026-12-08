@@ -900,20 +900,36 @@ func test_side_sections_cover_one_side() -> void:
 	check(count >= 8, "only %d one-sided sections" % count)
 
 
-## Landmarks stand clear of the walls. Set beside their own stretch of road, some landed on a wall on the inside
-## of a tight bend, or in the runoff of another stretch of road close by.
-func test_landmarks_stand_clear_of_the_walls() -> void:
+## Each world's landmarks stand on it, and no other world's: every kind it lists at least once and no more than its
+## most, LANDMARK_BAND beyond the walls of the nearest road, in view of it, and apart from each other but for the
+## members of one group. The beach, the harbour and the tracks without a world have none.
+func test_each_world_has_its_landmarks() -> void:
 	for id in Catalog.all_tracks():
 		var t := Track.new()
 		t.build(Track.load_file(id))
+		var kinds: Dictionary = Track.LANDMARKS.get(t.data.get("theme", ""), {})
 		var marks := _landmarks(t)
+		check(not kinds.is_empty() or marks.is_empty(), "%s: landmarks on a track whose world has none" % id)
+		var counts := {}
 		for mark in marks:
-			check(not t.inside_walls(mark.pos), "%s: landmark inside the walls" % id)
-			var wall := _distance_to_walls(t, mark.pos)
-			check(wall >= 30.0, "%s: landmark %.0f px from a wall" % [id, wall])
-		var theme := str(t.data.get("theme", ""))
-		if theme != "" and not theme in preload("res://src/race/themed_scenery.gd").NO_LANDMARKS:
-			check(marks.size() >= 15, "%s: only %d landmarks left" % [id, marks.size()])
+			counts[mark.kind] = counts.get(mark.kind, 0) + 1
+			check(kinds.has(mark.kind), "%s: a %s, of another world" % [id, mark.kind])
+			check(not t.inside_walls(mark.pos), "%s: a %s inside the walls" % [id, mark.kind])
+			var reach := _landmark_reach(mark)
+			check(not t.inside_walls(mark.pos, -(reach + Track.LANDMARK_BAND.x - 0.01)) \
+				and t.inside_walls(mark.pos, -(reach + Track.LANDMARK_BAND.y + 0.01)),
+				"%s: a %s out of its band beyond the walls" % [id, mark.kind])
+		for kind: String in kinds:
+			var n: int = counts.get(kind, 0)
+			check(n >= 1 and n <= int(kinds[kind][0]), "%s: %d %s, of %d at most" % [id, n, kind, kinds[kind][0]])
+		for a in marks.size():
+			for b in range(a + 1, marks.size()):
+				if marks[a].group == marks[b].group:
+					continue
+				var gap: float = marks[a].pos.distance_to(marks[b].pos) - _landmark_reach(marks[a]) \
+					- _landmark_reach(marks[b])
+				check(gap >= Track.LANDMARK_GAP - 0.01, "%s: a %s and a %s %.0f px apart" % [id, marks[a].kind,
+					marks[b].kind, gap])
 		t.free()
 
 
@@ -934,9 +950,6 @@ func test_scenery_keeps_off_the_railways() -> void:
 					reach = absf(tr.along.dot(x)) * half.x + absf(tr.along.dot(x.orthogonal())) * half.y
 				var gap := absf((prop.pos - tr.centre).dot(tr.along)) - reach
 				check(gap >= Track.RAILWAY_HALF_WIDTH, "%s: %s %.1f px from the railway line" % [id, prop.kind, gap])
-			for mark in _landmarks(t):
-				var gap := absf((mark.pos - tr.centre).dot(tr.along))
-				check(gap >= Track.RAILWAY_HALF_WIDTH + 60.0, "%s: landmark %.0f px from the railway line" % [id, gap])
 		t.free()
 
 
@@ -977,11 +990,51 @@ func _box_gap(a: Vector2, b: Vector2, half: Vector2) -> float:
 	return gap
 
 
+## Landmarks lie as they would: a building along the road nearest it, solar panels all facing the sun, and the rest
+## about upright, so that the light drawn into them still falls from the top-left. A temple or a fountain in the
+## sky stands on its cloud.
+func test_landmarks_lie_as_they_would() -> void:
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		for mark in _landmarks(t):
+			var turn: float = mark.turn
+			if mark.kind in Track.BUILT_LANDMARKS:
+				var tex: Texture2D = Art.tex(mark.kind)
+				var long_side := turn + (PI / 2.0 if tex.get_height() > tex.get_width() else 0.0)
+				var road := t.tangent_at(t.offset_of(mark.pos)).angle()
+				var off := absf(wrapf(long_side - road, -PI / 2.0, PI / 2.0))
+				check(off < 0.001, "%s: a %s's long side %.2f rad off the road" % [id, mark.kind, off])
+			elif mark.kind in Track.SUN_LANDMARKS:
+				check(turn == 0.0, "%s: a %s turned %.2f rad from the sun" % [id, mark.kind, turn])
+			else:
+				check(absf(turn) <= Track.LANDMARK_TILT, "%s: a %s turned %.2f rad" % [id, mark.kind, turn])
+			if Track.LANDMARK_BASES.has(mark.kind):
+				var base: String = Track.LANDMARK_BASES[mark.kind]
+				var on := t.props.filter(func(p: Dictionary) -> bool: return p.kind == base and p.pos == mark.pos)
+				check(on.size() == 1, "%s: a %s without its %s" % [id, mark.kind, base])
+		t.free()
+
+
+## The landmarks among a track's scenery: every kind of any world's (Track.LANDMARKS).
 func _landmarks(t: Track) -> Array:
-	for child in t.get_children():
-		if "landmarks" in child:
-			return child.landmarks
-	return []
+	var kinds := {}
+	for world: String in Track.LANDMARKS:
+		kinds.merge(Track.LANDMARKS[world])
+	return t.props.filter(func(prop: Dictionary) -> bool: return kinds.has(prop.kind))
+
+
+## How far a landmark reaches from its middle: to the farthest corner of what it stands on, its base
+## (Track.LANDMARK_BASES) or itself.
+func _landmark_reach(mark: Dictionary) -> float:
+	var foot: String = Track.LANDMARK_BASES.get(mark.kind, mark.kind)
+	return _prop_reach({"kind": foot, "size": float(Art.PROP_SIZE[foot])})
+
+
+## How far a prop's sprite reaches from its middle, to its farthest corner.
+func _prop_reach(prop: Dictionary) -> float:
+	var tex: Texture2D = Art.tex(prop.kind)
+	return (tex.get_size() * (prop.size / maxf(tex.get_size().x, tex.get_size().y)) * 0.5).length()
 
 
 ## Distance from `p` to the nearest wall, measured on the walls' collision polygons.
@@ -1125,17 +1178,6 @@ func test_elevation_perspective() -> void:
 	e.free()
 
 
-## Upright landmarks keep their base line and lean their top away from the camera.
-func test_landmarks_lean_from_their_base() -> void:
-	var scenery := preload("res://src/race/themed_scenery.gd")
-	var pos := Vector2(1000, 500)
-	var tf: Transform2D = scenery.lean(pos, 30.0, Vector2(500, 500))
-	check((tf * Vector2(0, 30)).is_equal_approx(pos + Vector2(0, 30)), "the base line moves")
-	check((tf * Vector2(0, -40)).x > pos.x + 1.0, "the top does not lean away from the camera")
-	var still: Transform2D = scenery.lean(pos, 30.0, pos)
-	check((still * Vector2(7, -40)).is_equal_approx(pos + Vector2(7, -40)), "a landmark under the camera leans")
-
-
 ## Big props need more room than one grid cell: two grandstands 64 px apart still overlap.
 func test_crowding_check_reaches_past_one_cell() -> void:
 	var t := Track.new()
@@ -1220,7 +1262,7 @@ func _has_neighbour(t: Track, p: Dictionary, kinds: Array, reach: float) -> bool
 	return false
 
 
-## No house, tree or rock stands on a landmark: on a mountain, a castle or a lava pool.
+## No house, tree or rock stands on a landmark: on a crag, a keep or a lava pool, out to its farthest corner.
 func test_scenery_keeps_off_the_landmarks() -> void:
 	for id in ["frostbite", "inferno_caldera", "castle_keep", "enchanted_wood"]:
 		var t := Track.new()
@@ -1229,8 +1271,10 @@ func test_scenery_keeps_off_the_landmarks() -> void:
 		check(not marks.is_empty(), "%s: no landmarks to keep off" % id)
 		var on := 0
 		for p in t.props:
+			if Track.LANDMARKS[t.data.theme].has(p.kind):
+				continue
 			for mark in marks:
-				if p.pos.distance_to(mark.pos) < float(mark.reach):
+				if p.pos.distance_to(mark.pos) < _prop_reach(mark):
 					on += 1
 		check(on == 0, "%s: %d props stand on a landmark" % [id, on])
 		t.free()

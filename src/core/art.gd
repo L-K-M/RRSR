@@ -10,7 +10,15 @@ const PROP_SIZE := {"tree": 40, "pine": 34, "palm": 42, "cactus": 22, "bush": 20
 	"loungers": 18, "beachhut": 30, "gazebo": 24, "transporter": 64, "toilets": 22, "crates": 16, "container": 40,
 	"boat": 30, "pallets": 16, "tanker": 40, "watertank": 28, "marshal": 16, "barn": 60, "cabin": 44,
 	"toadstool": 30, "crystals": 26, "lavarock": 26, "fumarole": 30, "lander": 30, "dish": 34, "cogs": 36,
-	"pipes": 40, "fallentree": 56, "snowrock": 30, "blocks": 32, "teacup": 34}
+	"pipes": 40, "fallentree": 56, "snowrock": 30, "blocks": 32, "teacup": 34,
+	# Landmarks (Track.LANDMARKS), drawn at the size their sprites are made at, in the scale of their world: a plate
+	# on the kitchen counter is bigger than a castle keep, and the church in the miniature garden smaller than a shed.
+	"crag": 120, "chapel": 80, "temple": 84, "fountain": 52, "lavapool": 120, "vent": 80, "spires": 56,
+	"keep": 100, "ruin": 64, "tower": 48, "greattree": 120, "stones": 96, "fairyring": 84, "stumphouse": 64,
+	"board": 260, "plate": 220, "toaster": 200, "fruitbowl": 200, "blockcastle": 240, "ball": 110, "ringtower": 100,
+	"top": 80, "church": 44, "windmill": 40, "geartrain": 120, "clockface": 110, "boiler": 80, "spire": 72,
+	"weatherstation": 52, "skypad": 100, "beacon": 48, "habitat": 100, "solar": 80, "cloudisle": 225,
+	"cloudisle_small": 150}
 
 static var _cache := {}
 static var _paint_shader: Shader
