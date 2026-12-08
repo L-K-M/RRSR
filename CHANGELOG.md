@@ -32,7 +32,9 @@
   plan for track features.
 - `scripts/build.sh` finds Godot outside PATH (`GODOT_BIN`, `/Applications/Godot*.app`)
   and `--install android` (or `--install` with `ANDROID_SERIAL` set) installs the
-  debug APK on a phone with adb.
+  debug APK on a phone with adb. When it cannot choose a device it names the
+  attached ones: several ready devices or an unknown `ANDROID_SERIAL` are listed
+  with their models, and the command to rerun with `ANDROID_SERIAL` is printed.
 
 ## 0.1.0
 
