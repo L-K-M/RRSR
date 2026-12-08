@@ -1448,25 +1448,29 @@ func test_cars_run_wide_inside_the_walls() -> void:
 	check(ruts > 0, "no car ran wide anywhere")
 
 
-## The animals on the ground keep to their own land, clear of the road and its walls, the water, the railways and
-## the scenery, never on its sprite as it stands on the ground, even running from a car: one visits each patch in
-## turn for half a minute. What flutters near the ground keeps out of the scenery that stands taller than it flies.
+## The animals and the people on the ground, and the flags' poles, keep to their own land, clear of the road and its
+## walls (as planned and as drawn, which strays from the plan), the water, the railways and the scenery, even
+## running from a car: one visits each patch in turn for half a minute. None stands on the scenery's sprite as it stands on the ground, nor does any pixel of its own sprite lie
+## on it (looked at every second). What flutters near the ground keeps out of the scenery that stands taller than
+## it flies, wings and all.
 func test_animals_keep_to_their_land() -> void:
 	var car := Node2D.new()
 	add_child(car)
 	var sprites := {}
+	var frames := {}
 	for id in Catalog.all_tracks():
 		var t := Track.new()
 		t.build(Track.load_file(id))
 		t.cars = [car]
-		var patches: Array = t.life._groups.filter(func(g) -> bool: return g.how in [Life.How.HERD, Life.How.ROAM,
-			Life.How.TRAIL])
+		var patches: Array = t.life._groups.filter(func(g) -> bool: return not g.how in [Life.How.FLOCK,
+			Life.How.SOAR, Life.How.FLUTTER])
 		var flutters: Array = t.life._groups.filter(func(g) -> bool: return g.how == Life.How.FLUTTER)
 		var near := {}   # group -> the scenery it could reach
 		for g in patches + flutters:
 			near[g] = t.props.filter(func(prop: Dictionary) -> bool: return g.centre.distance_to(prop.pos) \
 				< g.reach * 1.5 + _prop_reach(prop) + 10.0)
 		var bad := 0
+		var partly := 0
 		var flown := 0
 		for k in 300:
 			if not patches.is_empty():
@@ -1474,20 +1478,64 @@ func test_animals_keep_to_their_land() -> void:
 			t.life.advance(0.1)
 			for g in patches:
 				for a in g.agents:
-					if t.inside_walls(a.pos, -t.wall_width() / 2.0) or t.on_water(a.pos, 1.0) or t.on_railway(a.pos, 1.0):
+					if t.inside_walls(a.pos, -t.wall_width() / 2.0) or t.on_water(a.pos, 1.0) or t.on_railway(a.pos, 1.0) \
+							or _drawn_wall_distance(t, a.pos, t.wall_width()) < t.wall_width() / 2.0:
 						bad += 1
 					for prop: Dictionary in near[g]:
 						if _on_sprite(prop, a.pos, sprites):
 							bad += 1
+						elif k % 10 == 0 and _overlaps(g, a, prop, sprites, frames):
+							partly += 1
 			for g in flutters:
 				for a in g.agents:
 					for prop: Dictionary in near[g]:
-						if prop.height > g.height and _on_sprite(prop, a.pos, sprites):
+						if prop.height > g.height and (_on_sprite(prop, a.pos, sprites) \
+								or k % 10 == 0 and _overlaps(g, a, prop, sprites, frames)):
 							flown += 1
-		check(bad == 0, "%s: %d times an animal stood on the road, the water, a railway or the scenery" % [id, bad])
+		check(bad == 0, "%s: %d times an animal or a person stood on the road, the water, a railway or the scenery" \
+			% [id, bad])
+		check(partly == 0, "%s: %d times an animal or a person stood partly on the scenery" % [id, partly])
 		check(flown == 0, "%s: %d times something flew into scenery standing taller than it flies" % [id, flown])
 		t.free()
 	car.free()
+
+
+## How far `p` lies from the centre line of the nearest wall as drawn (Track._wall_segments), looking `reach` about
+## it; INF if no wall is that near.
+func _drawn_wall_distance(t: Track, p: Vector2, reach: float) -> float:
+	var best := INF
+	var cell := Track.WALL_GRID_CELL
+	for cx in range(floori((p.x - reach) / cell), floori((p.x + reach) / cell) + 1):
+		for cy in range(floori((p.y - reach) / cell), floori((p.y + reach) / cell) + 1):
+			for idx: int in t._wall_cells.get(Vector2i(cx, cy), []):
+				var on := Geometry2D.get_closest_point_to_segment(p, t._wall_segments[idx], t._wall_segments[idx + 1])
+				best = minf(best, p.distance_to(on))
+	return best
+
+
+## Whether any pixel of a life agent's sprite, as drawn (Life._sprite), lies on a piece of scenery's sprite as it
+## stands on the ground. `frames` keeps each frame's pixels.
+func _overlaps(g, a, prop: Dictionary, sprites: Dictionary, frames: Dictionary) -> bool:
+	if a.pos.distance_to(prop.pos) > _prop_reach(prop) + 30.0:
+		return false
+	var key := "%s/%d/%d" % [g.e.sheet, a.col, a.frame]
+	if not frames.has(key):
+		var img: Image = g.texture.get_image()
+		if img.is_compressed():
+			img.decompress()
+		var cell: Rect2 = g.cells[a.col * SheetQuads.GRID.y + a.frame]
+		var corner: Vector2 = g.pivot if g.pivot.is_finite() else -cell.size * 0.5
+		var pixels := PackedVector2Array()
+		for y in int(cell.size.y):
+			for x in int(cell.size.x):
+				if img.get_pixel(int(cell.position.x) + x, int(cell.position.y) + y).a > 0.5:
+					pixels.append(corner + Vector2(x + 0.5, y + 0.5))
+		frames[key] = pixels
+	var turn: float = a.dir.angle() + PI / 2.0
+	for px: Vector2 in frames[key]:
+		if _on_sprite(prop, a.pos + px.rotated(turn), sprites):
+			return true
+	return false
 
 
 ## Whether `p` lies on a piece of scenery's sprite as it stands on the ground (Track._place_prop): on a pixel of it
@@ -1534,21 +1582,60 @@ func test_birds_fly_among_the_scenery() -> void:
 
 
 ## Each world has the life that belongs to it (Life.LIFE): every kind listed, but those that keep to scenery the
-## track does not have (hens with no farm). The moon and the neon skyway have none.
+## track does not have (hens with no farm). Where people come to watch (Life.PEOPLED) they are there too
+## (Life.PEOPLE): a crowd and two of the world's flags at the start, a marshal at every marshal post, photographers
+## and more crowds at the sharp bends, and the teams in the paddock, as far as the track has those, nobody standing
+## on anybody else. The moon and the neon skyway have none.
 func test_each_world_has_its_life() -> void:
+	var peopled := 0
 	for id in Catalog.all_tracks():
 		var t := Track.new()
 		t.build(Track.load_file(id))
-		var listed: Array = Life.LIFE.get(t.data.get("theme", ""), Life.LIFE.get(t.ground_look.surface, []))
+		var theme: String = t.data.get("theme", "")
+		var world: String = theme if Life.LIFE.has(theme) else t.ground_look.surface
+		var listed: Array = Life.LIFE.get(world, []).duplicate()
+		if world in Life.PEOPLED:
+			listed.append_array(Life.PEOPLE)
+			peopled += 1
 		var kinds := t.life.kinds()
 		for e: Dictionary in listed:
-			var near: Array = e.get("near", [])
+			var near: Array = [e.each] if e.has("each") else e.get("near", [])
 			var can := near.is_empty() or t.props.any(func(p: Dictionary) -> bool: return p.kind in near)
-			var key := "%s/%d" % [e.sheet, e.col]
+			if e.get("where", "") == "bends":
+				can = can and not t.life._bends.is_empty()
+			var col: int = Life._start_flag(theme, world) if e.sheet == "life_flags" and e.get("where", "") == "start" \
+				else e.col
+			var key := "%s/%d" % [e.sheet, col]
 			check(kinds.has(key) == can, "%s: %d groups of %s" % [id, int(kinds.get(key, 0)), key])
+		if world in Life.PEOPLED:
+			var posts := t.props.filter(func(p: Dictionary) -> bool: return p.kind == "marshal").size()
+			var marshals := t.life._groups.filter(func(g) -> bool: return g.how == Life.How.POST and g.e.col == 1).size()
+			check(marshals == posts, "%s: %d marshals for %d marshal posts" % [id, marshals, posts])
+			var flags := t.life._groups.filter(func(g) -> bool: return g.how == Life.How.FLAG \
+				and g.e.get("where", "") == "start").size()
+			check(flags == 2, "%s: %d flags at the start" % [id, flags])
+			var crowds := t.life._groups.filter(func(g) -> bool: return g.how == Life.How.CROWD \
+				and g.e.where == "start").size()
+			check(crowds == 2, "%s: %d crowds at the start" % [id, crowds])
+			var people := PackedVector2Array()
+			for g in t.life._groups:
+				if g.how in [Life.How.CROWD, Life.How.POST, Life.How.FLAG]:
+					for a in g.agents:
+						people.append(a.pos)
+			var close := 0
+			for i in people.size():
+				for j in range(i + 1, people.size()):
+					if people[i].distance_to(people[j]) < Life.PERSON_GAP * 0.75:
+						close += 1
+			check(close == 0, "%s: %d times two people (or flags) stand on each other" % [id, close])
+		if not world in Life.PEOPLED:
+			for key: String in kinds:
+				check(not key.begins_with("life_people") and not key.begins_with("life_crew") \
+					and not key.begins_with("life_flags"), "%s: %s where nobody comes to watch" % [id, key])
 		if id in ["lunar_loop", "neon_skyway"]:
 			check(kinds.is_empty(), "%s: life where there is none" % id)
 		t.free()
+	check(peopled > 0, "nobody comes to watch anywhere")
 
 
 ## A track's life is laid the same each time, and moves the same, on its own random stream.
@@ -1587,6 +1674,52 @@ func test_animals_take_fright_at_a_car() -> void:
 		t.life.advance(0.1)
 	check(sheep.fear <= 0.0, "a sheep keeps running with no car near")
 	car.free()
+	t.free()
+
+
+## The crowd by the start cheers a car coming past and settles once it has gone; a marshal waves the flag at a car
+## near the post and stands still when none is.
+func test_the_crowd_cheers_the_cars() -> void:
+	var t := Track.new()
+	t.build(Track.load_file("greenfield"))
+	var car := Node2D.new()
+	add_child(car)
+	t.cars = [car]
+	car.global_position = Vector2(1e6, 1e6)
+	var crowd = t.life._groups.filter(func(g) -> bool: return g.how == Life.How.CROWD and g.e.where == "start")[0]
+	var marshal = t.life._groups.filter(func(g) -> bool: return g.how == Life.How.POST and g.e.col == 1)[0].agents[0]
+	for k in 30:
+		t.life.advance(0.1)
+	var still: int = crowd.agents.filter(func(a) -> bool: return a.frame == 0).size()
+	check(still * 4 >= crowd.agents.size() * 3, "%d of %d spectators cheer with no car near" \
+		% [crowd.agents.size() - still, crowd.agents.size()])
+	check(marshal.frame == 0, "a marshal waves the flag with no car near")
+	car.global_position = crowd.centre
+	var moved := {}
+	for k in 10:
+		t.life.advance(0.1)
+		for a in crowd.agents:
+			if a.frame != 0:
+				moved[a] = true
+	check(moved.size() == crowd.agents.size(), "%d of %d spectators do not cheer a car going past them" \
+		% [crowd.agents.size() - moved.size(), crowd.agents.size()])
+	car.global_position = marshal.pos + Vector2(20.0, 0.0)
+	t.life.advance(0.1)
+	check(marshal.frame != 0, "a marshal does not wave the flag at a car beside the post")
+	car.free()
+	t.free()
+
+
+## A marshal stands beside the post, never on the road. A post on the road's centre line has no side to stand
+## behind, and gets no marshal rather than a search for that side that never ends.
+func test_a_post_on_the_road_gets_no_marshal() -> void:
+	var t := Track.new()
+	t.build(Track.load_file("greenfield"))
+	var post: Dictionary = t.props.filter(func(p: Dictionary) -> bool: return p.kind == "marshal")[0].duplicate()
+	post.pos = t.point_at(t.offset_of(post.pos))
+	check(post.pos == t.point_at(t.offset_of(post.pos)), "the post is not on the centre line")
+	var g = t.life._groups.filter(func(g) -> bool: return g.how == Life.How.POST and g.e.col == 1)[0]
+	check(not t.life._post(g, post).is_finite(), "a marshal stands on the road")
 	t.free()
 
 

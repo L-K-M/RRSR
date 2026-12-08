@@ -1429,5 +1429,29 @@
    0.65
   ],
   "out": "assets/sprites/life_crawlers.png"
+ },
+ "life_people": {
+  "src": "art/raw/life1/people.png",
+  "kind": "sheet",
+  "cell": 8,
+  "colours": 24,
+  "frames": true,
+  "out": "assets/sprites/life_people.png"
+ },
+ "life_crew": {
+  "src": "art/raw/life1/crew.png",
+  "kind": "sheet",
+  "cell": 8,
+  "colours": 24,
+  "frames": true,
+  "out": "assets/sprites/life_crew.png"
+ },
+ "life_flags": {
+  "src": "art/raw/life1/flags.png",
+  "kind": "sheet",
+  "cell": 14,
+  "colours": 24,
+  "frames": true,
+  "out": "assets/sprites/life_flags.png"
  }
 }
