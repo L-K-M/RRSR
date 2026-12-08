@@ -96,6 +96,20 @@ def match_mean(img: Image.Image, ref: Image.Image, share: float) -> Image.Image:
     return Image.fromarray(a.clip(0, 255).astype(np.uint8), "RGBA")
 
 
+def match_spread(img: Image.Image, ref: Image.Image, share: float) -> Image.Image:
+    """Scale each pixel's difference from the image's mean colour so the spread of its brightness (standard
+    deviation) moves `share` of the way to `ref`'s (opaque pixels only)."""
+    a = np.array(img.convert("RGBA")).astype(np.float32)
+    r = np.array(ref.convert("RGBA")).astype(np.float32)
+    opaque = a[a[:, :, 3] > 0][:, :3]
+    mean = opaque.mean(axis=0)
+    own = opaque.mean(axis=1).std()
+    want = r[r[:, :, 3] > 0][:, :3].mean(axis=1).std()
+    gain = (want / max(own, 1e-3)) ** share
+    a[:, :, :3] = mean + (a[:, :, :3] - mean) * gain
+    return Image.fromarray(a.clip(0, 255).astype(np.uint8), "RGBA")
+
+
 def sheet(img: Image.Image, entry: dict) -> Image.Image:
     cols, rows = entry.get("grid", [4, 3])
     cw = img.width / cols
@@ -139,7 +153,10 @@ def process(entry: dict) -> Image.Image:
         img = src.convert("RGBA").crop(((src.width - s) // 2, (src.height - s) // 2, (src.width + s) // 2, (src.height + s) // 2))
         img = box_down(img, (entry["size"], entry["size"]))
         if "match" in entry:
-            img = match_mean(img, process(load_manifest()[entry["match"]["tile"]]), entry["match"]["share"])
+            ref = process(load_manifest()[entry["match"]["tile"]])
+            img = match_mean(img, ref, entry["match"]["share"])
+            if "spread" in entry["match"]:
+                img = match_spread(img, ref, entry["match"]["spread"])
         return reduce_colours(seamless(img, "xy"), colours)
     if kind == "sheet":
         return sheet(src.convert("RGBA"), entry)
