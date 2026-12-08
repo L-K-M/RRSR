@@ -3,13 +3,14 @@ extends Node2D
 ## What lives round the track, and moves: herds grazing on the land, small animals about it, ants in lines across
 ## the kitchen counter and the garden, birds crossing the sky or circling high over the desert, and butterflies,
 ## bees, flies and fairies fluttering near the ground. Each world has its own (LIFE). Laid once with the track from
-## a random stream seeded by the track, so a track always has the same; it then moves on a stream of its own, only
-## near the camera, and not at all when the race shows no effects (headless tests). Only the look: nothing alive
-## touches the race.
+## a random stream seeded by the track, so a track always has the same; it then moves on a stream of its own, near
+## the camera but for the birds in the sky, and not at all when the race shows no effects (headless tests). Only the
+## look: nothing alive touches the race.
 ##
 ## An animal on the ground keeps to its own patch of land, clear of the road and its walls, the water, the railways
 ## and the scenery, and takes fright at a car that comes close. What flies is drawn at its height in the Elevation
-## levels, so it leans as the scenery does, and its shadow falls on the ground below.
+## levels, so it leans as the scenery does and what stands taller hides it, and its shadow falls on the ground
+## below. What flutters near the ground flies over the lower scenery and keeps out of the taller.
 
 ## How a kind lives: grazing in a herd on a patch of land; about the land alone or a few together, still for a
 ## while and then on the move; in a line to and fro (ants); crossing the sky in a flock; circling high up on a
@@ -20,8 +21,12 @@ const LIFE_UNIT := 1000.0        ## pixels of road an entry's amount is given pe
 const BAND := 240.0              ## how far beyond the walls a patch of land may lie, in view of the road
 const KEEP_OFF := 6.0            ## the least gap between a patch and the walls, the water or a railway
 const TRIES := 30                ## spots tried for each group
-const SEE := 900.0               ## only what is this near the camera moves, but for what crosses the sky: about
-                                 ## half the view's diagonal at the race camera's farthest zoom, on a wide screen
+const SEE := 900.0               ## only what is this near the camera moves, but for the birds in the sky, which
+                                 ## cross it or drift with it: about half the view's diagonal at the race camera's
+                                 ## farthest zoom, on a wide screen
+const SCENERY_GAP := 0.3         ## an animal keeps this share of its sprite's longer side clear of the scenery
+const FLUTTER_GAP := 6.0         ## what flutters keeps this far from scenery that stands taller than it flies
+const FLUTTER_LEAST := 10.0      ## its smallest loops, out from its spot; where there is less room it is not
 const FLEE := 60.0               ## a car this near frightens an animal on the ground
 const FLEE_TIME := Vector2(1.0, 2.2)   ## how long it runs, in seconds: shortest and longest
 const FLEE_SPEED := 4.0          ## how many times faster than it walks it runs
@@ -243,7 +248,8 @@ func _lay(e: Dictionary) -> _Group:
 			if not g.centre.is_finite():
 				return null
 			g.height = e.height
-			g.props = _props_near(g.centre, g.reach)
+			g.clear = maxf(cell.x, cell.y) * SCENERY_GAP
+			g.props = _props_near(g.centre, g.reach + g.clear + 1.0)
 			for k in count:
 				var a := _Agent.new()
 				a.pos = _free_spot(g)
@@ -265,9 +271,11 @@ func _lay(e: Dictionary) -> _Group:
 		How.FLOCK, How.SOAR, How.FLUTTER:
 			g.height = roundf(_rng.randf_range(e.height[0], e.height[1]))
 			if g.how == How.FLUTTER:
-				g.centre = _patch(e, g.reach)
+				g.centre = _patch(e, g.reach, g.height)
 				if not g.centre.is_finite():
 					return null
+				# Its loops reach `reach` across and along from its spot: smaller where taller scenery stands near.
+				g.reach = minf(g.reach, (_headroom(g.centre, g.height) - FLUTTER_GAP) / sqrt(2.0))
 			else:
 				var b := _track.bounds
 				g.centre = b.position + b.size * Vector2(_rng.randf(), _rng.randf())
@@ -290,8 +298,9 @@ func _lay(e: Dictionary) -> _Group:
 			var layer := _Layer.new()
 			layer.life = self
 			layer.groups.append(g)
-			if g.how != How.FLUTTER:
-				# Birds fly higher than the bridge decks and the cars on them.
+			if g.how != How.FLUTTER and not _track.bridges.is_empty():
+				# Birds fly higher than a bridge's deck and the cars on it, which draw over every level of the
+				# scenery: where there is one, birds draw over it all.
 				layer.z_index = Track.DECK_Z + 2 - Elevation.OVER_CARS_Z
 			_track.elevation.level(g.height).add_child(layer)
 			_layers.append(layer)
@@ -317,9 +326,9 @@ func _flock_place(others: Array[_Agent], count: int) -> Vector2:
 
 
 ## A spot for a patch of land `reach` across: in view of the road and clear (_clear), and off the scenery and the
-## other patches; round the scenery the entry names, or at the water's edge if it keeps to the shore. INF if there
-## is none.
-func _patch(e: Dictionary, reach: float) -> Vector2:
+## other patches; round the scenery the entry names, or at the water's edge if it keeps to the shore. For what
+## flies at `flight`, room for its smallest loops among the scenery standing taller. INF if there is none.
+func _patch(e: Dictionary, reach: float, flight := INF) -> Vector2:
 	var near: Array = e.get("near", [])
 	var by: Array[Dictionary] = []
 	for prop in _track.props:
@@ -338,6 +347,8 @@ func _patch(e: Dictionary, reach: float) -> Vector2:
 			var side := 1.0 if _rng.randf() < 0.5 else -1.0
 			p = _track.point_at(o) + _track.right_at(o) * side * (_far + KEEP_OFF + reach + _rng.randf() * BAND)
 		if not _clear(p, reach) or (shore and not _track.on_water(p, reach + 30.0)) or _taken(p, reach):
+			continue
+		if flight < INF and _headroom(p, flight) < FLUTTER_GAP + FLUTTER_LEAST * sqrt(2.0):
 			continue
 		return p
 	return Vector2.INF
@@ -358,23 +369,33 @@ func _taken(p: Vector2, reach: float) -> bool:
 		if g.how in [How.HERD, How.ROAM, How.TRAIL, How.FLUTTER] and p.distance_to(g.centre) < reach + g.reach + 8.0:
 			return true
 	for prop in _track.props:
-		if p.distance_to(prop.pos) < float(prop.size) * 0.5 + 4.0:
+		if _track.prop_gap(prop, p) < 4.0:
 			return true
 	return false
 
 
-## The scenery standing on a patch, which its animals keep out of.
+## The scenery whose footprint comes within `reach` of `p`.
 func _props_near(p: Vector2, reach: float) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for prop in _track.props:
-		if p.distance_to(prop.pos) < reach + float(prop.size) * 0.5 + 4.0:
+		if _track.prop_gap(prop, p) < reach:
 			out.append(prop)
 	return out
 
 
+## How far from `p` the nearest scenery that stands taller than `height` is: INF if there is none.
+func _headroom(p: Vector2, height: float) -> float:
+	var room := INF
+	for prop in _track.props:
+		if prop.height > height:
+			room = minf(room, _track.prop_gap(prop, p))
+	return room
+
+
+## Whether an animal of the group at `p` would stand in the scenery on its patch, or nearer it than its clearance.
 func _in_scenery(g: _Group, p: Vector2) -> bool:
 	for prop in g.props:
-		if p.distance_to(prop.pos) < float(prop.size) * 0.5 + 2.0:
+		if _track.prop_gap(prop, p) < g.clear:
 			return true
 	return false
 
@@ -416,7 +437,7 @@ func _trail(g: _Group) -> bool:
 
 func _in_props(p: Vector2) -> bool:
 	for prop in _track.props:
-		if p.distance_to(prop.pos) < float(prop.size) * 0.5 + 3.0:
+		if _track.prop_gap(prop, p) < 3.0:
 			return true
 	return false
 
@@ -594,6 +615,7 @@ class _Group:
 	var speed := 0.0
 	var agents: Array[_Agent] = []
 	var props: Array[Dictionary] = []   ## the scenery on its patch
+	var clear := 0.0                    ## how far an animal keeps from that scenery
 	var path := PackedVector2Array()    ## an ants' trail
 	var length := 0.0                   ## of the trail
 	var heading := Vector2.RIGHT        ## where a flock is going, or a rising current drifting

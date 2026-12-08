@@ -1449,30 +1449,88 @@ func test_cars_run_wide_inside_the_walls() -> void:
 
 
 ## The animals on the ground keep to their own land, clear of the road and its walls, the water, the railways and
-## the scenery, even running from a car: one visits each patch in turn for half a minute.
+## the scenery, never on its sprite as it stands on the ground, even running from a car: one visits each patch in
+## turn for half a minute. What flutters near the ground keeps out of the scenery that stands taller than it flies.
 func test_animals_keep_to_their_land() -> void:
 	var car := Node2D.new()
 	add_child(car)
+	var sprites := {}
 	for id in Catalog.all_tracks():
 		var t := Track.new()
 		t.build(Track.load_file(id))
 		t.cars = [car]
-		var patches: Array = t.life._groups.filter(func(g) -> bool: return g.how != Life.How.FLOCK \
-			and g.how != Life.How.SOAR and g.how != Life.How.FLUTTER)
+		var patches: Array = t.life._groups.filter(func(g) -> bool: return g.how in [Life.How.HERD, Life.How.ROAM,
+			Life.How.TRAIL])
+		var flutters: Array = t.life._groups.filter(func(g) -> bool: return g.how == Life.How.FLUTTER)
+		var near := {}   # group -> the scenery it could reach
+		for g in patches + flutters:
+			near[g] = t.props.filter(func(prop: Dictionary) -> bool: return g.centre.distance_to(prop.pos) \
+				< g.reach * 1.5 + _prop_reach(prop) + 10.0)
 		var bad := 0
+		var flown := 0
 		for k in 300:
 			if not patches.is_empty():
 				car.global_position = patches[k % patches.size()].centre + Vector2(10.0, 0.0)
 			t.life.advance(0.1)
-			for p in t.life.on_ground():
-				if t.inside_walls(p, -t.wall_width() / 2.0) or t.on_water(p, 1.0) or t.on_railway(p, 1.0):
-					bad += 1
-				for prop: Dictionary in t.props:
-					if p.distance_to(prop.pos) < float(prop.size) * 0.5:
+			for g in patches:
+				for a in g.agents:
+					if t.inside_walls(a.pos, -t.wall_width() / 2.0) or t.on_water(a.pos, 1.0) or t.on_railway(a.pos, 1.0):
 						bad += 1
+					for prop: Dictionary in near[g]:
+						if _on_sprite(prop, a.pos, sprites):
+							bad += 1
+			for g in flutters:
+				for a in g.agents:
+					for prop: Dictionary in near[g]:
+						if prop.height > g.height and _on_sprite(prop, a.pos, sprites):
+							flown += 1
 		check(bad == 0, "%s: %d times an animal stood on the road, the water, a railway or the scenery" % [id, bad])
+		check(flown == 0, "%s: %d times something flew into scenery standing taller than it flies" % [id, flown])
 		t.free()
 	car.free()
+
+
+## Whether `p` lies on a piece of scenery's sprite as it stands on the ground (Track._place_prop): on a pixel of it
+## that is not see-through. `sprites` keeps each kind's image.
+func _on_sprite(prop: Dictionary, p: Vector2, sprites: Dictionary) -> bool:
+	if not sprites.has(prop.kind):
+		var img := Art.tex(prop.kind).get_image()
+		if img.is_compressed():
+			img.decompress()
+		sprites[prop.kind] = img
+	var img: Image = sprites[prop.kind]
+	var k: float = prop.size / maxf(img.get_width(), img.get_height())
+	var at: Vector2 = (p - prop.pos).rotated(-prop.turn) / k + Vector2(img.get_size()) * 0.5
+	if at.x < 0.0 or at.y < 0.0 or at.x >= img.get_width() or at.y >= img.get_height():
+		return false
+	return img.get_pixelv(Vector2i(at.floor())).a > 0.5
+
+
+## Birds draw at their height among the scenery's levels, hidden by what stands taller (the enchanted wood's great
+## trees over its bats); where a bridge carries the road, over all of it, as they fly higher than its deck and the
+## cars on it.
+func test_birds_fly_among_the_scenery() -> void:
+	for id in ["enchanted_wood", "pretzel_flyover"]:
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var birds: Array = t.life._layers.filter(func(layer) -> bool: return layer.groups.size() == 1 \
+			and layer.groups[0].how in [Life.How.FLOCK, Life.How.SOAR])
+		check(not birds.is_empty(), "%s: no birds" % id)
+		for layer in birds:
+			var height: float = layer.groups[0].height
+			if not t.bridges.is_empty():
+				check(_z_index(layer) > Track.DECK_Z + 1, "%s: birds drawn under the cars on its bridge" % id)
+				continue
+			var taller := 0
+			for level: Node2D in t.elevation.get_children():
+				var h: float = level.get_meta("height")
+				if h == height:
+					continue
+				taller += 1 if h > height else 0
+				check(_draws_over(layer, level) == (h < height), "%s: birds at %.0f drawn %s the scenery at %.0f" \
+					% [id, height, "under" if h < height else "over", h])
+			check(taller > 0, "%s: no scenery stands taller than its birds at %.0f" % [id, height])
+		t.free()
 
 
 ## Each world has the life that belongs to it (Life.LIFE): every kind listed, but those that keep to scenery the

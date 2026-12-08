@@ -2628,6 +2628,16 @@ func _footing(kind: String, size: float) -> float:
 	return size * FOOT
 
 
+## How far `p` lies outside a prop's footprint (props), negative inside it: its sprite's box, turned with it, when
+## it stands up as a box (PROP_SHAPES), else a disc as wide as its sprite.
+func prop_gap(prop: Dictionary, p: Vector2) -> float:
+	var d: Vector2 = p - prop.pos
+	if PROP_SHAPES.get(prop.kind, [""])[0] != "box":
+		return d.length() - float(prop.size) * 0.5
+	var out := d.rotated(-float(prop.turn)).abs() - _box_half(prop.kind, prop.size)
+	return out.max(Vector2.ZERO).length() + minf(maxf(out.x, out.y), 0.0)
+
+
 ## Half the sides of a prop's sprite drawn at `size`, which its longer side spans.
 func _box_half(kind: String, size: float) -> Vector2:
 	var tex: Texture2D = Art.tex(kind)
