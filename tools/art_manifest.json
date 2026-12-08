@@ -1359,5 +1359,75 @@
   "cell": 24,
   "colours": 16,
   "out": "assets/sprites/cover_roadwear.png"
+ },
+ "life_birds": {
+  "src": "art/raw/life1/birds.png",
+  "kind": "sheet",
+  "cell": 16,
+  "colours": 24,
+  "frames": true,
+  "sizes": [
+   0.65,
+   0.75,
+   1.0,
+   0.7
+  ],
+  "out": "assets/sprites/life_birds.png"
+ },
+ "life_flyers": {
+  "src": "art/raw/life1/flyers.png",
+  "kind": "sheet",
+  "cell": 24,
+  "colours": 24,
+  "frames": true,
+  "sizes": [
+   1.0,
+   0.55,
+   0.5,
+   0.55
+  ],
+  "out": "assets/sprites/life_flyers.png"
+ },
+ "life_grazers": {
+  "src": "art/raw/life1/grazers.png",
+  "kind": "sheet",
+  "cell": 20,
+  "colours": 24,
+  "frames": true,
+  "sizes": [
+   0.6,
+   0.95,
+   0.6,
+   0.75
+  ],
+  "out": "assets/sprites/life_grazers.png"
+ },
+ "life_critters": {
+  "src": "art/raw/life1/critters.png",
+  "kind": "sheet",
+  "cell": 10,
+  "colours": 24,
+  "frames": true,
+  "sizes": [
+   1.0,
+   1.0,
+   0.9,
+   1.0
+  ],
+  "out": "assets/sprites/life_critters.png"
+ },
+ "life_crawlers": {
+  "src": "art/raw/life1/crawlers.png",
+  "kind": "sheet",
+  "cell": 14,
+  "colours": 24,
+  "frames": true,
+  "sizes": [
+   0.65,
+   0.75,
+   1.0,
+   0.65
+  ],
+  "out": "assets/sprites/life_crawlers.png"
  }
 }
