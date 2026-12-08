@@ -25,6 +25,8 @@ func _ready() -> void:
 		cam.zoom = Vector2.ONE * minf(view.x / whole.size.x, view.y / whole.size.y)
 	add_child(cam)
 	cam.make_current()
+	# Scenery at a height leans away from the middle of the view, as in a race.
+	t.update_prop_depth(cam.position)
 	for i in 3:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw

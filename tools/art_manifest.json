@@ -785,16 +785,16 @@
  "snowbank": {
   "src": "art/raw/walls1/snowbank.png",
   "kind": "strip",
-  "width": 32,
-  "height": 8,
+  "width": 48,
+  "height": 12,
   "colours": 8,
   "out": "assets/tiles/snowbank.png"
  },
  "hedge": {
   "src": "art/raw/walls1/hedge.png",
   "kind": "strip",
-  "width": 32,
-  "height": 8,
+  "width": 48,
+  "height": 12,
   "colours": 8,
   "out": "assets/tiles/hedge.png"
  },
@@ -817,8 +817,8 @@
  "cloudbank": {
   "src": "art/raw/walls1/cloudbank.png",
   "kind": "strip",
-  "width": 32,
-  "height": 8,
+  "width": 48,
+  "height": 12,
   "colours": 8,
   "out": "assets/tiles/cloudbank.png"
  },

@@ -139,8 +139,10 @@ Some circuits add crosswinds or longer low-gravity jumps.
   snow road has neither, and the neon worlds light their edges. Walls are what the world would build: stone at
   the castle, a hedge in the enchanted wood, a snow bank in the Alps, basalt in hell, a riveted girder in the
   clockwork, cloud in the sky, sandbags on the beach, a ranch fence in the desert, a picket fence in the garden
-  and toy bricks on the table; each casts a shadow, as the scenery does. Such dressing reuses each surface's own
-  texture and tint, so the palettes and the pixel size stay as they are.
+  and toy bricks on the table. Each stands up as the scenery does, as tall as it would be (a tyre wall a metre, a
+  hedge two), and casts a shadow as long; a hedge, a snow bank and a cloud bank are thick and soft, and a car that
+  runs into one sinks into it a little. Such dressing reuses each surface's own texture and tint, so the palettes
+  and the pixel size stay as they are.
 - The ground varies as land does. Where a world has more than one kind of ground, its damp hollows grow one and its
   dry rises another: lush and dry grass, a clay pan and wind-scoured gravel in the desert, dune grass behind a
   beach, drifted crust and scree in the snow, old lava and ash in hell, the dark plains in the moon's basins. The
