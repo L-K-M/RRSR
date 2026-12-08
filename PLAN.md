@@ -37,7 +37,8 @@ specification, README.md covers controls and builds, and this file tracks the wo
   molehills to shells, embers, crumbs and moon craters; walls that stand up in perspective, as tall as they
   would be; the road's wear: mended patches and sealed cracks, rubber and oil, puddles, ice and stones on dirt and
   snow, and ruts where cars have run wide; and life on the land and in the sky: herds, small animals, ants,
-  insects and birds, which move and run from the cars. DESIGN.md (Look) states the rule.
+  insects and birds, which move and run from the cars; and people at the track: spectators who cheer the cars past,
+  marshals, photographers, the teams in the paddock and flags in the wind. DESIGN.md (Look) states the rule.
 - The 2026-12-05 notes below are historical and describe the earlier three-track build.
 
 ## Status (2026-12-05)

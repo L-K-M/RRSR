@@ -11,11 +11,16 @@ extends Node2D
 ## and the scenery, and takes fright at a car that comes close. What flies is drawn at its height in the Elevation
 ## levels, so it leans as the scenery does and what stands taller hides it, and its shadow falls on the ground
 ## below. What flutters near the ground flies over the lower scenery and keeps out of the taller.
+##
+## Where cars race on a real track there are people too (PEOPLE): spectators along the fence by the start and
+## outside the sharpest bends, who cheer the cars past; a marshal at each marshal post, waving a flag as they come;
+## photographers at the bends; mechanics and the teams about the paddock; and flags flying in the wind.
 
 ## How a kind lives: grazing in a herd on a patch of land; about the land alone or a few together, still for a
 ## while and then on the move; in a line to and fro (ants); crossing the sky in a flock; circling high up on a
-## rising current; or fluttering round a spot near the ground.
-enum How { HERD, ROAM, TRAIL, FLOCK, SOAR, FLUTTER }
+## rising current; fluttering round a spot near the ground; in a crowd along the fence; at a post by the road,
+## watching the cars; or, a flag, flying from its pole.
+enum How { HERD, ROAM, TRAIL, FLOCK, SOAR, FLUTTER, CROWD, POST, FLAG }
 
 const LIFE_UNIT := 1000.0        ## pixels of road an entry's amount is given per
 const BAND := 240.0              ## how far beyond the walls a patch of land may lie, in view of the road
@@ -41,6 +46,17 @@ const AWAY := Vector2(4.0, 25.0) ## how long a flock stays away, in seconds
 const WINGS := [0, 1, 2, 1]      ## a wing beat: up, level, down, level
 const SHADOW := Color(0.05, 0.04, 0.03, 0.26)   ## as the scenery's
 const SHADOW_FADE := 260.0       ## a flying thing's shadow fades out by this height
+const CHEER := 130.0             ## a car this near, beyond the road in front of them, sets a spectator cheering
+const CHEER_TIME := Vector2(0.8, 2.0)   ## how long a spectator cheers, in seconds: shortest and longest
+const IDLE_WAVE := 0.04          ## the chance a second that a spectator waves at nothing in particular
+const STAND_OFF := 4.0           ## between the outer edge of a wall and the people along it
+const PERSON_GAP := 6.0          ## between the people in a crowd
+const START_SPAN := 50.0         ## along the fence either side of the start line, where its crowd stands
+const BEND := 0.45               ## a bend turning this far (radians) over BEND_SPAN draws a crowd and photographers,
+                                 ## the sharpest first
+const BEND_SPAN := 120.0
+const POLE := 12.0               ## how high a flag flies
+const POLE_X := 2.0              ## from the left of a flag's cell to its pole
 
 ## Per world (by theme, or else by the surface its ground is drawn from), what lives there. Each sheet
 ## (assets/sprites/<sheet>.png) holds a kind in each column and its frames down the column (SheetQuads.GRID):
@@ -143,6 +159,35 @@ const LIFE := {
 	],
 }
 
+## Where cars race on a real track: who is about it (see the top), in every world where people would be. Each entry
+## is as in LIFE, with: col -1 for a crowd of every kind in the sheet (life_people: spectators in a red shirt, a
+## blue jacket, a yellow raincoat and a green shirt; arms down, waving, cheering; life_crew: a mechanic, a marshal
+## with a flag, a photographer and a team member with a clipboard; still, then two poses at work; life_flags: a
+## chequered flag, a team flag, a castle banner and a windsock, rippling); where, "start" for the start line or
+## "bends" for the outside of the sharpest bends; count, how many groups (instead of amount), on alternate sides
+## at the start; each, one group at every piece of that scenery; watch, how near a car comes, beyond the road in
+## front of them, before a marshal or a photographer gets to work.
+const PEOPLE := [
+	{"sheet": "life_people", "col": -1, "how": How.CROWD, "where": "start", "count": 2, "group": [10, 16],
+		"height": 5.0},
+	{"sheet": "life_people", "col": -1, "how": How.CROWD, "where": "bends", "amount": 0.5, "group": [5, 10],
+		"height": 5.0},
+	{"sheet": "life_crew", "col": 1, "how": How.POST, "each": "marshal", "height": 5.0, "watch": 120.0, "beat": 4.0},
+	{"sheet": "life_crew", "col": 2, "how": How.POST, "where": "bends", "amount": 0.3, "height": 5.0,
+		"watch": 150.0, "beat": 2.0},
+	{"sheet": "life_crew", "col": 0, "how": How.ROAM, "amount": 0.4, "group": [2, 4], "speed": 8.0, "height": 5.0,
+		"reach": 34.0, "still": [2.0, 8.0], "move": [1.0, 3.0], "near": ["transporter", "gazebo"]},
+	{"sheet": "life_crew", "col": 3, "how": How.ROAM, "amount": 0.3, "group": [1, 3], "speed": 9.0, "height": 5.0,
+		"reach": 40.0, "still": [2.0, 6.0], "move": [1.0, 3.0], "near": ["transporter", "gazebo"]},
+	{"sheet": "life_flags", "col": 0, "how": How.FLAG, "where": "start", "count": 2, "beat": 7.0},
+	{"sheet": "life_flags", "col": 1, "how": How.FLAG, "amount": 0.6, "reach": 4.0, "beat": 6.0,
+		"near": ["gazebo", "transporter"]},
+]
+## The worlds where people come to watch: those of real size with ground to stand on.
+const PEOPLED := ["grass", "fantasy", "alps", "sand", "beach", "harbor"]
+## A castle flies banners at its start instead of chequered flags, and a windsock stands by the sea.
+const FLAGS := {"castle": 2, "beach": 3, "harbor": 3}
+
 var active := true:              ## off when the race shows no effects (headless tests)
 	set(value):
 		active = value
@@ -157,6 +202,9 @@ var _ground: _Layer              ## what lives on the ground, and every shadow
 var _layers: Array[_Layer] = []
 var _far := 0.0                  ## the farthest a wall stands from the middle of its road
 var _time := 0.0
+var _wind := Vector2.RIGHT       ## where the flags fly
+var _bends: Array[Vector2] = []  ## the sharpest bends, sharpest first: (offset of the apex, side of the outside)
+var _bend_used := {}             ## how many groups of each kind stand at a bend so far: "sheet/col" -> count
 
 
 func build(track: Track) -> void:
@@ -171,13 +219,36 @@ func build(track: Track) -> void:
 	_ground.life = self
 	add_child(_ground)
 	_layers.append(_ground)
-	var listed: Array = LIFE.get(track.data.get("theme", ""), LIFE.get(track.ground_look.get("surface", ""), []))
+	var theme: String = track.data.get("theme", "")
+	var world: String = theme if LIFE.has(theme) else track.ground_look.get("surface", "")
+	var listed: Array = LIFE.get(world, []).duplicate()
+	if world in PEOPLED:
+		_wind = Vector2.from_angle(_rng.randf() * TAU)
+		_bends = _sharp_bends()
+		for e: Dictionary in PEOPLE:
+			if e.sheet == "life_flags" and e.get("where", "") == "start":
+				e = e.duplicate()
+				e.col = _start_flag(theme, world)
+			listed.append(e)
 	for e: Dictionary in listed:
-		var groups := maxi(1, roundi(float(e.amount) * track.length / LIFE_UNIT))
+		if e.has("each"):
+			for prop in track.props:
+				if prop.kind == e.each:
+					var g := _lay(e, prop)
+					if g != null:
+						_groups.append(g)
+			continue
+		var groups: int = e.count if e.has("count") else maxi(1, roundi(float(e.amount) * track.length / LIFE_UNIT))
 		for k in groups:
-			var g := _lay(e)
+			var g := _lay(e, {}, k)
 			if g != null:
 				_groups.append(g)
+
+
+## The kind of flag (its column in life_flags) flying at the start of a track of `theme` in `world`: chequered
+## flags, but for a castle's banners and a windsock by the sea (FLAGS).
+static func _start_flag(theme: String, world: String) -> int:
+	return FLAGS.get(theme, FLAGS.get(world, 0))
 
 
 func _process(dt: float) -> void:
@@ -205,15 +276,24 @@ func advance(dt: float) -> void:
 			How.FLUTTER:
 				if _in_view(g.centre, g.reach):
 					_flutter(g, dt)
+			How.CROWD:
+				if _in_view(g.centre, g.reach):
+					_cheer(g, dt, cars)
+			How.POST:
+				if _in_view(g.centre, g.reach):
+					_watch(g, cars)
+			How.FLAG:
+				if _in_view(g.centre, g.reach):
+					_ripple(g)
 	for layer in _layers:
 		layer.queue_redraw()
 
 
-## Where each animal on the ground is (tests).
+## Where each animal or person on the ground stands, and each flag's pole (tests).
 func on_ground() -> PackedVector2Array:
 	var out := PackedVector2Array()
 	for g in _groups:
-		if g.how in [How.HERD, How.ROAM, How.TRAIL]:
+		if not g.how in [How.FLOCK, How.SOAR, How.FLUTTER]:
 			for a in g.agents:
 				out.append(a.pos)
 	return out
@@ -228,18 +308,21 @@ func kinds() -> Dictionary:
 	return out
 
 
-## A group of the entry's kind, or null if there is no room for it.
-func _lay(e: Dictionary) -> _Group:
+## The entry's `index`th group of its kind (beside `by`, the scenery it stands at, for an entry laid at each), or
+## null if there is no room for it.
+func _lay(e: Dictionary, by: Dictionary = {}, index := 0) -> _Group:
 	var g := _Group.new()
 	g.e = e
 	g.how = e.how
 	g.texture = Art.tex(e.sheet)
 	var cell := g.texture.get_size() / Vector2(SheetQuads.GRID)
-	for row in SheetQuads.GRID.y:
-		g.cells.append(Rect2(Vector2(float(e.col), float(row)) * cell, cell))
-	g.speed = e.speed
+	for col in SheetQuads.GRID.x:
+		for row in SheetQuads.GRID.y:
+			g.cells.append(Rect2(Vector2(float(col), float(row)) * cell, cell))
+	g.speed = e.get("speed", 0.0)
 	g.reach = e.get("reach", 30.0)
-	var count := _rng.randi_range(e.group[0], e.group[1])
+	var size: Array = e.get("group", [1, 1])
+	var count := _rng.randi_range(size[0], size[1])
 	match g.how:
 		How.HERD, How.ROAM:
 			if _track.ground_look.get("texture") == null:
@@ -251,7 +334,7 @@ func _lay(e: Dictionary) -> _Group:
 			g.clear = maxf(cell.x, cell.y) * SCENERY_GAP
 			g.props = _props_near(g.centre, g.reach + g.clear + 1.0)
 			for k in count:
-				var a := _Agent.new()
+				var a := _agent(g)
 				a.pos = _free_spot(g)
 				a.dir = Vector2.from_angle(_rng.randf() * TAU)
 				a.timer = _rng.randf_range(0.0, e.still[1])
@@ -263,7 +346,7 @@ func _lay(e: Dictionary) -> _Group:
 				return null
 			g.height = e.height
 			for k in floori(g.length * 2.0 / ANT_GAP):
-				var a := _Agent.new()
+				var a := _agent(g)
 				a.walked = k * ANT_GAP + _rng.randf_range(-1.5, 1.5)
 				g.agents.append(a)
 			_march(g, 0.0)
@@ -282,7 +365,7 @@ func _lay(e: Dictionary) -> _Group:
 				g.heading = Vector2.from_angle(_rng.randf() * TAU)
 			var spin := 1.0 if _rng.randf() < 0.5 else -1.0   # birds on one rising current circle the same way
 			for k in count:
-				var a := _Agent.new()
+				var a := _agent(g)
 				a.phase = _rng.randf()
 				a.side = spin
 				match g.how:
@@ -311,7 +394,178 @@ func _lay(e: Dictionary) -> _Group:
 					_soar(g, 0.0)
 				How.FLUTTER:
 					_flutter(g, 0.0)
+		How.CROWD:
+			if not _crowd(g, count, index):
+				return null
+			_ground.groups.append(g)
+		How.POST:
+			var at := _post(g, by)
+			if not at.is_finite():
+				return null
+			var a := _agent(g)
+			a.pos = at
+			_face_road(a)
+			a.phase = _rng.randf()
+			g.agents.append(a)
+			g.centre = at
+			g.reach = 0.0
+			g.height = e.height
+			_ground.groups.append(g)
+		How.FLAG:
+			var at := _flag_spot(g, index)
+			if not at.is_finite():
+				return null
+			var a := _agent(g)
+			a.pos = at
+			a.dir = _wind.rotated(-PI / 2.0)   # the flag's cloth runs to the right of its cell
+			a.phase = _rng.randf()
+			g.agents.append(a)
+			g.centre = at
+			g.reach = 0.0
+			g.height = POLE
+			g.pivot = Vector2(-POLE_X, -cell.y * 0.5)
+			var layer := _Layer.new()
+			layer.life = self
+			layer.groups.append(g)
+			_track.elevation.level(POLE).add_child(layer)
+			_layers.append(layer)
+			_ripple(g)
 	return g
+
+
+## A new member of the group: of the entry's kind, or any kind in its sheet for a crowd.
+func _agent(g: _Group) -> _Agent:
+	var a := _Agent.new()
+	a.col = int(g.e.col) if int(g.e.col) >= 0 else _rng.randi() % SheetQuads.GRID.x
+	return a
+
+
+## The sharpest bends, sharpest first: the offset of each apex, and which side (lateral sign) is its outside.
+func _sharp_bends() -> Array[Vector2]:
+	var step := 30.0
+	var n := floori(_track.length / step)
+	var turns := PackedFloat32Array()
+	for i in n:
+		var o := i * step
+		turns.append(wrapf(_track.tangent_at(o + BEND_SPAN * 0.5).angle() - _track.tangent_at(o - BEND_SPAN * 0.5).angle(),
+			-PI, PI))
+	var found: Array[Vector2] = []
+	var sharpness := {}
+	for i in n:
+		var t := absf(turns[i])
+		if t >= BEND and t >= absf(turns[posmod(i - 1, n)]) and t > absf(turns[(i + 1) % n]):
+			var apex := Vector2(i * step, -signf(turns[i]))
+			found.append(apex)
+			sharpness[apex] = t
+	found.sort_custom(func(a: Vector2, b: Vector2) -> bool: return sharpness[a] > sharpness[b])
+	return found
+
+
+## The next sharp bend for a group of the entry's kind, one it has not stood at yet; Vector2.INF if none is left.
+func _next_bend(e: Dictionary) -> Vector2:
+	var key := "%s/%d" % [e.sheet, e.col]
+	var used: int = _bend_used.get(key, 0)
+	_bend_used[key] = used + 1
+	return _bends[used] if used < _bends.size() else Vector2.INF
+
+
+## Where a person may stand beside the road at offset `o` on `side`, `back` beyond the wall's outer edge.
+func _by_wall(o: float, side: float, back: float) -> Vector2:
+	var reach := _track.edge_reach(o, side) + _track.wall_width() * 0.5 + STAND_OFF + back
+	return _track.point_at(o) + _track.right_at(o) * side * reach
+
+
+## Whether a person can stand at `p`: beyond the walls of every stretch of road, off the water, the railways and the
+## scenery, and clear of the others.
+func _room_for(p: Vector2, others: Array[_Agent]) -> bool:
+	if _track.inside_walls(p, -(_track.wall_width() * 0.5 + 1.0)) or _track.on_water(p, 2.0) \
+			or _track.on_railway(p, 2.0) or _in_props(p):
+		return false
+	for a in others:
+		if a.pos.distance_to(p) < PERSON_GAP * 0.75:
+			return false
+	return true
+
+
+## Turns a person to face the road in front of them, and notes how far its middle is.
+func _face_road(a: _Agent) -> void:
+	var road := _track.point_at(_track.offset_of(a.pos))
+	a.dir = (road - a.pos).normalized()
+	a.road = a.pos.distance_to(road)
+
+
+## Spectators in a row or two along the fence, at the start line (the `index`th crowd there on alternate sides) or
+## outside a sharp bend; false if there is no room.
+func _crowd(g: _Group, count: int, index: int) -> bool:
+	var at := Vector2(_rng.randf_range(-START_SPAN, START_SPAN), 1.0 if index % 2 == 0 else -1.0)
+	if g.e.where == "bends":
+		at = _next_bend(g.e)
+		if not at.is_finite():
+			return false
+	var span := count * PERSON_GAP * 0.5
+	var o := at.x - span
+	while o < at.x + span:
+		var p := _by_wall(o, at.y, _rng.randf_range(0.0, 1.0) + (PERSON_GAP if _rng.randf() < 0.3 else 0.0))
+		if _room_for(p, g.agents):
+			var a := _agent(g)
+			a.pos = p
+			_face_road(a)
+			a.phase = _rng.randf()
+			a.side = 1.0 if _rng.randf() < 0.6 else -1.0   # cheers with both arms up, or waves one
+			g.agents.append(a)
+		o += PERSON_GAP * _rng.randf_range(0.7, 1.1)
+	if g.agents.size() < 2:
+		return false
+	g.centre = _track.point_at(at.x)
+	for a in g.agents:
+		g.reach = maxf(g.reach, a.pos.distance_to(g.centre))
+	g.height = g.e.height
+	return true
+
+
+## Where a marshal or a photographer stands: beside the marshal post `by`, or outside a sharp bend, a little back
+## from the wall. INF if there is no room.
+func _post(g: _Group, by: Dictionary) -> Vector2:
+	var none: Array[_Agent] = []
+	if not by.is_empty():
+		var o := _track.offset_of(by.pos)
+		var along := _track.tangent_at(o)
+		for k in [1.0, -1.0]:
+			var p: Vector2 = by.pos + along * k * (float(by.size) * 0.5 + PERSON_GAP)
+			if _room_for(p, none):
+				return p
+		return Vector2.INF
+	var at := _next_bend(g.e)
+	if not at.is_finite():
+		return Vector2.INF
+	for k in 6:
+		var p := _by_wall(at.x + _rng.randf_range(-30.0, 30.0), at.y, PERSON_GAP * 2.0)
+		if _room_for(p, none) and not _near_people(p):
+			return p
+	return Vector2.INF
+
+
+func _near_people(p: Vector2) -> bool:
+	for g in _groups:
+		if g.how == How.CROWD or g.how == How.POST:
+			for a in g.agents:
+				if a.pos.distance_to(p) < PERSON_GAP:
+					return true
+	return false
+
+
+## A flag's pole: behind the crowd beside the start line (the `index`th flag there on alternate sides), or by the
+## scenery the entry names. INF if there is no room.
+func _flag_spot(g: _Group, index: int) -> Vector2:
+	var none: Array[_Agent] = []
+	if g.e.get("where", "") == "start":
+		var side := 1.0 if index % 2 == 0 else -1.0
+		for k in 16:
+			var p := _by_wall(float(k) * 6.0 * (1.0 if k % 2 == 0 else -1.0), side, PERSON_GAP * 2.0)
+			if _room_for(p, none) and not _near_people(p):
+				return p
+		return Vector2.INF
+	return _patch(g.e, g.reach)
 
 
 ## A bird's place in a flock of `count`, FLOCK_GAP or more from the others where there is room.
@@ -341,7 +595,7 @@ func _patch(e: Dictionary, reach: float, flight := INF) -> Vector2:
 		var p: Vector2
 		if not by.is_empty():
 			var prop: Dictionary = by[_rng.randi() % by.size()]
-			p = prop.pos + Vector2.from_angle(_rng.randf() * TAU) * (float(prop.size) * 0.5 + reach * 0.7)
+			p = prop.pos + Vector2.from_angle(_rng.randf() * TAU) * (float(prop.size) * 0.5 + reach * 0.7 + 6.0)
 		else:
 			var o := _rng.randf() * _track.length
 			var side := 1.0 if _rng.randf() < 0.5 else -1.0
@@ -571,6 +825,44 @@ func _flutter(g: _Group, dt: float) -> void:
 		a.frame = WINGS[int(_time * beat + a.phase * 4.0) % WINGS.size()]
 
 
+## Spectators cheer a car coming by, each starting as it reaches them, and now and then one waves at nothing.
+func _cheer(g: _Group, dt: float, cars: PackedVector2Array) -> void:
+	var near := PackedVector2Array()
+	for c in cars:
+		if c.distance_to(g.centre) < g.reach + CHEER:
+			near.append(c)
+	for a in g.agents:
+		a.timer -= dt
+		for c in near:
+			if a.timer <= 0.0 and a.pos.distance_to(c) < a.road + CHEER:
+				a.timer = _anim.randf_range(CHEER_TIME.x, CHEER_TIME.y)
+		if a.timer <= 0.0 and _anim.randf() < IDLE_WAVE * dt:
+			a.timer = 1.0
+		if a.timer <= 0.0:
+			a.frame = 0
+		elif a.side > 0.0:
+			a.frame = 1 + int((_time + a.phase) * 3.0) % 2
+		else:
+			a.frame = int((_time + a.phase) * 3.0) % 2
+
+
+## A marshal waves the flag at a car coming by; a photographer takes its picture.
+func _watch(g: _Group, cars: PackedVector2Array) -> void:
+	var a := g.agents[0]
+	var watch: float = g.e.watch
+	var busy := false
+	for c in cars:
+		if c.distance_to(a.pos) < a.road + watch:
+			busy = true
+	a.frame = 1 + int((_time + a.phase) * float(g.e.beat)) % 2 if busy else 0
+
+
+## A flag ripples in the wind.
+func _ripple(g: _Group) -> void:
+	for a in g.agents:
+		a.frame = WINGS[int(_time * float(g.e.beat) + a.phase * 4.0) % WINGS.size()]
+
+
 func _in_view(p: Vector2, reach: float) -> bool:
 	return not camera.is_finite() or p.distance_to(camera) < SEE + reach
 
@@ -597,9 +889,10 @@ func _draw_layer(layer: _Layer) -> void:
 
 
 func _sprite(layer: _Layer, g: _Group, a: _Agent, at: Vector2, col: Color) -> void:
-	var src := g.cells[a.frame]
+	var src := g.cells[a.col * SheetQuads.GRID.y + a.frame]
 	layer.draw_set_transform(at, a.dir.angle() + PI / 2.0)
-	layer.draw_texture_rect_region(g.texture, Rect2(-src.size * 0.5, src.size), src, col)
+	var corner := g.pivot if g.pivot.is_finite() else -src.size * 0.5
+	layer.draw_texture_rect_region(g.texture, Rect2(corner, src.size), src, col)
 
 
 ## One group of one kind: a herd, a few small animals, a trail of ants, a flock, a few birds circling or a few
@@ -608,7 +901,7 @@ class _Group:
 	var e: Dictionary
 	var how := 0
 	var texture: Texture2D
-	var cells: Array[Rect2] = []   ## its kind's frames
+	var cells: Array[Rect2] = []   ## the frames of every kind in its sheet, a kind's together
 	var centre := Vector2.ZERO     ## the middle of its patch or its spot; a flock's middle; a rising current
 	var reach := 0.0
 	var height := 0.0              ## how tall it stands, or how high it flies
@@ -619,13 +912,15 @@ class _Group:
 	var path := PackedVector2Array()    ## an ants' trail
 	var length := 0.0                   ## of the trail
 	var heading := Vector2.RIGHT        ## where a flock is going, or a rising current drifting
+	var pivot := Vector2.INF            ## where its sprites' corner lies from where they stand: INF, centred
 	var wait := 0.0                     ## while a flock is gone: seconds before it comes back
 
 
-## One animal: where it is and faces, the frame it shows, and what it is doing.
+## One animal or person: where it is and faces, the frame it shows, and what it is doing.
 class _Agent:
 	var pos := Vector2.ZERO
 	var dir := Vector2.UP
+	var col := 0           ## its kind: the column of its sheet
 	var frame := 0
 	var moving := false
 	var timer := 0.0       ## seconds left keeping still or on the move
@@ -634,6 +929,7 @@ class _Agent:
 	var side := 1.0        ## which way a crab goes, or a bird circles
 	var phase := 0.0       ## its own place in the beat of its wings or its path
 	var offset := Vector2.ZERO   ## its place in its flock; a circling bird's radius and angle; a flutter's paces
+	var road := 0.0        ## how far a person stands from the middle of the road in front of them
 
 
 ## Draws the groups given to it, each frame; the one on the ground draws every shadow first.

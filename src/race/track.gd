@@ -2628,12 +2628,11 @@ func _footing(kind: String, size: float) -> float:
 	return size * FOOT
 
 
-## How far `p` lies outside a prop's footprint (props), negative inside it: its sprite's box, turned with it, when
-## it stands up as a box (PROP_SHAPES), else a disc as wide as its sprite.
+## How far `p` lies outside a prop's sprite as it stands on the ground (props), negative inside it: outside its
+## box, turned with it, where nothing of it shows. A round thing's corners are empty, but a square one, such as a
+## gazebo's canopy, fills them.
 func prop_gap(prop: Dictionary, p: Vector2) -> float:
 	var d: Vector2 = p - prop.pos
-	if PROP_SHAPES.get(prop.kind, [""])[0] != "box":
-		return d.length() - float(prop.size) * 0.5
 	var out := d.rotated(-float(prop.turn)).abs() - _box_half(prop.kind, prop.size)
 	return out.max(Vector2.ZERO).length() + minf(maxf(out.x, out.y), 0.0)
 

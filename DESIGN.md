@@ -168,6 +168,12 @@ Some circuits add crosswinds or longer low-gravity jumps.
   Crows, gulls and bats cross the sky in flocks and vultures circle over the desert, drawn at their height so they
   lean as the scenery does and pass under what stands taller, their shadows on the ground below. Life moves on its
   own random stream, near the camera but for the birds in the sky, and touches nothing in the race.
+- People come to watch where cars race on a real track. Spectators stand along the fence by the start and outside
+  the sharpest bends, and cheer as a car comes past them. A marshal stands at each marshal post and waves the flag
+  at the cars coming by, photographers wait at the bends, and mechanics and the teams go about the paddock. Flags
+  fly with the wind: chequered at the start, a castle's banners, a windsock by the sea, and the teams' flags by
+  their gazebos. Nobody comes where the cars are toys among giant things (the kitchen, the toy box, the clockwork
+  and the giant garden), nor to the clouds, hell, the moon or the neon skyway.
 - Art comes from Codex image generation, then a script cuts out, scales down and quantises it to the palette so
   every sprite has the same pixel size; small things come twelve to a sheet, an animal's frames down a column of
   one. Prompts never name an existing game; they describe our own designs.
