@@ -10,8 +10,9 @@
 # installs the named targets that can be installed:
 #   macos    replaces /Applications/RRSR.app and reopens it only when it was
 #            already running
-#   android  adb install -r of the debug APK on the one ready device (set
-#            ANDROID_SERIAL to pick one), then starts the game
+#   android  adb install -r of the debug APK on the one ready device, then
+#            starts the game; several attached devices are listed and
+#            ANDROID_SERIAL picks one
 # --install without targets means macos, plus android when ANDROID_SERIAL is set.
 #
 # Godot comes from $GODOT_BIN, then PATH, then /Applications/Godot*.app (see
@@ -255,8 +256,17 @@ install_macos() {
   fi
 }
 
+# Prints adb's device listing under a heading, so a failed choice names the
+# devices instead of leaving the reader to run adb by hand.
+report_devices() {
+  local listing=$1 heading=$2
+  [[ -n "$listing" ]] || return 0
+  echo "$heading" >&2
+  printf '%s\n' "$listing" | sed 's/^/   /' >&2
+}
+
 install_android() {
-  local apk=build/android/rrsr-debug.apk adb state
+  local apk=build/android/rrsr-debug.apk adb listing ready_serials ready_count serial
   if [[ ! -f "$apk" ]]; then
     echo "!! $apk is missing" >&2
     FAILED=1
@@ -267,23 +277,49 @@ install_android() {
     FAILED=1
     return
   fi
-  # get-state fails unless exactly one device is attached or ANDROID_SERIAL names one.
-  state="$("$adb" get-state 2>/dev/null)"
-  if [[ "$state" != device ]]; then
-    echo "!! no ready Android device${ANDROID_SERIAL:+ $ANDROID_SERIAL} (state: ${state:-none}); connect one," \
-      "allow USB debugging, or set ANDROID_SERIAL when several are attached" >&2
+  # Enumerate devices ourselves: adb get-state only reports that there are
+  # several, without naming them.
+  if ! listing="$("$adb" devices -l | sed -e '1d' -e '/^[[:space:]]*$/d')"; then
+    echo "!! $adb devices failed; the attached devices are unknown" >&2
     FAILED=1
     return
   fi
-  echo "==> $adb install -r $apk"
-  if ! "$adb" install -r "$apk"; then
+  ready_serials="$(printf '%s\n' "$listing" | awk '$2 == "device" { print $1 }')"
+  ready_count="$(printf '%s\n' "$ready_serials" | awk 'NF { n++ } END { print n + 0 }')"
+
+  if [[ -n "${ANDROID_SERIAL:-}" ]]; then
+    if ! printf '%s\n' "$ready_serials" | grep -qxF -- "$ANDROID_SERIAL"; then
+      echo "!! ANDROID_SERIAL=$ANDROID_SERIAL is not an attached, authorized device or emulator." >&2
+      report_devices "$listing" 'adb devices -l reports:'
+      FAILED=1
+      return
+    fi
+    serial="$ANDROID_SERIAL"
+  elif [[ "$ready_count" -eq 0 ]]; then
+    echo "!! no ready Android device; connect one and allow USB debugging." >&2
+    report_devices "$listing" 'Attached but not ready:'
+    FAILED=1
+    return
+  elif [[ "$ready_count" -gt 1 ]]; then
+    echo "!! more than one device or emulator is attached:" >&2
+    report_devices "$listing" 'adb devices -l reports:'
+    echo "   Set ANDROID_SERIAL to choose one, for example:" >&2
+    echo "   ANDROID_SERIAL=$(printf '%s\n' "$ready_serials" | awk 'NR == 1') scripts/build.sh --install" >&2
+    FAILED=1
+    return
+  else
+    serial="$ready_serials"
+  fi
+
+  echo "==> $adb -s $serial install -r $apk"
+  if ! "$adb" -s "$serial" install -r "$apk"; then
     echo "!! adb install failed (INSTALL_FAILED_UPDATE_INCOMPATIBLE means a differently signed" \
-      "RRSR is installed: uninstall it first with: $adb uninstall ch.lkmc.rrsr)" >&2
+      "RRSR is installed: uninstall it first with: $adb -s $serial uninstall ch.lkmc.rrsr)" >&2
     FAILED=1
     return
   fi
-  echo "-- installed ch.lkmc.rrsr on ${ANDROID_SERIAL:-the attached device}"
-  if ! "$adb" shell monkey -p ch.lkmc.rrsr -c android.intent.category.LAUNCHER 1; then
+  echo "-- installed ch.lkmc.rrsr on $serial"
+  if ! "$adb" -s "$serial" shell monkey -p ch.lkmc.rrsr -c android.intent.category.LAUNCHER 1; then
     echo "!! failed to start ch.lkmc.rrsr on Android" >&2
     FAILED=1
   fi
