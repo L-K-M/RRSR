@@ -128,8 +128,9 @@ Some circuits add crosswinds or longer low-gravity jumps.
   two batches (dust under the cars, explosions, smoke and debris over them) under a hard cap each, and use their
   own random stream so race replays stay identical.
 - The world looks grown and used rather than placed: every edge and object has a physical cause. Where surfaces
-  meet, the tarmac crumbles into the dirt and cars carry the dirt onto the road in their tyre tracks; verges fray
-  into the ground; patches have ragged outlines that the cars drive on as drawn. The same rule applies to tyre
+  meet, the tarmac crumbles into the dirt and cars carry the dirt onto the road in their tyre tracks; verges and
+  the edges of a dirt or snow road fray into the ground; patches have ragged outlines that the cars drive on as
+  drawn. The same rule applies to tyre
   marks, water and its banks, where scenery stands, and walls and kerbs. The water a car jumps is a creek that
   runs on across the land, off the map or from a spring, with damp banks and plants along them. A seaside track's
   coast follows the outline of the land a beach's width beyond the walls, smoothed: wet sand, foam and pale
@@ -142,7 +143,12 @@ Some circuits add crosswinds or longer low-gravity jumps.
   and toy bricks on the table. Each stands up as the scenery does, as tall as it would be (a tyre wall a metre, a
   hedge two), and casts a shadow as long; a hedge, a snow bank and a cloud bank are thick and soft, and a car that
   runs into one sinks into it a little. Such dressing reuses each surface's own texture and tint, so the palettes
-  and the pixel size stay as they are.
+  and the pixel size stay as they are. The road shows the races run on it: asphalt is mended in darker patches,
+  sealed with tar, where it breaks up in the braking zones and through the apexes of the sharpest bends, and
+  cracks where it is oldest; concrete cracks too; rubber worn off the tyres lies off the line on the outside of
+  the bends, and oil under the grid and where cars brake hardest. A dirt road holds puddles in its wheel tracks
+  and a snow road ice, with stones pushed to their edges, and where cars have run wide out of a sharp bend their
+  ruts cross the verge into the runoff and come back, with turf torn up on grass.
 - The ground varies as land does. Where a world has more than one kind of ground, its damp hollows grow one and its
   dry rises another: lush and dry grass, a clay pan and wind-scoured gravel in the desert, dune grass behind a
   beach, drifted crust and scree in the snow, old lava and ash in hell, the dark plains in the moon's basins. The

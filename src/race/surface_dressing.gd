@@ -7,7 +7,8 @@ extends Node2D
 ## - A stretch along one side (dirt on the inside of a bend) sheds clumps from its ragged edge onto the road, and
 ##   the cars cutting across it carry it back onto the road past its end.
 ## - A loose patch sheds clumps round its edge; where the road runs through it, cars rut it and carry it on.
-## - A verge frays into the ground beside it.
+## - A verge frays into the ground beside it, and a dirt or snow road, which has no line along its edges, into the
+##   verge or the ground beside it.
 ## Built once with the track from the track's own textures, so each theme keeps its palette, and from a random
 ## stream seeded by the track, so a track always looks the same. Only the look: what a car drives on still comes
 ## from Track.surface_at.
@@ -73,11 +74,13 @@ func build(track: Track) -> void:
 		if p.surface in LOOSE:
 			_paint(p.surface)
 	var fray := track.verge_surface != track.ground_surface and track.ground_look.get("texture") != null
+	var paved := track.road_surface in PAVED
 	if fray:
 		_paint("verge")
 		_paint("ground")
+	if not paved:
+		_paint(_beside_road())
 	_paint("road")
-	var paved := track.road_surface in PAVED
 	for section in track.sections:
 		if not section.surface in LOOSE:
 			continue
@@ -90,6 +93,8 @@ func build(track: Track) -> void:
 			_dress_patch(p)
 	if fray:
 		_fray_verges()
+	if not paved:
+		_fray_road()
 	for paint: _Paint in _paints.values():
 		if not paint.verts.is_empty():
 			add_child(_mesh(paint))
@@ -202,6 +207,30 @@ func _fray_verges() -> void:
 				if _rng.randf() < 0.05:
 					_blob(verge, o, lat + side * _rng.randf_range(2.0, 7.0), _rng.randf_range(4.0, 7.0))
 			o += VERGE_STEP
+
+
+## A dirt or snow road runs out into what lies beside it, each reaching into the other, and the wheels have thrown
+## a little of it out beyond its edge.
+func _fray_road() -> void:
+	var road := _paint("road")
+	var beside := _paint(_beside_road())
+	for side in [-1.0, 1.0]:
+		var o := 0.0
+		while o < _track.length:
+			var lat: float = side * _track.half_width_at(o)
+			if _track.level_at(o) == 0 and _track.section_at(o, lat).is_empty() and not _track.is_gap(o, lat):
+				if _rng.randf() < 0.55:
+					_blob(beside, o, lat - side * _rng.randf_range(0.0, 3.0), _rng.randf_range(1.5, 3.5))
+				if _rng.randf() < 0.5:
+					_blob(road, o, lat + side * _rng.randf_range(0.0, 4.0), _rng.randf_range(1.5, 4.0))
+				if _rng.randf() < 0.06:
+					_blob(road, o, lat + side * _rng.randf_range(4.0, 10.0), _rng.randf_range(2.0, 4.0))
+			o += VERGE_STEP
+
+
+## What lies beside the road: its verge, or the ground where the verge is of the ground.
+func _beside_road() -> String:
+	return "verge" if _track.verge_surface != _track.ground_surface else "ground"
 
 
 ## One wheel's track along the road at `lat`, wandering a little, from `from` to `to`: a rut while

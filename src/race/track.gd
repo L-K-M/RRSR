@@ -224,6 +224,7 @@ var terrain: Terrain                ## the lie of the land, which the ground is 
 var cover: GroundCover              ## what lies on the ground (ground_cover.gd)
 var wall_lines: Array[PackedVector2Array] = []   ## the walls as drawn on the ground, each a line of points
 var dressing: SurfaceDressing       ## where the surfaces meet (surface_dressing.gd)
+var wear: RoadWear                  ## how the road has worn under earlier races (road_wear.gd)
 var _largest_prop := 0.0            ## while placing decoration: the biggest prop so far
 
 var _patch_layer: Node2D
@@ -310,6 +311,10 @@ func build(d: Dictionary) -> void:
 	_build_pads(0)   # before the patch layer, so oil dropped on a pad shows on it
 	_patch_layer = Node2D.new()
 	add_child(_patch_layer)
+	# How the road has worn, under the patches and the dressing that lie on it.
+	wear = RoadWear.new()
+	wear.build(self)
+	_patch_layer.add_child(wear)
 	_build_patches()
 	# Over the unpaved stretches and patches it dresses, under the oil dropped during the race.
 	dressing = SurfaceDressing.new()
