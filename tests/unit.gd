@@ -1359,6 +1359,36 @@ func test_road_wear_keeps_off_water_and_railways() -> void:
 		t.free()
 
 
+## The edges of a dirt or snow road fray into the ground beside them, but keep clear of a railway, and of a patch,
+## whose outline the cars drive on as drawn. A fray reaches up to 15 px from its spot on the edge.
+func test_road_edges_fray_clear_of_railways_and_patches() -> void:
+	var frayed := 0
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var bad := 0
+		for p in t.dressing.frayed:
+			if t.on_railway(p, 15.0):
+				bad += 1
+			for patch: Dictionary in t.patches:
+				if patch.level == 0 and p.distance_to(patch.pos) < patch.radius * (1.0 + Track.PATCH_RAG) + 15.0:
+					bad += 1
+		check(bad == 0, "%s: %d of %d frays of the road's edge lie on a railway or a patch" % [id, bad, t.dressing.frayed.size()])
+		frayed += t.dressing.frayed.size()
+		t.free()
+	check(frayed > 0, "no road's edge frays anywhere")
+
+
+## A dirt road in the sky has no ground beside it to fray into, and still builds.
+func test_a_dirt_road_in_the_sky_does_not_fray() -> void:
+	var d := Track.load_file("cloud_causeway")
+	d.road = "dirt"
+	var t := Track.new()
+	t.build(d)
+	check(t.dressing.frayed.is_empty(), "a dirt road in the sky frays at %d spots" % t.dressing.frayed.size())
+	t.free()
+
+
 ## A track wears the same way each time it is built, from its own random stream.
 func test_road_wear_is_the_same_each_time() -> void:
 	for id in ["greenfield", "enchanted_wood"]:
