@@ -1552,11 +1552,64 @@ func test_edge_lines_run_on_round_the_loop() -> void:
 	for cut in _edge_cuts(t):
 		check(false, "Cloud Palace started at its sharpest corner: %s" % cut)
 	t.free()
+	# Started six points on, Greenfield Ring has a kerb only two samples long, where a section cuts a bend short:
+	# its two ends are neighbours, but it is not cut.
+	d = Track.load_file("greenfield")
+	d.points = d.points.slice(6) + d.points.slice(0, 6)
+	t = Track.new()
+	t.build(d)
+	var shortest := 1 << 30
+	for child in t.get_children():
+		var line := child as Line2D
+		if line != null and line.texture == Art.tex("kerb"):
+			shortest = mini(shortest, line.points.size())
+	check(shortest == 2, "Greenfield Ring started six points on should have a kerb two samples long")
+	for cut in _edge_cuts(t):
+		check(false, "Greenfield Ring started six points on: %s" % cut)
+	t.free()
+
+
+## A wall's shadow falls on the ground beside it, under every wall: the top of the wall next to it is in the sun.
+func test_wall_shadows_lie_under_every_wall() -> void:
+	var overlapping := 0
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var wall := Art.tex(t.data.get("wall", "tyrewall"))
+		var first_wall := -1
+		var last_shadow := -1
+		var shadows := 0
+		var drawn := _in_draw_order(t)
+		for i in drawn.size():
+			var line := drawn[i] as Line2D
+			if line == null:
+				continue
+			if line.default_color == Track.WALL_SHADOW:
+				last_shadow = i
+				shadows += 1
+			elif line.texture == wall and first_wall < 0:
+				first_wall = i
+		if shadows > 1:
+			overlapping += 1
+		check(last_shadow < first_wall or shadows == 0, "%s: a wall's shadow drawn over a wall" % id)
+		t.free()
+	check(overlapping > 0, "no track has more than one wall run to cast shadows")
+
+
+## The nodes under `root` in the order they are drawn, all at one z_index: each before its children, and those
+## before its next sibling.
+func _in_draw_order(root: Node) -> Array[Node]:
+	var nodes: Array[Node] = []
+	for child in root.get_children():
+		nodes.append(child)
+		nodes.append_array(_in_draw_order(child))
+	return nodes
 
 
 ## Where the kerbs and edge lines of a track are cut, as a line running on is not: two of the same kind end at
-## neighbouring samples of one edge, or one ends next to its own start. (At a crossing the lines of its two roads end
-## close together too, but at samples far apart.)
+## neighbouring samples of one edge, or one ends on the sample before its own start (a loop left open; a line two
+## samples long ends on the sample after it). At a crossing the lines of its two roads end close together too, but
+## at samples far apart.
 func _edge_cuts(t: Track) -> Array[String]:
 	var cuts: Array[String] = []
 	var n := t.centre.size()
@@ -1594,7 +1647,9 @@ func _edge_cuts(t: Track) -> Array[String]:
 		var at: Array = ends[kind]
 		for a in at.size():
 			for b in range(a + 1, at.size()):
-				if at[a].x >= 0 and at[a].y == at[b].y and posmod(at[a].x - at[b].x, n) in [1, n - 1]:
+				# The ends of one line are a (its start) and b = a + 1 (its end), as they were appended.
+				var neighbours := [1] if a % 2 == 0 and b == a + 1 else [1, n - 1]
+				if at[a].x >= 0 and at[a].y == at[b].y and posmod(at[a].x - at[b].x, n) in neighbours:
 					cuts.append("a %s cut at sample %d" % [kind, at[a].x])
 	return cuts
 

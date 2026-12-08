@@ -1228,6 +1228,7 @@ func _paved_edge(side: float) -> Array[Dictionary]:
 		var o := float(i) * length / centre.size()
 		var width := half_width_at(o)
 		var unpaved := not crossings.is_empty() and _near_other_road(centre[i] + normals[i] * side * (width - 2.0), o, 2.0)
+		# A step short of a section the road is already breaking up into it (SurfaceDressing), so the paint ends there.
 		for section in sections:
 			if section.side != 0.0:
 				if section.side == side and side_section_inner(section, o) <= width + STEP:
@@ -1303,6 +1304,11 @@ func _build_walls() -> void:
 	body.collision_mask = 0
 	add_child(body)
 	var wall_tex: Texture2D = Art.tex(data.get("wall", "tyrewall"))
+	# A wall stands up from the ground, so it casts a shadow away from the sun as the scenery does: a snow bank on
+	# snow or a hedge on grass reads by it. The shadows lie under every wall, as the top of a wall beside another is
+	# still in the sun.
+	var shadows := Node2D.new()
+	add_child(shadows)
 	for run in _wall_runs(1.0) + _wall_runs(-1.0):
 		var points: PackedVector2Array = run.points
 		if run.closed:
@@ -1321,12 +1327,10 @@ func _build_walls() -> void:
 			cs.shape = shape
 			body.add_child(cs)
 		var neon: bool = data.get("theme", "") in NEON_EDGES
-		# A wall stands up from the ground, so it casts a shadow away from the sun as the scenery does: a snow bank
-		# on snow or a hedge on grass reads by it.
 		if not neon:
 			var shadow := _edge_line(points, null, WALL_SHADOW, WALL_WIDTH, run.closed)
 			shadow.position = SUN_SHADOW * WALL_HEIGHT
-			add_child(shadow)
+			shadows.add_child(shadow)
 		var w := _edge_line(points, null if neon else wall_tex, NEON_WALL if neon else Color.WHITE, WALL_WIDTH,
 			run.closed)
 		add_child(w)
