@@ -1449,8 +1449,8 @@ func test_cars_run_wide_inside_the_walls() -> void:
 
 
 ## The animals and the people on the ground, and the flags' poles, keep to their own land, clear of the road and its
-## walls, the water, the railways and the scenery, even running from a car: one visits each patch in turn for half
-## a minute. None stands on the scenery's sprite as it stands on the ground, nor does any pixel of its own sprite lie
+## walls (as planned and as drawn, which strays from the plan), the water, the railways and the scenery, even
+## running from a car: one visits each patch in turn for half a minute. None stands on the scenery's sprite as it stands on the ground, nor does any pixel of its own sprite lie
 ## on it (looked at every second). What flutters near the ground keeps out of the scenery that stands taller than
 ## it flies, wings and all.
 func test_animals_keep_to_their_land() -> void:
@@ -1478,7 +1478,8 @@ func test_animals_keep_to_their_land() -> void:
 			t.life.advance(0.1)
 			for g in patches:
 				for a in g.agents:
-					if t.inside_walls(a.pos, -t.wall_width() / 2.0) or t.on_water(a.pos, 1.0) or t.on_railway(a.pos, 1.0):
+					if t.inside_walls(a.pos, -t.wall_width() / 2.0) or t.on_water(a.pos, 1.0) or t.on_railway(a.pos, 1.0) \
+							or _drawn_wall_distance(t, a.pos, t.wall_width()) < t.wall_width() / 2.0:
 						bad += 1
 					for prop: Dictionary in near[g]:
 						if _on_sprite(prop, a.pos, sprites):
@@ -1497,6 +1498,19 @@ func test_animals_keep_to_their_land() -> void:
 		check(flown == 0, "%s: %d times something flew into scenery standing taller than it flies" % [id, flown])
 		t.free()
 	car.free()
+
+
+## How far `p` lies from the centre line of the nearest wall as drawn (Track._wall_segments), looking `reach` about
+## it; INF if no wall is that near.
+func _drawn_wall_distance(t: Track, p: Vector2, reach: float) -> float:
+	var best := INF
+	var cell := Track.WALL_GRID_CELL
+	for cx in range(floori((p.x - reach) / cell), floori((p.x + reach) / cell) + 1):
+		for cy in range(floori((p.y - reach) / cell), floori((p.y + reach) / cell) + 1):
+			for idx: int in t._wall_cells.get(Vector2i(cx, cy), []):
+				var on := Geometry2D.get_closest_point_to_segment(p, t._wall_segments[idx], t._wall_segments[idx + 1])
+				best = minf(best, p.distance_to(on))
+	return best
 
 
 ## Whether any pixel of a life agent's sprite, as drawn (Life._sprite), lies on a piece of scenery's sprite as it
@@ -1569,9 +1583,9 @@ func test_birds_fly_among_the_scenery() -> void:
 
 ## Each world has the life that belongs to it (Life.LIFE): every kind listed, but those that keep to scenery the
 ## track does not have (hens with no farm). Where people come to watch (Life.PEOPLED) they are there too
-## (Life.PEOPLE): a crowd and the world's flags at the start, a marshal at every marshal post, photographers and
-## more crowds at the sharp bends, and the teams in the paddock, as far as the track has those. The moon and the
-## neon skyway have none.
+## (Life.PEOPLE): a crowd and two of the world's flags at the start, a marshal at every marshal post, photographers
+## and more crowds at the sharp bends, and the teams in the paddock, as far as the track has those, nobody standing
+## on anybody else. The moon and the neon skyway have none.
 func test_each_world_has_its_life() -> void:
 	var peopled := 0
 	for id in Catalog.all_tracks():
@@ -1593,6 +1607,24 @@ func test_each_world_has_its_life() -> void:
 				else e.col
 			var key := "%s/%d" % [e.sheet, col]
 			check(kinds.has(key) == can, "%s: %d groups of %s" % [id, int(kinds.get(key, 0)), key])
+		if world in Life.PEOPLED:
+			var posts := t.props.filter(func(p: Dictionary) -> bool: return p.kind == "marshal").size()
+			var marshals := t.life._groups.filter(func(g) -> bool: return g.how == Life.How.POST and g.e.col == 1).size()
+			check(marshals == posts, "%s: %d marshals for %d marshal posts" % [id, marshals, posts])
+			var flags := t.life._groups.filter(func(g) -> bool: return g.how == Life.How.FLAG \
+				and g.e.get("where", "") == "start").size()
+			check(flags == 2, "%s: %d flags at the start" % [id, flags])
+			var people := PackedVector2Array()
+			for g in t.life._groups:
+				if g.how in [Life.How.CROWD, Life.How.POST, Life.How.FLAG]:
+					for a in g.agents:
+						people.append(a.pos)
+			var close := 0
+			for i in people.size():
+				for j in range(i + 1, people.size()):
+					if people[i].distance_to(people[j]) < Life.PERSON_GAP * 0.75:
+						close += 1
+			check(close == 0, "%s: %d times two people (or flags) stand on each other" % [id, close])
 		if not world in Life.PEOPLED:
 			for key: String in kinds:
 				check(not key.begins_with("life_people") and not key.begins_with("life_crew") \

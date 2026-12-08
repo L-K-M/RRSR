@@ -2558,6 +2558,17 @@ func _touches_wall(kind: String, p: Vector2, size: float, turn: float) -> bool:
 	return false
 
 
+## Whether `p` lies within `gap` of the centre line of a wall as drawn, which strays from the walls' planned line
+## (_touches_wall).
+func near_wall(p: Vector2, gap: float) -> bool:
+	var r := Vector2(gap, gap)
+	for cell in _cells_along(p - r, p + r):
+		for idx in _wall_cells.get(cell, []):
+			if p.distance_to(Geometry2D.get_closest_point_to_segment(p, _wall_segments[idx], _wall_segments[idx + 1])) < gap:
+				return true
+	return false
+
+
 ## Whether the segment a-b meets the box of half size `half` about the origin (clipping the segment to the box).
 static func _segment_meets_box(a: Vector2, b: Vector2, half: Vector2) -> bool:
 	var t0 := 0.0

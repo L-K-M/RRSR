@@ -184,7 +184,8 @@ const PEOPLE := [
 ]
 ## The worlds where people come to watch: those of real size with ground to stand on.
 const PEOPLED := ["grass", "fantasy", "alps", "sand", "beach", "harbor"]
-## A castle flies banners at its start instead of chequered flags, and a windsock stands by the sea.
+## A castle flies banners at its start instead of chequered flags, and on the tracks by the sea a windsock stands
+## there.
 const FLAGS := {"castle": 2, "beach": 3, "harbor": 3}
 
 var active := true:              ## off when the race shows no effects (headless tests)
@@ -502,16 +503,18 @@ func _by_wall(o: float, side: float, back: float) -> Vector2:
 	return _track.point_at(o) + _track.right_at(o) * side * reach
 
 
-## Whether a person of the group can stand at `p`: beyond the walls of every stretch of road, off the water and the
-## railways, their body (or a flag's cloth) clear of the scenery, and clear of the others.
+## Whether a person of the group can stand at `p`: beyond the walls of every stretch of road, as planned and as
+## drawn, off the water and the railways, their body (or a flag's cloth) clear of the walls and the scenery, and
+## clear of the others: those of the group so far and everyone already standing.
 func _room_for(g: _Group, p: Vector2, others: Array[_Agent]) -> bool:
 	if _track.inside_walls(p, -(_track.wall_width() * 0.5 + 1.0)) or _track.on_water(p, 2.0) \
-			or _track.on_railway(p, 2.0) or _in_props(p, g.clear):
+			or _track.on_railway(p, 2.0) or _in_props(p, g.clear) \
+			or _track.near_wall(p, _track.wall_width() * 0.5 + g.clear):
 		return false
 	for a in others:
 		if a.pos.distance_to(p) < PERSON_GAP * 0.75:
 			return false
-	return true
+	return not _near_people(p, PERSON_GAP * 0.75)
 
 
 ## Turns a person to face the road in front of them, and notes how far its middle is.
@@ -550,15 +553,18 @@ func _crowd(g: _Group, count: int, index: int) -> bool:
 	return true
 
 
-## Where a marshal or a photographer stands: beside the marshal post `by`, or outside a sharp bend, a little back
-## from the wall. INF if there is no room.
+## Where a marshal or a photographer stands: right beside the marshal post `by`, along the road either way or else
+## behind it, or outside a sharp bend, a little back from the wall. INF if there is no room.
 func _post(g: _Group, by: Dictionary) -> Vector2:
 	var none: Array[_Agent] = []
 	if not by.is_empty():
 		var o := _track.offset_of(by.pos)
 		var along := _track.tangent_at(o)
-		for k in [1.0, -1.0]:
-			var p: Vector2 = by.pos + along * k * (float(by.size) * 0.5 + PERSON_GAP)
+		var back: Vector2 = (by.pos - _track.point_at(o)).normalized()
+		for dir: Vector2 in [along, -along, (along + back).normalized(), (back - along).normalized(), back]:
+			var p: Vector2 = by.pos
+			while _track.prop_gap(by, p) < g.clear + 1.0:
+				p += dir
 			if _room_for(g, p, none):
 				return p
 		return Vector2.INF
@@ -567,30 +573,32 @@ func _post(g: _Group, by: Dictionary) -> Vector2:
 		return Vector2.INF
 	for k in 6:
 		var p := _by_wall(at.x + _rng.randf_range(-30.0, 30.0), at.y, PERSON_GAP * 2.0)
-		if _room_for(g, p, none) and not _near_people(p):
+		if _room_for(g, p, none) and not _near_people(p, PERSON_GAP):
 			return p
 	return Vector2.INF
 
 
-func _near_people(p: Vector2) -> bool:
+## Whether anyone already standing, or a flag's pole, is within `gap` of `p`.
+func _near_people(p: Vector2, gap: float) -> bool:
 	for g in _groups:
-		if g.how == How.CROWD or g.how == How.POST:
+		if g.how in [How.CROWD, How.POST, How.FLAG]:
 			for a in g.agents:
-				if a.pos.distance_to(p) < PERSON_GAP:
+				if a.pos.distance_to(p) < gap:
 					return true
 	return false
 
 
-## A flag's pole: behind the crowd beside the start line (the `index`th flag there on alternate sides), or by the
-## scenery the entry names. INF if there is no room.
+## A flag's pole: behind the crowd beside the start line (the `index`th flag there on alternate sides, or on the
+## other side where its own has no room), or by the scenery the entry names. INF if there is no room.
 func _flag_spot(g: _Group, index: int) -> Vector2:
 	var none: Array[_Agent] = []
 	if g.e.get("where", "") == "start":
 		var side := 1.0 if index % 2 == 0 else -1.0
-		for k in 16:
-			var p := _by_wall(float(k) * 6.0 * (1.0 if k % 2 == 0 else -1.0), side, PERSON_GAP * 2.0)
-			if _room_for(g, p, none) and not _near_people(p):
-				return p
+		for s: float in [side, -side]:
+			for k in 16:
+				var p := _by_wall(float(k) * 6.0 * (1.0 if k % 2 == 0 else -1.0), s, PERSON_GAP * 2.0)
+				if _room_for(g, p, none) and not _near_people(p, PERSON_GAP):
+					return p
 		return Vector2.INF
 	return _patch(g, g.reach)
 
@@ -646,11 +654,12 @@ func _clear(p: Vector2, r: float) -> bool:
 	return not _track.on_water(p, r + KEEP_OFF) and not _track.on_railway(p, r + KEEP_OFF)
 
 
-## Whether a patch at `p`, `reach` across, would overlap another's, or its middle stand within `clear` of the
-## scenery.
+## Whether a patch at `p`, `reach` across, would overlap another's (or a post, or a flag's pole), or its middle stand
+## within `clear` of the scenery.
 func _taken(p: Vector2, reach: float, clear: float) -> bool:
 	for g in _groups:
-		if g.how in [How.HERD, How.ROAM, How.TRAIL, How.FLUTTER] and p.distance_to(g.centre) < reach + g.reach + 8.0:
+		if g.how in [How.HERD, How.ROAM, How.TRAIL, How.FLUTTER, How.POST, How.FLAG] \
+				and p.distance_to(g.centre) < reach + g.reach + 8.0:
 			return true
 	return _in_props(p, clear)
 
