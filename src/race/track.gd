@@ -1446,7 +1446,7 @@ func _build_bridge(b: Dictionary) -> void:
 	body.add_child(cs)
 
 
-## Files a wall's segments in a grid so that blocks_shot and near_wall test only the nearby ones.
+## Files a wall's segments in a grid so that blocks_shot and _touches_wall test only the nearby ones.
 func _index_wall(points: PackedVector2Array, closed: bool) -> void:
 	for k in (points.size() if closed else points.size() - 1):
 		var a := points[k]
@@ -1929,20 +1929,25 @@ func _build_landmark_group(layer: Node2D, rng: RandomNumberGenerator, grid: Dict
 	return 0
 
 
-## How a landmark at `p` lies: a building along the nearest road, as it was built to; solar panels all facing
-## the sun; anything else about upright (LANDMARK_TILT).
+## How a landmark at `p` lies: a building with its long side along the nearest road, as it was built; solar
+## panels all facing the sun; anything else about upright (LANDMARK_TILT).
 func _landmark_turn(kind: String, p: Vector2, rng: RandomNumberGenerator) -> float:
 	if kind in BUILT_LANDMARKS:
-		return heading_at(offset_of(p)) + (PI if rng.randf() < 0.5 else 0.0)
+		var tex: Texture2D = Art.tex(kind)
+		var along := tangent_at(offset_of(p)).angle() + (PI / 2.0 if tex.get_height() > tex.get_width() else 0.0)
+		return along + (PI if rng.randf() < 0.5 else 0.0)
 	if kind in SUN_LANDMARKS:
 		return 0.0
 	return rng.randf_range(-LANDMARK_TILT, LANDMARK_TILT)
 
 
-## Whether a landmark standing on `foot` (itself, or its base) fits at `p`: as any scenery does (_fits), off a
-## creek's banks as well as its water, and LANDMARK_GAP from the edges of the landmarks of other groups.
+## Whether a landmark standing on `foot` (itself, or its base) fits at `p`: LANDMARK_BAND beyond the walls of the
+## nearest road, as any scenery does (_fits), off a creek's banks as well as its water, and LANDMARK_GAP from the
+## edges of the landmarks of other groups.
 func _landmark_fits(grid: Dictionary, foot: String, p: Vector2, turn: float, reach: float,
 		stood: Array[Dictionary], group: int) -> bool:
+	if inside_walls(p, -(reach + LANDMARK_BAND.x)) or not inside_walls(p, -(reach + LANDMARK_BAND.y)):
+		return false
 	for other in stood:
 		var gap := 0.0 if other.group == group else LANDMARK_GAP
 		if p.distance_to(other.pos) < reach + float(other.reach) + gap:

@@ -900,9 +900,9 @@ func test_side_sections_cover_one_side() -> void:
 	check(count >= 8, "only %d one-sided sections" % count)
 
 
-## Each world's landmarks stand on it: every kind it lists at least once and no more than its most, outside the
-## walls and in view of the road (LANDMARK_BAND), and apart from each other but for a kind that stands together.
-## The beach, the harbour and the tracks without a world have none.
+## Each world's landmarks stand on it, and no other world's: every kind it lists at least once and no more than its
+## most, LANDMARK_BAND beyond the walls of the nearest road, in view of it, and apart from each other but for a kind
+## that stands together. The beach, the harbour and the tracks without a world have none.
 func test_each_world_has_its_landmarks() -> void:
 	for id in Catalog.all_tracks():
 		var t := Track.new()
@@ -913,9 +913,12 @@ func test_each_world_has_its_landmarks() -> void:
 		var counts := {}
 		for mark in marks:
 			counts[mark.kind] = counts.get(mark.kind, 0) + 1
+			check(kinds.has(mark.kind), "%s: a %s, of another world" % [id, mark.kind])
 			check(not t.inside_walls(mark.pos), "%s: a %s inside the walls" % [id, mark.kind])
-			var beyond := _distance_to_walls(t, mark.pos) - _landmark_reach(mark)
-			check(beyond <= Track.LANDMARK_BAND.y + 1.0, "%s: a %s %.0f px beyond the walls" % [id, mark.kind, beyond])
+			var reach := _landmark_reach(mark)
+			check(not t.inside_walls(mark.pos, -(reach + Track.LANDMARK_BAND.x - 0.01)) \
+				and t.inside_walls(mark.pos, -(reach + Track.LANDMARK_BAND.y + 0.01)),
+				"%s: a %s out of its band beyond the walls" % [id, mark.kind])
 		for kind: String in kinds:
 			var n: int = counts.get(kind, 0)
 			check(n >= 1 and n <= int(kinds[kind][0]), "%s: %d %s, of %d at most" % [id, n, kind, kinds[kind][0]])
@@ -997,8 +1000,11 @@ func test_landmarks_lie_as_they_would() -> void:
 		for mark in _landmarks(t):
 			var turn: float = mark.turn
 			if mark.kind in Track.BUILT_LANDMARKS:
-				var off := absf(wrapf(turn - t.heading_at(t.offset_of(mark.pos)), -PI / 2.0, PI / 2.0))
-				check(off < 0.001, "%s: a %s %.2f rad off the road" % [id, mark.kind, off])
+				var tex: Texture2D = Art.tex(mark.kind)
+				var long_side := turn + (PI / 2.0 if tex.get_height() > tex.get_width() else 0.0)
+				var road := t.tangent_at(t.offset_of(mark.pos)).angle()
+				var off := absf(wrapf(long_side - road, -PI / 2.0, PI / 2.0))
+				check(off < 0.001, "%s: a %s's long side %.2f rad off the road" % [id, mark.kind, off])
 			elif mark.kind in Track.SUN_LANDMARKS:
 				check(turn == 0.0, "%s: a %s turned %.2f rad from the sun" % [id, mark.kind, turn])
 			else:
@@ -1010,9 +1016,11 @@ func test_landmarks_lie_as_they_would() -> void:
 		t.free()
 
 
-## The landmarks among a track's scenery (Track.LANDMARKS).
+## The landmarks among a track's scenery: every kind of any world's (Track.LANDMARKS).
 func _landmarks(t: Track) -> Array:
-	var kinds: Dictionary = Track.LANDMARKS.get(t.data.get("theme", ""), {})
+	var kinds := {}
+	for world: String in Track.LANDMARKS:
+		kinds.merge(Track.LANDMARKS[world])
 	return t.props.filter(func(prop: Dictionary) -> bool: return kinds.has(prop.kind))
 
 
