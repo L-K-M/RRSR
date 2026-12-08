@@ -4,7 +4,7 @@
  "ground": "sand",
  "road": "asphalt",
  "verge_surface": "dirt",
- "wall": "barrier",
+ "wall": "ranchfence",
  "width": 72,
  "verge": 20,
  "points": [

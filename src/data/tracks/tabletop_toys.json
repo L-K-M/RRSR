@@ -7,7 +7,7 @@
  "verge_surface": "sand",
  "width": 84,
  "verge": 24,
- "wall": "barrier",
+ "wall": "toybricks",
  "points": [
   [
    560,

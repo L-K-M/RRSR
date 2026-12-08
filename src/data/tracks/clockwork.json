@@ -7,7 +7,7 @@
  "verge_surface": "concrete",
  "width": 82,
  "verge": 20,
- "wall": "barrier",
+ "wall": "girder",
  "points": [
   [
    1320,

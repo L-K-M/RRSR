@@ -4,7 +4,7 @@
  "theme": "castle",
  "ground": "grass",
  "road": "concrete",
- "wall": "barrier",
+ "wall": "stonewall",
  "width": 82,
  "verge": 26,
  "points": [

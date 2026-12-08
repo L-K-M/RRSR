@@ -4,7 +4,8 @@
 Each entry in tools/art_manifest.json names a raw image and how to treat it:
   sprite  - trim to the opaque area, scale to `height` (or `width`), hard alpha, reduce colours
   tile    - centre square crop, scale to `size`, make seamless in both directions, reduce colours
-  strip   - scale to `width` x `height`, make seamless left-right, reduce colours
+  strip   - with `trim`, crop to the rows its drawing fills; scale to `width` x `height`, make seamless
+            left-right, reduce colours
 
 Usage: tools/.venv/bin/python tools/process_art.py [--sheet out.png] [names...]
 """
@@ -64,6 +65,16 @@ def box_down(img: Image.Image, size) -> Image.Image:
     return Image.fromarray((b.clip(0, 1) * 255).astype(np.uint8), "RGBA")
 
 
+def trim_rows(img: Image.Image, src: str) -> Image.Image:
+    """Crop a strip to the rows its drawing fills: those where at least 2% of the pixels are opaque. A thin drawing
+    such as a fence would otherwise shrink to a line a pixel wide."""
+    alpha = np.array(img)[:, :, 3]
+    rows = np.where((alpha >= 128).mean(axis=1) > 0.02)[0]
+    if rows.size == 0:
+        raise ValueError(f"{src}: nothing is drawn on the strip to trim it to")
+    return img.crop((0, int(rows.min()), img.width, int(rows.max()) + 1))
+
+
 def process(entry: dict) -> Image.Image:
     src = Image.open(ROOT / entry["src"])
     kind = entry["kind"]
@@ -83,7 +94,10 @@ def process(entry: dict) -> Image.Image:
         img = box_down(img, (entry["size"], entry["size"]))
         return reduce_colours(seamless(img, "xy"), colours)
     if kind == "strip":
-        img = box_down(src.convert("RGBA"), (entry["width"], entry["height"]))
+        img = src.convert("RGBA")
+        if entry.get("trim", False):
+            img = trim_rows(img, entry["src"])
+        img = box_down(img, (entry["width"], entry["height"]))
         if entry.get("seam", True):
             img = seamless(img, "x")
         return reduce_colours(img, colours)

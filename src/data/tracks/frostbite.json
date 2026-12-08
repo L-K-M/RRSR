@@ -6,7 +6,7 @@
  "ground": "snow",
  "road": "packed_snow",
  "verge_surface": "snow",
- "wall": "tyrewall",
+ "wall": "snowbank",
  "width": 76,
  "verge": 22,
  "points": [

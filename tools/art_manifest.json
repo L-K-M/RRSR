@@ -773,5 +773,104 @@
   "height": 34,
   "colours": 12,
   "out": "assets/sprites/teacup.png"
+ },
+ "stonewall": {
+  "src": "art/raw/walls1/stonewall.png",
+  "kind": "strip",
+  "width": 32,
+  "height": 8,
+  "colours": 8,
+  "out": "assets/tiles/stonewall.png"
+ },
+ "snowbank": {
+  "src": "art/raw/walls1/snowbank.png",
+  "kind": "strip",
+  "width": 32,
+  "height": 8,
+  "colours": 8,
+  "out": "assets/tiles/snowbank.png"
+ },
+ "hedge": {
+  "src": "art/raw/walls1/hedge.png",
+  "kind": "strip",
+  "width": 32,
+  "height": 8,
+  "colours": 8,
+  "out": "assets/tiles/hedge.png"
+ },
+ "basalt": {
+  "src": "art/raw/walls1/basalt.png",
+  "kind": "strip",
+  "width": 32,
+  "height": 8,
+  "colours": 8,
+  "out": "assets/tiles/basalt.png"
+ },
+ "girder": {
+  "src": "art/raw/walls1/girder.png",
+  "kind": "strip",
+  "width": 32,
+  "height": 8,
+  "colours": 8,
+  "out": "assets/tiles/girder.png"
+ },
+ "cloudbank": {
+  "src": "art/raw/walls1/cloudbank.png",
+  "kind": "strip",
+  "width": 32,
+  "height": 8,
+  "colours": 8,
+  "out": "assets/tiles/cloudbank.png"
+ },
+ "sandbags": {
+  "src": "art/raw/walls1/sandbags.png",
+  "kind": "strip",
+  "trim": true,
+  "width": 32,
+  "height": 8,
+  "colours": 8,
+  "out": "assets/tiles/sandbags.png"
+ },
+ "ranchfence": {
+  "src": "art/raw/walls1/ranchfence.png",
+  "kind": "strip",
+  "trim": true,
+  "width": 32,
+  "height": 8,
+  "colours": 8,
+  "out": "assets/tiles/ranchfence.png"
+ },
+ "picketfence": {
+  "src": "art/raw/walls1/picketfence.png",
+  "kind": "strip",
+  "trim": true,
+  "width": 32,
+  "height": 8,
+  "colours": 8,
+  "out": "assets/tiles/picketfence.png"
+ },
+ "toybricks": {
+  "src": "art/raw/walls1/toybricks.png",
+  "kind": "strip",
+  "width": 32,
+  "height": 8,
+  "colours": 8,
+  "out": "assets/tiles/toybricks.png"
+ },
+ "kerb_blue": {
+  "src": "art/raw/walls1/kerb_blue.png",
+  "kind": "strip",
+  "width": 32,
+  "height": 8,
+  "colours": 8,
+  "out": "assets/tiles/kerb_blue.png"
+ },
+ "kerb_yellow": {
+  "src": "art/raw/walls1/kerb_yellow.png",
+  "kind": "strip",
+  "width": 32,
+  "height": 8,
+  "colours": 8,
+  "out": "assets/tiles/kerb_yellow.png"
  }
 }

@@ -28,9 +28,9 @@ specification, README.md covers controls and builds, and this file tracks the wo
 - Making the world look organic and physically plausible (2026-12-07), at the same resolution and palettes, in
   focused steps. Done: where surfaces meet (edges, ruts, carried dirt, ragged patches), tyre marks, where
   scenery stands (groves, outcrops, hamlets), the creek a gap jumps, new scenery for each world (36 sprites:
-  paddocks and marshal posts, barns and cabins, reeds, rocks and plants of each world's own kind), and the sea
-  along Beach Bay's beach and Sunset Harbor's quay. Next: walls and kerbs by theme. DESIGN.md (Look) states the
-  rule.
+  paddocks and marshal posts, barns and cabins, reeds, rocks and plants of each world's own kind), the sea along
+  Beach Bay's beach and Sunset Harbor's quay, and walls and kerbs by world (kerbs through the bends only, painted
+  edge lines, ten new walls with shadows). Next: a rework of the drawn landmarks. DESIGN.md (Look) states the rule.
 - The 2026-12-05 notes below are historical and describe the earlier three-track build.
 
 ## Status (2026-12-05)
