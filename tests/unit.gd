@@ -1707,6 +1707,19 @@ func test_the_crowd_cheers_the_cars() -> void:
 	t.free()
 
 
+## A marshal stands beside the post, never on the road. A post on the road's centre line has no side to stand
+## behind, and gets no marshal rather than a search for that side that never ends.
+func test_a_post_on_the_road_gets_no_marshal() -> void:
+	var t := Track.new()
+	t.build(Track.load_file("greenfield"))
+	var post: Dictionary = t.props.filter(func(p: Dictionary) -> bool: return p.kind == "marshal")[0].duplicate()
+	post.pos = t.point_at(t.offset_of(post.pos))
+	check(post.pos == t.point_at(t.offset_of(post.pos)), "the post is not on the centre line")
+	var g = t.life._groups.filter(func(g) -> bool: return g.how == Life.How.POST and g.e.col == 1)[0]
+	check(not t.life._post(g, post).is_finite(), "a marshal stands on the road")
+	t.free()
+
+
 ## A world with more than one kind of ground shows each where the land grows it: its damp and its dry ground each
 ## over a share of the land, damp ground along a creek, and dry, worn ground round rocks, buildings and the paddock.
 ## Every mesh of the ground under a creek's banks, the sea's wet sand and a verge frayed into the ground is drawn by

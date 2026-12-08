@@ -562,6 +562,8 @@ func _post(g: _Group, by: Dictionary) -> Vector2:
 		var along := _track.tangent_at(o)
 		var back: Vector2 = (by.pos - _track.point_at(o)).normalized()
 		for dir: Vector2 in [along, -along, (along + back).normalized(), (back - along).normalized(), back]:
+			if dir.is_zero_approx():
+				continue   # a post on the centre line has no behind
 			var p: Vector2 = by.pos
 			while _track.prop_gap(by, p) < g.clear + 1.0:
 				p += dir
