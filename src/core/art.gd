@@ -144,6 +144,17 @@ const _GROUND := {
 	"ice": [Color("a8d4ec"), Color("bfe2f4"), Color("94c4e0")],
 	"water": [Color("2f7fa8"), Color("3a8fba"), Color("286f96")],
 	"oil": [Color("141418"), Color("22222a"), Color("0c0c10")],
+	"grass_lush": [Color("2f7a2c"), Color("3a8a33"), Color("276a25")],
+	"grass_dry": [Color("8f9a4a"), Color("a3a457"), Color("7d8a40")],
+	"gravel": [Color("a87a5a"), Color("8a6a55"), Color("c09a70")],
+	"hardpan": [Color("d6b98c"), Color("c9a97a"), Color("8a7055")],
+	"dunegrass": [Color("e2cd94"), Color("9aa074"), Color("d4bd82")],
+	"snow_crust": [Color("e0e9f4"), Color("f4f8fc"), Color("c4d4e8")],
+	"scree": [Color("8a8a8e"), Color("e8eef6"), Color("6e6a66")],
+	"ash": [Color("55555a"), Color("46464b"), Color("6a6a70")],
+	"lavafield": [Color("26242a"), Color("1c1b20"), Color("e0702a")],
+	"regolith": [Color("7a8496"), Color("8a94a6"), Color("6a7486")],
+	"mare": [Color("5a6274"), Color("4e5668"), Color("666e80")],
 }
 
 

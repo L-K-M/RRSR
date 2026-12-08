@@ -1055,20 +1055,6 @@
   "colours": 14,
   "out": "assets/sprites/skypad.png"
  },
- "crater": {
-  "src": "art/raw/landmarks3/crater.png",
-  "kind": "sprite",
-  "width": 48,
-  "colours": 12,
-  "out": "assets/sprites/crater.png"
- },
- "crater_small": {
-  "src": "art/raw/landmarks3/crater_small.png",
-  "kind": "sprite",
-  "height": 22,
-  "colours": 12,
-  "out": "assets/sprites/crater_small.png"
- },
  "church": {
   "src": "art/raw/landmarks4/church.png",
   "kind": "sprite",

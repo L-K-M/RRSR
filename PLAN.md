@@ -31,8 +31,10 @@ specification, README.md covers controls and builds, and this file tracks the wo
   marshal posts, barns and cabins, reeds, rocks and plants of each world's own kind), the sea along Beach Bay's
   beach and Sunset Harbor's quay, walls and kerbs by world (kerbs through the bends only, painted edge lines, ten
   new walls with shadows), and each world's landmarks as scenery (33 sprites seen from above in place of the
-  shapes drawn in code, standing where there is room in view of the road, those in the sky on clouds), with
-  sprite craters on the moon. DESIGN.md (Look) states the rule.
+  shapes drawn in code, standing where there is room in view of the road, those in the sky on clouds). Then
+  (2026-12-08) the ground: eleven new grounds that each world's damp hollows and dry rises grow, along water, under
+  trees and round what stands on the land, and 215 small things lying where they would, from flowers and
+  molehills to shells, embers, crumbs and moon craters. DESIGN.md (Look) states the rule.
 - The 2026-12-05 notes below are historical and describe the earlier three-track build.
 
 ## Status (2026-12-05)

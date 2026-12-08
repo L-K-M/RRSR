@@ -204,12 +204,16 @@ var gate_blocks := 0                 ## ticks a closed gate held somebody up (te
 var crossing_meets := 0              ## ticks with traffic coming on both roads of a crossing (tests)
 var pad_hits := 0                    ## times a car drove onto a pad (tests)
 var elevation: Elevation            ## scenery at a height, in perspective about the camera
-var scenery: Node2D                 ## what lies under the road: moon craters, the sky (themed_scenery.gd)
+var scenery: Node2D                 ## what lies under a road in the sky (themed_scenery.gd)
 var creeks: Array[Creek] = []       ## the water each gap jumps, running on across the land (creek.gd)
 var sea: Sea = null                   ## the sea beside a coastal track (its "coast"), or none
 var marks: Array[TyreMarks] = []    ## tyre marks on the ground, then on the bridge decks if any (tyre_marks.gd)
 var props: Array[Dictionary] = []   ## placed decoration: {kind, pos, size, height, turn}, and a landmark's group
-var ground_look := {}               ## how the ground is drawn: {texture (null for a plain colour), tint, scale}
+var ground_look := {}               ## how the ground is drawn: {texture (null for a plain colour), tint, scale,
+                                    ## material (null for one texture), surface (the texture's name)}
+var terrain: Terrain                ## the lie of the land, which the ground is drawn by (terrain.gd)
+var cover: GroundCover              ## what lies on the ground (ground_cover.gd)
+var wall_lines: Array[PackedVector2Array] = []   ## the walls as drawn on the ground, each a line of points
 var dressing: SurfaceDressing       ## where the surfaces meet (surface_dressing.gd)
 var _largest_prop := 0.0            ## while placing decoration: the biggest prop so far
 
@@ -308,6 +312,8 @@ func build(d: Dictionary) -> void:
 	_build_pads(1)   # on the bridge decks, which _build_walls lays
 	_build_start()
 	_build_decor()
+	terrain.settle(self)
+	cover.build(self, ground_look.surface)
 	if not bridges.is_empty():
 		# Over the decks, under the oil and the cars on them (DECK_Z + 1).
 		marks.append(_tyre_marks(1))
@@ -1136,23 +1142,30 @@ func _build_ground() -> void:
 	var theme: String = data.get("theme", "")
 	var palettes := {"heaven": Color("a7d8f5"), "hell": Color("8e382b"), "fantasy": Color("af7bc9"),
 		"tiny": Color("dfbb8e"), "toys": Color("d9b788"), "clockwork": Color("b2916c"),
-		"sci_fi": Color("313b76"), "moon": Color("788399"), "storm": Color("6b6d9a"), "harbor": Color("e2aa7d")}
-	ground_look = {"texture": Art.tex("concrete" if theme == "toys" else ground_surface),
-		"tint": palettes.get(theme, Color.WHITE),
-		"scale": 2.4 if theme in ["tiny", "toys"] else (0.4 if theme == "giant" else 1.0)}
+		"sci_fi": Color("313b76"), "storm": Color("6b6d9a"), "harbor": Color("e2aa7d")}
+	var drawn := "concrete" if theme == "toys" else ("regolith" if theme == "moon" else ground_surface)
+	ground_look = {"texture": Art.tex(drawn), "tint": palettes.get(theme, Color.WHITE),
+		"scale": 2.4 if theme in ["tiny", "toys"] else (0.4 if theme == "giant" else 1.0), "material": null,
+		"surface": drawn}
 	var g := Polygon2D.new()
 	# Much bigger than the circuit so a zoomed-out camera never sees past the edge of the world.
 	var r := bounds.grow(1600.0)
 	g.polygon = PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
-	if theme in ["heaven", "sci_fi", "moon"]:
+	if theme in ["heaven", "sci_fi"]:
 		ground_look.texture = null
-		g.color = Color("8fc5eb") if theme == "heaven" else (Color("697587") if theme == "moon" else Color("11152f"))
+		g.color = Color("8fc5eb") if theme == "heaven" else Color("11152f")
 	else:
 		g.texture = ground_look.texture
 		g.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 		g.texture_scale = Vector2.ONE * ground_look.scale
 		g.modulate = ground_look.tint
+	terrain = Terrain.new(self, r, drawn, ground_look.texture, ground_look.scale, ground_look.tint)
+	ground_look.material = terrain.material
+	g.material = terrain.material
 	add_child(g)
+	# What lies on the ground, laid once the scenery stands, under all the rest.
+	cover = GroundCover.new()
+	add_child(cover)
 
 
 ## A one-sided section: a strip from its ragged inner edge out to the wall.
@@ -1337,6 +1350,7 @@ func _build_walls() -> void:
 	add_child(shadows)
 	for run in _wall_runs(1.0) + _wall_runs(-1.0):
 		var points: PackedVector2Array = run.points
+		wall_lines.append(points + PackedVector2Array([points[0]]) if run.closed else points)
 		if run.closed:
 			var cp := CollisionPolygon2D.new()
 			cp.build_mode = CollisionPolygon2D.BUILD_SEGMENTS

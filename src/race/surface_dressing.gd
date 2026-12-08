@@ -38,6 +38,7 @@ var _paints := {}   ## name -> _Paint, drawn in the order they were made
 class _Paint:
 	var texture: Texture2D
 	var tint := Color.WHITE
+	var material: Material = null   ## the ground's, which draws it by the lie of the land (Terrain)
 	var uv := Vector2.ONE
 	var verts := PackedVector2Array()
 	var uvs := PackedVector2Array()
@@ -358,6 +359,7 @@ func _paint(name: String) -> _Paint:
 				_paints[name] = _Paint.new(Art.tex(_track.verge_surface), 1.0, Color.WHITE)
 			"ground":
 				_paints[name] = _Paint.new(_track.ground_look.texture, _track.ground_look.scale, _track.ground_look.tint)
+				_paints[name].material = _track.ground_look.material
 			_:
 				_paints[name] = _Paint.new(Art.tex(name), 1.0, Color.WHITE)
 	return _paints[name]
@@ -375,4 +377,5 @@ func _mesh(paint: _Paint) -> MeshInstance2D:
 	mi.mesh = mesh
 	mi.texture = paint.texture
 	mi.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	mi.material = paint.material
 	return mi

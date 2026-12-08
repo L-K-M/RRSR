@@ -13,7 +13,8 @@ static func strip(track: Track, left: PackedVector2Array, right: PackedVector2Ar
 
 
 ## Triangles textured in world coordinates and tinted. The ground's own texture is drawn at the ground's scale
-## and tint (Track._build_ground), so a damp bank or wet sand in it matches the dry ground beside it.
+## and tint and by the lie of the land (Track._build_ground, Terrain), so a damp bank or wet sand in it matches
+## the dry ground beside it.
 static func triangles(track: Track, verts: PackedVector2Array, tex: Texture2D, tint: Color) -> MeshInstance2D:
 	var ground: bool = tex == track.ground_look.texture
 	var uv := Vector2.ONE * (float(track.ground_look.scale) if ground else 1.0) / tex.get_size()
@@ -31,4 +32,6 @@ static func triangles(track: Track, verts: PackedVector2Array, tex: Texture2D, t
 	mi.texture = tex
 	mi.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	mi.modulate = tint * (track.ground_look.tint as Color if ground else Color.WHITE)
+	if ground:
+		mi.material = track.ground_look.material
 	return mi
