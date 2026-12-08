@@ -953,9 +953,10 @@ func test_scenery_keeps_off_the_railways() -> void:
 		t.free()
 
 
-## No scenery stands on a wall as drawn. Placed against the walls' planned line, a shed on Greenfield and the start
-## grandstand on Castle Keep stood across the drawn wall, which strays from that line. Each prop's footprint is
-## its sprite's box when it stands up as a box, else a disc.
+## No scenery stands on a wall as drawn, or within DECOR_WALL_GAP of it. Placed against the walls' planned line, a
+## shed on Greenfield and the start grandstand on Castle Keep stood across the drawn wall, which strays from that
+## line, and tyre stacks on Frostbite kept only 2 px from its wider snow bank. Each prop's footprint is its
+## sprite's box when it stands up as a box, else a disc.
 func test_scenery_keeps_clear_of_the_walls() -> void:
 	for id in Catalog.all_tracks():
 		var t := Track.new()
@@ -969,7 +970,7 @@ func test_scenery_keeps_clear_of_the_walls() -> void:
 				var a: Vector2 = (t._wall_segments[i] - prop.pos).rotated(-prop.turn)
 				var b: Vector2 = (t._wall_segments[i + 1] - prop.pos).rotated(-prop.turn)
 				gap = minf(gap, _box_gap(a, b, half) if box else Geometry2D.get_closest_point_to_segment(Vector2.ZERO, a, b).length() - prop.size * 0.5)
-			check(gap > Track.WALL_WIDTH / 2.0, "%s: %s at (%.0f, %.0f) is %.1f px from a wall's centre line" % [id, prop.kind, prop.pos.x, prop.pos.y, gap])
+			check(gap > t.wall_width() / 2.0 + Track.DECOR_WALL_GAP - 0.01, "%s: %s at (%.0f, %.0f) is %.1f px from a wall's centre line" % [id, prop.kind, prop.pos.x, prop.pos.y, gap])
 		t.free()
 
 
@@ -1723,6 +1724,7 @@ func test_edge_lines_run_on_round_the_loop() -> void:
 
 
 ## A wall's shadow falls on the ground beside it, under every wall: the top of the wall next to it is in the sun.
+## (The slices of a wall above the ground draw over everything on it, from the height levels.)
 func test_wall_shadows_lie_under_every_wall() -> void:
 	var overlapping := 0
 	for id in Catalog.all_tracks():
@@ -1735,7 +1737,7 @@ func test_wall_shadows_lie_under_every_wall() -> void:
 		var drawn := _in_draw_order(t)
 		for i in drawn.size():
 			var line := drawn[i] as Line2D
-			if line == null:
+			if line == null or t.elevation.is_ancestor_of(line):
 				continue
 			if line.default_color == Track.WALL_SHADOW:
 				last_shadow = i
@@ -1747,6 +1749,49 @@ func test_wall_shadows_lie_under_every_wall() -> void:
 		check(last_shadow < first_wall or shadows == 0, "%s: a wall's shadow drawn over a wall" % id)
 		t.free()
 	check(overlapping > 0, "no track has more than one wall run to cast shadows")
+
+
+## A wall stands up as the scenery does: its foot on the ground in shadow, then slices up to its height in the
+## height levels, lit at the top, and its shadow as long as it is tall. A hedge, a snow bank or a cloud bank is drawn
+## wider than the rest. A neon world's wall is a line of light on the ground, with no slices.
+func test_walls_stand_as_tall_as_they_are() -> void:
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var wall: String = t.data.get("wall", "tyrewall")
+		var tex := Art.tex(wall)
+		var neon: bool = t.data.get("theme", "") in Track.NEON_EDGES
+		var height: float = Track.WALL_HEIGHTS.get(wall, Track.WALL_HEIGHTS.tyrewall)
+		var width: float = Track.WALL_WIDTHS.get(wall, Track.WALL_WIDTH)
+		var tops := {}
+		var feet := 0
+		var shadows := 0
+		for node in _in_draw_order(t):
+			var line := node as Line2D
+			if line == null:
+				continue
+			if line.default_color == Track.WALL_SHADOW:
+				shadows += 1
+				check(line.position.is_equal_approx(Track.SUN_SHADOW * height), "%s: a shadow %s for a wall %.0f tall" % [id, line.position, height])
+			if line.texture != tex or line.width != width:
+				continue
+			var level: Node = line.get_parent()
+			if t.elevation.is_ancestor_of(line):
+				var h: float = level.get_meta("height")
+				tops[h] = maxf(float(tops.get(h, 0.0)), line.default_color.v)
+			elif line.default_color.v < 1.0:
+				feet += 1
+		if neon:
+			check(tops.is_empty() and shadows == 0, "%s: a neon wall stands up or casts a shadow" % id)
+			t.free()
+			continue
+		check(feet > 0 and feet == shadows, "%s: %d feet for %d shadows" % [id, feet, shadows])
+		var highest := -1.0
+		for h: float in tops:
+			highest = maxf(highest, h)
+		check(is_equal_approx(highest, roundf(height)), "%s: the wall's top at %.0f, not %.0f" % [id, highest, height])
+		check(is_equal_approx(float(tops.get(highest, 0.0)), 1.0), "%s: the top of the wall is not lit" % id)
+		t.free()
 
 
 ## The nodes under `root` in the order they are drawn, all at one z_index: each before its children, and those

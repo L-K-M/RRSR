@@ -143,7 +143,16 @@ const KERBS := {"alps": "kerb_blue", "heaven": "kerb_blue", "harbor": "kerb_yell
 const NEON_EDGES := ["sci_fi", "moon", "storm"]   ## worlds whose road edges are lit lines instead of kerbs
 const NEON_EDGE := Color("68efff")
 const NEON_WALL := Color("4666a4")
-const WALL_HEIGHT := 6.0             ## how tall a wall stands, for its shadow
+## How tall each wall stands, in world pixels (a car's length is about four and a half metres, or 30 px): a tyre
+## wall or a snow bank about a metre, a stone wall or a ranch fence one and a half, a hedge two, and toy bricks a
+## third of a toy car's length. It stands in slices that lean away from the middle of the screen, as the scenery
+## does, and casts a shadow as long. A neon world's wall is a line of light on the ground.
+const WALL_HEIGHTS := {"tyrewall": 7.0, "barrier": 7.0, "stonewall": 10.0, "snowbank": 7.0, "hedge": 14.0,
+	"basalt": 10.0, "girder": 10.0, "cloudbank": 10.0, "sandbags": 7.0, "ranchfence": 10.0, "picketfence": 7.0,
+	"toybricks": 10.0}
+## Walls drawn wider than WALL_WIDTH: a hedge, a snow bank and a cloud bank are soft and thick, and a car that runs
+## into one sinks into it a little.
+const WALL_WIDTHS := {"hedge": 12.0, "snowbank": 12.0, "cloudbank": 12.0}
 const WALL_SHADOW := Color(0.05, 0.04, 0.03, 0.3)
 const EDGE_LINE := Color("e9e6da")   ## the line painted along each edge of a paved road
 const UNPAVED_ROADS := ["dirt", "packed_snow"]
@@ -1342,7 +1351,11 @@ func _build_walls() -> void:
 	body.collision_layer = 1
 	body.collision_mask = 0
 	add_child(body)
-	var wall_tex: Texture2D = Art.tex(data.get("wall", "tyrewall"))
+	var wall: String = data.get("wall", "tyrewall")
+	var wall_tex: Texture2D = Art.tex(wall)
+	var neon: bool = data.get("theme", "") in NEON_EDGES
+	var height: float = 0.0 if neon else WALL_HEIGHTS.get(wall, WALL_HEIGHTS.tyrewall)
+	var width := wall_width()
 	# A wall stands up from the ground, so it casts a shadow away from the sun as the scenery does: a snow bank on
 	# snow or a hedge on grass reads by it. The shadows lie under every wall, as the top of a wall beside another is
 	# still in the sun.
@@ -1366,16 +1379,32 @@ func _build_walls() -> void:
 			var cs := CollisionShape2D.new()
 			cs.shape = shape
 			body.add_child(cs)
-		var neon: bool = data.get("theme", "") in NEON_EDGES
-		if not neon:
-			var shadow := _edge_line(points, null, WALL_SHADOW, WALL_WIDTH, run.closed)
-			shadow.position = SUN_SHADOW * WALL_HEIGHT
-			shadows.add_child(shadow)
-		var w := _edge_line(points, null if neon else wall_tex, NEON_WALL if neon else Color.WHITE, WALL_WIDTH,
+		if neon:
+			add_child(_edge_line(points, null, NEON_WALL, WALL_WIDTH, run.closed))
+			continue
+		var shadow := _edge_line(points, null, WALL_SHADOW, width, run.closed)
+		shadow.position = SUN_SHADOW * height
+		shadows.add_child(shadow)
+		# Its foot on the ground, then slices up to its top, shaded darker lower down as the scenery is (_raise).
+		var slices := maxi(1, ceili(height / PROP_SLICE))
+		var foot := _edge_line(points, wall_tex, Color(PROP_BASE_SHADE, PROP_BASE_SHADE, PROP_BASE_SHADE), width,
 			run.closed)
-		add_child(w)
+		add_child(foot)
+		for j in range(1, slices + 1):
+			var t := float(j) / slices
+			var shade := lerpf(PROP_BASE_SHADE, 1.0, t) if j < slices else 1.0
+			elevation.level(height * t).add_child(_edge_line(points, wall_tex, Color(shade, shade, shade), width,
+				run.closed))
 	for b in bridges:
 		_build_bridge(b)
+
+
+## How wide this track's walls are drawn: WALL_WIDTHS for a soft wall, else WALL_WIDTH, as is a neon world's line
+## of light.
+func wall_width() -> float:
+	if data.get("theme", "") in NEON_EDGES:
+		return WALL_WIDTH
+	return WALL_WIDTHS.get(data.get("wall", "tyrewall"), WALL_WIDTH)
 
 
 ## Drawn above ground cars (z 0) and the scenery standing over them, below cars on the bridge (DECK_Z + 1).
@@ -2504,7 +2533,7 @@ func _trackside_spot(kind: String, o: float, side: float, away: float, size: flo
 func _touches_wall(kind: String, p: Vector2, size: float, turn: float) -> bool:
 	var half := _box_half(kind, size)
 	var box: bool = PROP_SHAPES.get(kind, [""])[0] == "box"
-	var gap := DECOR_WALL_GAP + WALL_WIDTH / 2.0
+	var gap := DECOR_WALL_GAP + wall_width() / 2.0
 	var reach := (half.length() if box else size * 0.5) + gap
 	var r := Vector2(reach, reach)
 	for cell in _cells_along(p - r, p + r):

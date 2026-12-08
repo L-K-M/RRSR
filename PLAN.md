@@ -34,7 +34,8 @@ specification, README.md covers controls and builds, and this file tracks the wo
   shapes drawn in code, standing where there is room in view of the road, those in the sky on clouds). Then
   (2026-12-08) the ground: eleven new grounds that each world's damp hollows and dry rises grow, along water, under
   trees and round what stands on the land, and 215 small things lying where they would, from flowers and
-  molehills to shells, embers, crumbs and moon craters. DESIGN.md (Look) states the rule.
+  molehills to shells, embers, crumbs and moon craters; and walls that stand up in perspective, as tall as they
+  would be. DESIGN.md (Look) states the rule.
 - The 2026-12-05 notes below are historical and describe the earlier three-track build.
 
 ## Status (2026-12-05)
