@@ -1220,6 +1220,7 @@
   "kind": "sheet",
   "cell": 16,
   "colours": 24,
+  "clear_fringe": true,
   "out": "assets/sprites/cover_flowers.png"
  },
  "cover_weeds": {
@@ -1227,6 +1228,7 @@
   "kind": "sheet",
   "cell": 16,
   "colours": 24,
+  "clear_fringe": true,
   "out": "assets/sprites/cover_weeds.png"
  },
  "cover_stones": {

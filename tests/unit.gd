@@ -1698,6 +1698,25 @@ func test_ground_cover_lies_off_the_road() -> void:
 		t.free()
 
 
+## The ground-cover sheets hold no stray pure colours. Shrinking their art in 8 bits leaves the faintest pixels of
+## an edge pure magenta or pure blue, and reducing those together with the pixels that show once gave a weed a
+## magenta dot and turned cornflowers pure blue.
+func test_ground_cover_sheets_hold_no_stray_pure_colours() -> void:
+	for f in DirAccess.get_files_at("res://assets/sprites"):
+		if not (f.begins_with("cover_") and f.ends_with(".png")):
+			continue
+		var img := Image.load_from_file(ProjectSettings.globalize_path("res://assets/sprites/" + f))
+		var stray := 0
+		for y in img.get_height():
+			for x in img.get_width():
+				var c := img.get_pixel(x, y)
+				if c.a8 == 0 or (c.r8 == c.g8 and c.g8 == c.b8):
+					continue   # unseen, or black, white or grey
+				if c.r8 in [0, 255] and c.g8 in [0, 255] and c.b8 in [0, 255]:
+					stray += 1
+		check(stray == 0, "%s: %d pixels of a pure primary or secondary colour" % [f, stray])
+
+
 ## A track lays the same ground, and the same things on it, every time it is built.
 func test_ground_is_the_same_each_time() -> void:
 	var a := Track.new()
