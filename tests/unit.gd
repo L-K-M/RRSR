@@ -279,6 +279,22 @@ func test_settings_type_check() -> void:
 	Game.settings = keep
 
 
+func test_minimap_mapping() -> void:
+	var view := Vector2(640, 360)
+	var bounds := Rect2(100, 200, 2000, 1500)
+	var r := UI.minimap_rect(view, bounds)
+	check(r.has_area(), "no minimap rect for a real track")
+	check(r.position.x >= 0.0 and r.end.x <= view.x and r.position.y >= 0.0 and r.end.y <= view.y, "minimap leaves the view")
+	check(r.end.y <= view.y - 3.0, "minimap is not at the bottom")
+	check(absf(r.size.x / r.size.y - bounds.size.x / bounds.size.y) < 0.01, "minimap does not keep the track's aspect")
+	check(UI.minimap_point(r, bounds, bounds.position).distance_to(r.position) < 0.01, "track corner does not map to the map corner")
+	check(UI.minimap_point(r, bounds, bounds.get_center()).distance_to(r.get_center()) < 0.01, "track centre does not map to the map centre")
+	check(UI.minimap_rect(view, Rect2()).has_area() == false, "degenerate bounds still give a rect")
+	# Narrow and tall tracks fit the same box.
+	var tall := UI.minimap_rect(view, Rect2(0, 0, 500, 4000))
+	check(tall.size.x <= 150.0 + 0.01 and tall.size.y <= 84.0 + 0.01, "tall track overflows the minimap box")
+
+
 func test_eight_humans_join_and_ninth_is_refused() -> void:
 	check(Game.MAX_HUMANS == 8, "maximum is %d, not 8" % Game.MAX_HUMANS)
 	for i in 8:

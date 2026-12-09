@@ -65,3 +65,18 @@ static func theme() -> Theme:
 	t.default_font = font()
 	t.default_font_size = S
 	return t
+
+
+## The minimap rectangle in a view of `view` size for a track with `bounds`: at most max_w x max_h,
+## at the bottom middle, keeping the track's aspect. Empty when the bounds are degenerate.
+static func minimap_rect(view: Vector2, bounds: Rect2, max_w := 150.0, max_h := 84.0) -> Rect2:
+	if bounds.size.x <= 0.0 or bounds.size.y <= 0.0:
+		return Rect2()
+	var s := minf(max_w / bounds.size.x, max_h / bounds.size.y)
+	var size := bounds.size * s
+	return Rect2(Vector2(view.x / 2.0 - size.x / 2.0, view.y - size.y - 4.0), size)
+
+
+## Where a world point `p` falls in the minimap `rect` of a track with `bounds`.
+static func minimap_point(rect: Rect2, bounds: Rect2, p: Vector2) -> Vector2:
+	return rect.position + (p - bounds.position) / bounds.size * rect.size

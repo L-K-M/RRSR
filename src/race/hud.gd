@@ -8,6 +8,7 @@ var _messages: Array[Dictionary] = []
 var _paused := false
 var _pause_index := 0
 var _pause_device := ""
+var _map := PackedVector2Array()   ## the track's centre samples, for the minimap
 const PAUSE_ITEMS := ["RESUME", "RESTART RACE", "QUIT TO TITLE"]
 
 
@@ -147,6 +148,7 @@ func _on_draw() -> void:
 		_panel(ci, _panel_position(car.driver.slot, size), car)
 	if race.humans.is_empty():
 		UI.text(ci, Vector2(4, 12), "ATTRACT  %s" % race.track.display_name, UI.S, UI.DIM)
+	_draw_minimap(ci, size)
 	# Countdown and finish.
 	if race.state == "countdown":
 		var n := ceili(-race.clock)
@@ -186,6 +188,35 @@ func _panel_position(slot: int, size: Vector2) -> Vector2:
 	if extra:
 		y += 44.0 if top else -44.0
 	return Vector2(x, y)
+
+
+## The track map in the free bottom centre: outline, supply beacons, every car (humans in their colour).
+func _draw_minimap(ci: Control, size: Vector2) -> void:
+	if race.track == null:
+		return
+	if _map.is_empty():
+		_map = race.track.centre.duplicate()   # one sample every Track.STEP along the lap
+	var bounds: Rect2 = race.track.bounds
+	var r := UI.minimap_rect(size, bounds)
+	if r.size.x < 8.0 or r.size.y < 8.0:
+		return
+	ci.draw_rect(r, UI.PANEL)
+	ci.draw_rect(r, Color(1, 1, 1, 0.12), false, 1.0)
+	var pts := PackedVector2Array()
+	for p in _map:
+		pts.append(UI.minimap_point(r, bounds, p))
+	pts.append(pts[0])   # the lap is closed
+	ci.draw_polyline(pts, UI.DIM, 1.0, true)
+	for b in race.pickups.boxes:
+		if b.cooldown <= 0.0:
+			ci.draw_circle(UI.minimap_point(r, bounds, b.pos), 1.5, UI.GOLD)
+	for car in race.cars:
+		if not car.driver.human:
+			ci.draw_circle(UI.minimap_point(r, bounds, car.global_position), 1.0, Color(0.8, 0.82, 0.9, 0.55))
+	for car in race.humans:
+		var p := UI.minimap_point(r, bounds, car.global_position)
+		ci.draw_circle(p, 2.0, car.driver.color)
+		ci.draw_arc(p, 2.0, 0, TAU, 8, Color(0, 0, 0, 0.6), 1.0)
 
 
 func _panel(ci: Control, at: Vector2, car: Car) -> void:
