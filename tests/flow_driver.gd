@@ -7,6 +7,7 @@ var done := {}
 var count := {}
 var releases: Array = []
 var total := 0.0
+var capture_failed := false
 
 
 func _ready() -> void:
@@ -84,7 +85,7 @@ func _process(dt: float) -> void:
 			at(1.3, func(): shot("shop%d" % count[name]))
 			at(1.5, func(): tap(KEY_TAB); tap(KEY_P))
 		"podium":
-			at(1.6, func(): shot("podium"); print("[flow] DONE"); get_tree().quit(0))
+			at(1.6, _finish)
 
 
 func at(time: float, f: Callable) -> void:
@@ -106,6 +107,23 @@ func _key(key: Key, pressed: bool) -> void:
 	Input.parse_input_event(e)
 
 
+func _finish() -> void:
+	shot("podium")
+	if not capture_failed:
+		print("[flow] DONE")
+	get_tree().quit(1 if capture_failed else 0)
+
+
 func shot(tag: String) -> void:
+	# An occluded window can keep its previous frame while the season advances.
+	RenderingServer.force_draw(false)
 	var img := get_viewport().get_texture().get_image()
-	img.save_png("%s_%s.png" % [prefix, tag])
+	var path := "%s_%s.png" % [prefix, tag]
+	if img == null or img.is_empty():
+		push_error("Empty viewport capturing %s" % path)
+		capture_failed = true
+		return
+	var err := img.save_png(path)
+	if err != OK:
+		push_error("Could not save %s: %s" % [path, error_string(err)])
+		capture_failed = true
