@@ -8,6 +8,8 @@ Reviewed on 2026-12-09 at main revision `12e8676` with Godot 4.7.2 on macOS. The
 - The eight-car pack is readable at the grid. Once it spreads, tiny colored tags can be hard to match to cars, and center-screen pickup notices compete with the racing line. The overpass still reads clearly at race zoom. The shop makes prices legible but its quick exit and trade actions depend heavily on the bottom key legend.
 - The baseline compile, full unit suite and two-lap AI simulations across all 18 circuits passed. The flow and screenshots use autopilot for driving. Physical pads, handheld viewing distance, Android touch and VoiceOver were outside this run.
 
+Six implementation patches from the second Mac review are tracked separately: [shop touch boundaries](https://github.com/L-K-M/RRSR/pull/41), [circuit names outside redraws](https://github.com/L-K-M/RRSR/pull/42), [results column alignment](https://github.com/L-K-M/RRSR/pull/43), [fresh flow screenshots](https://github.com/L-K-M/RRSR/pull/46), [valid preference ranges](https://github.com/L-K-M/RRSR/pull/50) and [touch input during pause](https://github.com/L-K-M/RRSR/pull/51). Their combined tree passed the unit suite and the rendered two-keyboard cup flow. To reproduce the stale screenshot failure, run the flow with `--disable-render-loop` and compare the last results, standings and podium images.
+
 ### Live race measurement on macOS
 
 In fresh processes on an M4 Max at a 1280×800 window, the probe measured synchronous race setup, first `frame_post_draw`, and nine seconds of application frame intervals beginning four seconds after race setup began. Eight autopilot seats shared the camera.
@@ -23,11 +25,15 @@ In fresh processes on an M4 Max at a 1280×800 window, the probe measured synchr
 
 Each run recorded 1,081 intervals and none exceeded 25 ms. The effects toggle covered particles, tyre marks and scenery life. These are application frame intervals from one short run of each case with concurrent machine load. Repeat at a controlled refresh rate before drawing conclusions about display presentation or the effect of any one layer. The three sampled circuits reached a first draw roughly 0.14 to 0.26 seconds after starting race setup. Profile that transition before cutting scenery for sustained frame rate.
 
+A separate 60-race-second Red Mesa sample on baseline `12e8676` used eight computer-driven human seats, one rival, seed 73513, GL Compatibility, dummy audio and a 1280×720 window. The M4 Max recorded 5,788 intervals between draw callbacks. Median was 8.56 ms, p95 13.31 ms and p99 13.89 ms. Ten exceeded 16.67 ms and six exceeded 33.33 ms. The largest callback gap was 8.28 s. Scene entry to first draw took 329 ms. Window visibility and OS scheduling were uncontrolled. Repeat in the foreground with separate physics, process and render traces to determine what happened during the long gap.
+
 ## Correctness and interaction
 
 ### Record close finishes in crossing order
 
 `Race._laps_and_places()` appends cars in the simulation array's grid order when two cross in the same 60 Hz step. Use pre- and post-move race distance to interpolate the crossing fraction for contenders in the same tick, then keep a stable grid-order fallback for exactly equal fractions. Use the same fractional timing for measured laps once tested. Cover different approach speeds, swapped grid order, exact ties, reverse motion, and catch-up and respawn so a teleport cannot produce a timed record. Decide how timeout finishers and non-finishers should read separately from this fix.
+
+Once timing and timeout rules are settled, compare a finish-gap column with a single photo-finish line for the closest pair. The race currently copies best lap, hits and damage into the results model without carrying over finish time. Check both presentations at 640×360 with an exact tie and an unfinished driver. Report only the precision the timing code measures.
 
 ### Give disconnected seats an exit path outside a race
 
@@ -36,6 +42,14 @@ The race pauses and accepts a replacement pad. Car choice, shop and press still 
 ### Separate shop navigation from irreversible actions on touch
 
 `shop.gd` uses a two-tap purchase for most rows. Give the car browser a visible Back control and keep row hit areas aligned with what the shop draws. Make item resale a distinct action with its price visible before input. Verify header taps, first and last visible rows, a scrolled panel, and all of the browser edges at phone size.
+
+### Give the garage a visible exit
+
+In `src/ui/garage.gd`, tapping the car details or the space outside the 108-car grid exits to the title. Prototype an explicit Back target in the existing footer. Keep stat bars inert and preserve directional browsing. Test the first and last cells and keyboard Back at 16:9 and 4:3. On a phone, check whether a new player can leave in one attempt without accidentally exiting while inspecting a car.
+
+### Reconcile the old licence rules with the current cup format
+
+`DESIGN.md` and the current cup test guarantee a start in every round even after poor finishes. Trace live writers of `Driver.out` and the licence fields, their effects on the grid, HUD place colours and shop buy-back, and any saved-data dependencies. Decide which dormant branches can be retired together. Verify a last-place human reaches round four and that every qualifying-place indicator still reflects a rule in play.
 
 ### Show provisional finishers and settle cup ties explicitly
 
@@ -53,7 +67,7 @@ Use the printed timing sheet for standings, the pit board for in-race updates an
 
 ### Cut repeated work from the shop
 
-The shop loads and parses the next circuit's JSON in `_draw_screen()`. It also reconstructs every driver's rows and sorts eligible garage cars during input and again when drawing. Cache the stable circuit heading at entry. Profile the row and garage work at eight seats and 108 unlocked cars before caching further. If it matters, invalidate per-driver rows on a purchase, sale, car change, licence change or redisplay when the garage changes. Confirm prices, available rows and selected state still update on the same frame.
+The shop reconstructs every driver's rows and sorts eligible garage cars during input and again when drawing. Profile the row and garage work at eight seats and 108 unlocked cars before caching further. If it matters, invalidate per-driver rows on a purchase, sale, car change, licence change or redisplay when the garage changes. Confirm prices, available rows and selected state still update on the same frame.
 
 ### Make the title interactive before starting the demo
 
@@ -67,13 +81,19 @@ Cars and camera currently update during the 60 Hz simulation and art is sampled 
 
 At 800p, the compact HUD fits in the corners, but the player identifier is remote from the corner panel, blue-on-grass tags are weak, and item notices stack near the race centre. Put a high-contrast P-number/window marker in each panel, use a light glyph on a dark outline above cars, and keep team color on a stripe or badge. Use a shape or number alongside color. Move per-player pickup feedback to that player's panel. Test every slot, similarly colored cars, cars alongside water/ice, offscreen countdowns and touch controls. Test on an actual Deck at arm's length.
 
+Include foliage, sand, an explosion and podium labels in the contrast test. At minimum camera zoom, time how quickly a player reacquires their own car after a wreck.
+
 ### Use the menu space for decisions
 
 The join screen spends most of its pixels on eight empty cards and repeats the same join instruction. Keep the eight seats visible, put the join call once above the lobby, and show the actual Leave input for the joined device. Reserve the big header type for the current action. The single-car and two-car picker leave a large blank bottom half, while the dense shop offers little purchase context. Fill decision space with a short, data-driven handling trait and show before/after stats for a part or trade-in. In Quick Race replace the text-only list with circuit silhouettes from the existing route data, plus surface and hazard icons. Keep pad focus and show Previous/Next actions that behave consistently with the page controls. Verify one, two, four and eight players and the last page.
 
+Try device-specific confirm hints alongside Leave. Check that a keyboard pair can discover the second layout after the first seat joins, and repeat with touch and a pad.
+
 ### Test semantic controls and reduced motion on macOS
 
 `Screen` draws nearly every menu and its hit targets on one Control. Prototype real focusable controls with the same pixel styling in Options first, retaining shared keyboard, pad and touch input. Check keyboard focus order and whether the platform exposes button names and values to VoiceOver on the shipped Godot build. Provide a static-menu option that freezes scroll and attract motion while preserving all text. Separately check standard macOS window behavior and Settings access, including Command-comma, focus loss during a race, reopening windowed mode and resizing on a Retina display. Keep native affordances at the window boundary and original game styling in the viewport.
+
+For audio, expose the existing music and effects gains independently in Options. Prototype stepped controls with an audible preview and a silent zero setting. Check that the current song responds without restarting, active and newly created engine loops inherit the effects level, and relaunch restores both preferences. Test step size with a keyboard, pad and touch. Opening Settings during a race should preserve pause ownership.
 
 ### Plan a clean macOS download experience
 
@@ -89,6 +109,8 @@ Add a repeatable solo trial reached from Quick Race, with a rolling restart, no 
 
 The current beacons are mirrored across three fixed fractions. Hand-place one optional beacon on a risky inside or rough line on Greenfield and Scissor Junction, reusing existing pickup and surface data. Draw its guaranteed item icon before the driving decision. Keep bridge, ramps, train tracks and walls clear using existing clearance helpers. Measure the trade across ordinary and off-road cars. Give AI an explicit choice only after human play establishes an interesting trade.
 
+Compare exit times with the same car on both lines, confirm the beacon is reachable throughout the supported field sizes, and check that a second human can read and contest the choice. AI should be able to finish without collecting it.
+
 ### Print a one-line race headline
 
 Use the existing race facts to turn one moment into a scrappy local-news line after results, or save it for the podium. Pilot a small copy set covering a win, the fastest lap from a lower place and a wreck-heavy race, using recorded facts and a stable selection. Keep the results table as the first read and skip a headline when the evidence is thin. Verify ties and mixed AI/human results, and keep the tone aligned with the press room.
@@ -96,6 +118,8 @@ Use the existing race facts to turn one moment into a scrappy local-news line af
 ### Give a returning couch group a faster rematch
 
 At Quick Race results add Race Again and Change Circuit. Keep seats and selected cars, reset a fresh race with normal start inventory, and bypass the lobby for Race Again. Use the existing car-class matching logic and check that disconnect recovery still works. Keep Quick Race outside the garage award path.
+
+Playtest who gets to start the rematch and which action initially has focus. Exercise the two keyboard layouts and a disconnected pad. Check that damage and ammo reset and that returning to the title remains available.
 
 ### Continue a cup between sessions
 
