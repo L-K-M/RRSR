@@ -51,9 +51,6 @@ const IDLE_WAVE := 0.04          ## the chance a second that a spectator waves a
 const STAND_OFF := 4.0           ## between the outer edge of a wall and the people along it
 const PERSON_GAP := 6.0          ## between the people in a crowd
 const START_SPAN := 50.0         ## along the fence either side of the start line, where its crowd stands
-const BEND := 0.45               ## a bend turning this far (radians) over BEND_SPAN draws a crowd and photographers,
-                                 ## the sharpest first
-const BEND_SPAN := 120.0
 const POLE := 12.0               ## how high a flag flies
 const POLE_X := 2.0              ## from the left of a flag's cell to its pole
 
@@ -225,7 +222,7 @@ func build(track: Track) -> void:
 	var listed: Array = LIFE.get(world, []).duplicate()
 	if world in PEOPLED:
 		_wind = Vector2.from_angle(_rng.randf() * TAU)
-		_bends = _sharp_bends()
+		_bends = track.sharp_bends()
 		for e: Dictionary in PEOPLE:
 			if e.sheet == "life_flags" and e.get("where", "") == "start":
 				e = e.duplicate()
@@ -462,27 +459,6 @@ func _agent(g: _Group) -> _Agent:
 	var a := _Agent.new()
 	a.col = int(g.e.col) if int(g.e.col) >= 0 else _rng.randi() % SheetQuads.GRID.x
 	return a
-
-
-## The sharpest bends, sharpest first: the offset of each apex, and which side (lateral sign) is its outside.
-func _sharp_bends() -> Array[Vector2]:
-	var step := 30.0
-	var n := floori(_track.length / step)
-	var turns := PackedFloat32Array()
-	for i in n:
-		var o := i * step
-		turns.append(wrapf(_track.tangent_at(o + BEND_SPAN * 0.5).angle() - _track.tangent_at(o - BEND_SPAN * 0.5).angle(),
-			-PI, PI))
-	var found: Array[Vector2] = []
-	var sharpness := {}
-	for i in n:
-		var t := absf(turns[i])
-		if t >= BEND and t >= absf(turns[posmod(i - 1, n)]) and t > absf(turns[(i + 1) % n]):
-			var apex := Vector2(i * step, -signf(turns[i]))
-			found.append(apex)
-			sharpness[apex] = t
-	found.sort_custom(func(a: Vector2, b: Vector2) -> bool: return sharpness[a] > sharpness[b])
-	return found
 
 
 ## The next sharp bend for a group of the entry's kind, one it has not stood at yet; Vector2.INF if none is left.

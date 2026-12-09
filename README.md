@@ -17,6 +17,7 @@ Android. See [DESIGN.md](DESIGN.md).
 - **Join:** each player presses A/Start on a controller, SPACE (WASD keys) or ENTER (arrow keys), or taps the
   screen on a phone or tablet. Up to eight players; computer drivers fill the field, with at least one
   computer car in every race.
+- **Standing start:** Keep off the gas through the red lights, then accelerate as they turn green for a quicker launch. With touch auto gas, hold BRAKE and release it on green. Holding gas early gives an ordinary start.
 - **Controllers:** left stick or D-pad steers, RT or A accelerates, LT or B brakes/reverses, X fires a
   rocket, LB drops a mine (or oil), Y uses the item (boost, seeker rocket), RB drifts, Start pauses.
 - **Keyboard 1:** W/S gas and brake, A/D steer, SPACE fire, C mine, V item, left SHIFT drift, ESC pause.

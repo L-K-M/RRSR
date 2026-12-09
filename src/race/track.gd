@@ -12,6 +12,8 @@ extends Node2D
 ## the roads do not meet (an overpass): each level has its own walls and car collision layer, the deck is drawn
 ## over the road below, and weapons, explosions and oil only touch cars on their own level.
 
+const BEND := 0.45
+const BEND_SPAN := 120.0
 const STEP := 8.0
 ## How far along the road offset_near() looks from the previous offset; far less than the loop of any crossing.
 const TRACK_WINDOW := 160.0
@@ -180,6 +182,8 @@ const SURFACES := {
 var data := {}
 var id := ""
 var display_name := ""
+var _start_lamps: Array[Node2D] = []
+var _red_lights := -1   ## -1 dark, zero green, otherwise the number of red lenses lit
 var curve := Curve2D.new()
 var length := 0.0
 var half_width := 36.0
@@ -187,6 +191,8 @@ var width_profile: Array = []
 var verge := 22.0
 var road_surface := "asphalt"
 var verge_surface := "grass"
+var crosswind: float:
+	get: return float(data.get("crosswind", 0.0))
 var runoff := RUNOFF
 var environment: Dictionary = {}
 var course_fixtures: Array[Dictionary] = []  ## boundary props with solid footprints
@@ -354,6 +360,8 @@ func build(d: Dictionary) -> void:
 	_build_pads(1)   # on the bridge decks, which _build_walls lays
 	_build_start()
 	_build_decor()
+	if crosswind != 0.0:
+		scenery.build_windsocks(self)
 	terrain.settle(self)
 	cover.build(self, ground_look.surface)
 	# On the land round the walls, over the scenery's feet; what flies goes in the height levels.
@@ -1035,8 +1043,15 @@ func add_patch(surface: String, pos: Vector2, radius: float, ttl: float, level :
 	patches.append(p)
 
 
+## Signed fraction of the local cross-track wind, shared by the cloth and the cars.
+func gust() -> float:
+	return sin(time * 1.3)
+
+
 func tick(dt: float) -> void:
 	time += dt
+	if crosswind != 0.0:
+		scenery.update_windsocks(gust(), time)
 	_tick_gates()
 	_tick_crossings()
 	_tick_trains()
@@ -1454,6 +1469,27 @@ func _ground_road_strips(left: PackedVector2Array, right: PackedVector2Array, su
 		else:
 			l.append(left[i])
 			r.append(right[i])
+
+
+## The sharpest bends, sharpest first: the offset of each apex, and which side (lateral sign) is its outside.
+func sharp_bends() -> Array[Vector2]:
+	var step := 30.0
+	var n := floori(length / step)
+	var turns := PackedFloat32Array()
+	for i in n:
+		var o := i * step
+		turns.append(wrapf(tangent_at(o + BEND_SPAN * 0.5).angle() - tangent_at(o - BEND_SPAN * 0.5).angle(),
+			-PI, PI))
+	var found: Array[Vector2] = []
+	var sharpness := {}
+	for i in n:
+		var t := absf(turns[i])
+		if t >= BEND and t >= absf(turns[posmod(i - 1, n)]) and t > absf(turns[(i + 1) % n]):
+			var apex := Vector2(i * step, -signf(turns[i]))
+			found.append(apex)
+			sharpness[apex] = t
+	found.sort_custom(func(a: Vector2, b: Vector2) -> bool: return sharpness[a] > sharpness[b])
+	return found
 
 
 ## Along each edge of a paved road a painted line, and kerbs through the bends on both sides, in the colours of the
@@ -1899,6 +1935,49 @@ func _build_start() -> void:
 	s.scale = Vector2(half_width_at(0.0) * 2.0 / s.texture.get_size().x, 1.0)
 	add_child(s)
 
+	var paint := Color("f2e9c5b0")
+	if road_surface in ["snow", "packed_snow", "ice"]:
+		paint = Color("53749bc9")
+	for slot in Game.MAX_CARS:
+		var o := grid_offset(slot)
+		var box := Line2D.new()
+		box.position = _grid_lane(o, _grid_side(slot))
+		box.rotation = heading_at(o)
+		var half := minf(11.0, half_width_at(o) * 0.45)
+		box.points = PackedVector2Array([Vector2(-half, 2), Vector2(-half, -16),
+			Vector2(half, -16), Vector2(half, 2)])
+		box.width = 1.7
+		box.default_color = paint
+		add_child(box)
+	# Flush signal strips sit either side of the stripe. Runoff stays driveable.
+	for side: float in [-1.0, 1.0]:
+		var lamp := Node2D.new()
+		lamp.position = s.position + right_at(0.0) * side * (half_width_at(0.0) + 8.0)
+		lamp.rotation = s.rotation
+		lamp.draw.connect(_draw_start_lamp.bind(lamp))
+		add_child(lamp)
+		_start_lamps.append(lamp)
+
+
+func set_start_lights(count: int) -> void:
+	if count == _red_lights:
+		return
+	_red_lights = count
+	for lamp in _start_lamps:
+		lamp.queue_redraw()
+
+
+func _draw_start_lamp(lamp: Node2D) -> void:
+	lamp.draw_rect(Rect2(-5, -15, 10, 30), Color("77766d"))
+	lamp.draw_rect(Rect2(-4, -14, 8, 28), Color("292b2b"))
+	for i in 3:
+		var colour := Color("514a43")
+		if _red_lights == 0:
+			colour = Color("71f39b")
+		elif i < _red_lights:
+			colour = Color("ff6155")
+		lamp.draw_circle(Vector2(0, 9 - 9 * i), 3.0, colour)
+
 
 func _cross_frame(o: float) -> Array:
 	## Centre, along-road direction and across-road direction at offset `o`.
@@ -2246,6 +2325,7 @@ func _build_decor() -> void:
 			_note_prop(grid, creek.course[i], (creek.half_widths[i] + creek.banks[i]) / DECOR_SPACING)
 		for pool in creek.pools:
 			_note_prop(grid, pool.pos, (pool.radius + Creek.BANK.y) / DECOR_SPACING)
+	preload("res://src/race/braking_boards.gd").install(self, grid)
 	_build_trackside(layer, kinds, rng, grid, scale_k)
 	count = maxi(0, count - _build_paddock(layer, kinds, rng, grid, scale_k))
 	count = maxi(0, count - _build_shore(layer, rng, grid, scale_k))

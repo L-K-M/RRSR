@@ -27,6 +27,8 @@ everybody in view. No names, characters, tracks, graphics, sounds or music from 
 - Arcade physics with a fixed 60 Hz step: throttle, brake/reverse, speed-dependent steering, lateral grip that
   depends on the surface (asphalt, dirt, grass, snow, ice, shallow water, oil). At racing speed ordinary
   steering takes a wider line. Slow down for a tight bend or drift to keep more speed through it.
+- A player who picks up the throttle in the first 0.30 s of green gets a rolling advantage of 23% of the
+  car's top speed. Holding gas through the countdown starts normally. Touch auto gas uses a brake release.
 - Drifting: hold the drift control and steer into a bend at speed. The car hops into a slide and points its
   nose inward as it carries speed around the bend. Ease off the steering for a sweeping arc, steer into
   the slide to tighten it, or countersteer to widen it. The slide keeps its direction until you let go.
@@ -90,7 +92,10 @@ Loose surfaces change which cars can make up time, and some branches open and cl
 An arrow marks the turnoff before the road splits. At a timed boom its face turns amber before closing
 and shows a red cross while the boom is down. Wheel ruts, ice scrapes and flush reflectors show where the
 service road leads. On several circuits the longer road offers supplies you pass up by taking the shortcut.
-Lights on a spent supply dock fill as it recharges.
+On roadside circuits, three, two and one stripe mark successive braking references before selected
+sharp bends. Alpine Pass uses orange boards against the snow.
+Lights on a spent supply dock fill as it recharges. On the three crosswind circuits, striped windsocks
+on the rim turn and fill with the same gusts that push the cars.
 Clockwork Works and Photon Skyway have sequences of tight alternating bends. On Moonbase Circuit,
 Scissor Junction and Pretzel Flyover, a ramp jumps from one deck to another over an earlier stretch.
 A car that falls through the opening lands on the lower road and loses the progress between the two.

@@ -68,6 +68,8 @@ var lap_start := 0.0
 var lap_timed := true     ## false after a catch-up move: the lap was not all driven, so it is not timed
 var last_lap := 0.0       ## seconds of the last fully driven lap (0 before the first)
 var best_lap := 0.0
+var launch_start := false       ## earned the standing-start bonus
+var _launch_ready := false
 var finished := false
 var finish_time := 0.0
 var place := 0
@@ -219,6 +221,19 @@ static func is_new_best(prev: float, now: float) -> bool:
 	return now > 0.0 and (prev <= 0.0 or now < prev - 0.0001)
 
 
+## The last red sample decides eligibility. Holding gas through the lights is a normal start.
+func sample_start(race_clock: float, auto_gas: bool) -> void:
+	if race_clock < 0.0:
+		_launch_ready = controls.throttle < 0.15 and (not auto_gas or controls.brake > 0.05)
+		return
+	if not _launch_ready or controls.throttle < 0.55 or controls.brake > 0.05:
+		return
+	_launch_ready = false
+	launch_start = true
+	velocity += forward() * max_speed * 0.23
+	fired.emit(self, "boost")
+
+
 func step(dt: float) -> void:
 	_count_down(dt)
 	if wreck_timer > 0.0:
@@ -321,10 +336,8 @@ func _drive(dt: float) -> void:
 	# Sideways grip: low grip (ice, oil) lets the car slide.
 	vl *= exp(-grip_now * dt)
 	velocity = fwd * vf + right * vl
-	if track != null:
-		var wind := float(track.data.get("crosswind", 0.0))
-		if wind != 0.0:
-			velocity += track.tangent_at(offset).orthogonal() * sin(track.time * 1.3) * wind * dt
+	if track != null and track.crosswind != 0.0:
+		velocity += track.tangent_at(offset).orthogonal() * track.gust() * track.crosswind * dt
 
 
 ## Start, charge, cash in or drop a drift. Called each tick on the ground, before steering.
