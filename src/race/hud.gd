@@ -8,6 +8,7 @@ var _messages: Array[Dictionary] = []
 var _paused := false
 var _pause_index := 0
 var _pause_device := ""
+var _minimap: Minimap
 const PAUSE_ITEMS := ["RESUME", "RESTART RACE", "QUIT TO TITLE"]
 
 
@@ -145,6 +146,7 @@ func _on_draw() -> void:
 	# Player panels in the corners. Slots 1-4 keep their original corners; slots 5-8 stack beside them.
 	for car in race.humans:
 		_panel(ci, _panel_position(car.driver.slot, size), car)
+	_draw_minimap(ci, size)
 	if race.humans.is_empty():
 		UI.text(ci, Vector2(4, 12), "ATTRACT  %s" % race.track.display_name, UI.S, UI.DIM)
 	# Countdown and finish.
@@ -173,6 +175,17 @@ func _on_draw() -> void:
 				col = Color(UI.DIM, 0.4)
 			var label: String = ("> %s <" if i == _pause_index else "%s") % PAUSE_ITEMS[i]
 			UI.text(ci, Vector2(0, size.y / 2.0 - 8 + i * 14), label, UI.S, col, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+
+
+## The circuit map, when the option is on: built once per race, then drawn with the cars and the view.
+func _draw_minimap(ci: Control, size: Vector2) -> void:
+	if not Game.settings.get("minimap", true) or race.track == null or race.camera == null:
+		return
+	if _minimap == null:
+		_minimap = Minimap.new()
+		_minimap.setup(race.track)
+	var touch := race.humans.any(func(c): return c.driver.device == "touch")
+	_minimap.draw_map(ci, Minimap.box_for(size, touch), race.cars, race.camera.visible_rect())
 
 
 ## Corner position for a player slot. Extra slots stack inward without covering the centre of the screen.
