@@ -2682,7 +2682,7 @@ func test_drift_charges_and_pays_a_boost() -> void:
 	c.free()
 
 
-## A drift released in mid-air still pays on landing, even if the brake goes on before the wheels touch.
+## A drift released in mid-air still pays on landing after a new press or braking.
 func test_drift_released_in_the_air_pays_on_landing() -> void:
 	var r := _race("greenfield")   # landing needs a car with a track and sprites
 	var c: Car = r.cars[0]
@@ -2696,6 +2696,7 @@ func test_drift_released_in_the_air_pays_on_landing() -> void:
 	c.airborne = 0.2
 	c.controls.drift = false
 	c._drive(1.0 / 60.0)
+	c.controls.drift = true
 	c.controls.brake = 1.0
 	c.controls.throttle = 0.0
 	c.airborne = 1.0 / 60.0
@@ -2752,6 +2753,50 @@ func test_drift_needs_speed_and_steering() -> void:
 	c.free()
 
 
+## A brief turn-in followed by neutral steering carries the car around a sweeping bend at full speed.
+func test_drift_carries_speed_around_a_sweeper() -> void:
+	var c := _drifter(300.0)
+	var dt := 1.0 / 60.0
+	c._drive(dt)
+	c.controls.steer = 0.0
+	var distance := c.velocity * dt
+	for i in 68:
+		c._drive(dt)
+		distance += c.velocity * dt
+	check(distance.distance_to(Vector2(220.0, -220.0)) < 24.0,
+		"neutral drift missed the exit of a 220 px radius bend: %s" % distance)
+	check(c.velocity.length() >= 297.0, "the slide scrubbed speed on pavement: %.1f" % c.velocity.length())
+	check(c.velocity.angle_to(c.forward()) > deg_to_rad(24.0), "the nose did not point into the slide")
+	check(c.drift_tier() >= 1, "the sweeping bend did not earn a boost")
+	c.free()
+
+
+func test_drift_release_accelerates_immediately() -> void:
+	var c := _drifter(300.0)
+	_drive_for(c, 1.0)
+	var exit_speed := c.velocity.length()
+	c.controls.steer = 0.0
+	c.controls.drift = false
+	_drive_for(c, 1.0 / 60.0)
+	check(c.velocity.length() > exit_speed + 6.0, "release did not accelerate on the first tick")
+	c.free()
+
+
+func test_cancelled_drift_requires_a_new_press() -> void:
+	var c := _drifter(220.0)
+	_drive_for(c, 1.0)
+	c._hit_wall(-c.velocity.normalized())
+	c.velocity = c.forward() * 220.0
+	_drive_for(c, 0.3)
+	check(c.drift_dir == 0, "the same held press restarted a cancelled drift")
+	c.controls.drift = false
+	c._drive(1.0 / 60.0)
+	c.controls.drift = true
+	c._drive(1.0 / 60.0)
+	check(c.drift_dir == 1, "a fresh press did not restart the drift")
+	c.free()
+
+
 ## In a drift the car always turns its own way: steering out widens the arc, steering in tightens it.
 func test_drift_steering_widens_and_tightens() -> void:
 	var turns := []
@@ -2759,9 +2804,9 @@ func test_drift_steering_widens_and_tightens() -> void:
 		var c := _drifter(220.0)
 		c._drive(1.0 / 60.0)
 		c.controls.steer = steer
-		var h0 := c.heading
+		var entry := c.velocity
 		_drive_for(c, 0.25)
-		turns.append(c.heading - h0)
+		turns.append(entry.angle_to(c.velocity))
 		c.free()
 	check(turns[0] > 0.0, "counter-steering turned the drift the other way")
 	check(turns[1] > turns[0] * 3.0, "steering into the drift does not tighten it enough: %s" % [turns])
