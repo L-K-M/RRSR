@@ -3275,6 +3275,8 @@ func test_timed_route_closes_its_own_entrance() -> void:
 	check(not t.blocks_shot(g.centre - approach, g.centre + approach), "open boom blocks the branch")
 	t.tick(g.open + 0.1)
 	check(not t.route_entry_open(route, 0.0), "branch should be shut")
+	check(is_equal_approx(t.route_stop_ahead(route, g.centre - 6.0 * approach, 160.0), 90.0),
+		"driver on the branch cannot see the closed boom")
 	check(t.blocks_shot(g.centre - approach, g.centre + approach), "shut boom does not block the branch")
 	var until_open: float = g.closed
 	t.tick(until_open)

@@ -1298,6 +1298,16 @@ func route_entry_open(route: AlternateRoute, arrival: float) -> bool:
 	return route.gate.is_empty() or (not route.gate.shut and _gate_closes_in(route.gate) > arrival)
 
 
+## Once a driver commits, it brakes if the boom closes before it gets there.
+func route_stop_ahead(route: AlternateRoute, pos: Vector2, ahead: float) -> float:
+	if route.gate.is_empty():
+		return -1.0
+	var distance := route.length * route.gate_fraction - route.along(pos)
+	if distance >= 0.0 and distance < ahead and not route_entry_open(route, 1.2):
+		return distance
+	return -1.0
+
+
 func _route_wall_runs() -> Array[Dictionary]:
 	var runs: Array[Dictionary] = []
 	for route in alternate_routes:

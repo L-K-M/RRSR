@@ -44,7 +44,7 @@
   [1, 1]
  ],
  "routes": [
-  {"from": 0.379, "to": 0.464, "width": 42, "surface": "concrete"}
+  {"from": 0.391, "to": 0.468, "width": 42, "surface": "concrete"}
  ],
  "features": [
   {"type": "bridge", "at": 0.0954, "len": 520},

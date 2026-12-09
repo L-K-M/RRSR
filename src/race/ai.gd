@@ -73,9 +73,12 @@ func think(car: Car, cars: Array, dt: float) -> void:
 	if t.busy_crossing_ahead(car.offset, 90.0 + maxf(spd, 0.0) * 0.6) >= 0.0:
 		corner = minf(corner, car.max_speed * lerpf(0.55, 1.0, clampf(car.driver.aggression, 0.0, 1.0)))
 	# Closed gate or train ahead: stop short of it.
-	var stop := t.stop_ahead(car.offset, 150.0 + maxf(spd, 0.0) * 0.7)
+	var braking_distance := 150.0 + maxf(spd, 0.0) * 0.7
+	var stop := t.stop_ahead(car.offset, braking_distance)
+	if car.alternate_route != null:
+		stop = t.route_stop_ahead(car.alternate_route, car.global_position, braking_distance)
 	var waiting := false
-	if stop >= 0.0 and car.alternate_route == null:
+	if stop >= 0.0:
 		corner = minf(corner, maxf(0.0, (stop - 40.0) * 2.4))
 		waiting = corner < 20.0
 	if waiting:
