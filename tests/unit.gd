@@ -96,6 +96,7 @@ func _reset() -> void:
 	Game.field.clear()
 	Game.last_order = []
 	Game.quick = false
+	Game.quick_rules = Game.QuickRules.CLASSIC
 	Game.autopilot = false
 
 
@@ -258,6 +259,48 @@ func test_quick_race_pages_reach_all_circuits() -> void:
 	screen._input_screen()
 	check(screen.sel == 0, "previous page did not return to first track")
 	screen.free()
+
+
+func test_quick_race_rules_follow_the_selected_cars() -> void:
+	var player := _human("kb_a")
+	Game.start_quick("wrecking_yard", Game.QuickRules.STOCK)
+	player.model = Cars.of_classes(["S"])[0]
+	var chosen := player.model
+	Game.fit_quick_field()
+	check(Game.quick_rules == Game.QuickRules.STOCK and player.model == chosen,
+		"fitting the field reset the rules or the player's car")
+	for driver in Game.field:
+		check(driver.ammo == Game.STOCK_AMMO and not driver.ram, "Stock car has a combat loadout")
+	Game.start_quick("wrecking_yard", Game.QuickRules.MAYHEM)
+	Game.fit_quick_field()
+	for driver in Game.field:
+		check(driver.ammo == Game.MAYHEM_AMMO and driver.ram, "Mayhem loadout missing from a car")
+	player.ammo.rocket -= 1
+	check(Game.field[1].ammo.rocket == Game.MAYHEM_AMMO.rocket, "cars share an ammo dictionary")
+	Game.start_season(0)
+	check(Game.quick_rules == Game.QuickRules.CLASSIC and player.ammo == Catalog.START_AMMO and not player.ram,
+		"Quick Race rules leaked into a cup")
+
+
+func test_rules_change_supply_docks() -> void:
+	for rules in [Game.QuickRules.STOCK, Game.QuickRules.MAYHEM]:
+		Game.start_quick("wrecking_yard", rules)
+		var r := Race.new()
+		r.headless = true
+		add_child(r)
+		r.setup(Game.track_id(), Game.grid_order(), 2)
+		var box: Dictionary = r.pickups.boxes[0]
+		if rules == Game.QuickRules.STOCK:
+			check(r.pickups.boxes.all(func(b): return b.item == "boost"), "Stock spawned a weapon")
+		var car := r.cars[0]
+		car.global_position = box.pos
+		r.pickups.tick(0.0, [car])
+		var expected: float = Race.MAYHEM_REFILL if rules == Game.QuickRules.MAYHEM else r.pickups.RESPAWN
+		check(is_equal_approx(box.cooldown, expected), "supply dock has the wrong refill time")
+		r.pickups.tick(expected, [])
+		if rules == Game.QuickRules.STOCK:
+			check(box.item == "boost", "Stock dock recharged with a weapon")
+		_drop(r)
 
 
 ## Results pay bonuses for the fastest lap and the most wrecks caused (DESIGN.md "Results").
