@@ -81,6 +81,9 @@ rails, and around its ends they hug the verge. Pretzel Flyover, a three-lobed kn
 is raced in quick races.
 A boost pad (`{"type": "boost", "at": …, "lat": …}`) is a short strip on one line of the road, usually the inside of
 a corner or the run-up to a jump; driving over it gives 0.9 s of boost. Bolder computer drivers take its line.
+Supply beacons occupy lines chosen for each course. A driver low on forward ammunition can peel out of the
+pack to rearm. Some ramps cover one lane, leaving the other available for a grounded pass or a pickup.
+A half-road boom can close one line through a corner while leaving the other open.
 docs/TRACK_DESIGN.md explains why tracks are built this way and what comes next.
 Worlds include the beach, Alps, heaven, hell, fantasy, oversized and miniaturized scenery, and a neon skyway.
 Some circuits add crosswinds or longer low-gravity jumps.

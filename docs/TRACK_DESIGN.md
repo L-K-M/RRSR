@@ -71,16 +71,26 @@ A pad is a short chevron strip on one line of the road that gives 0.9 s of boost
 two. Bolder computer drivers steer for a pad; in two-lap sims with eight cars they drove onto one 15 to 27 times
 out of the 32 possible passes per track, a pad that tops up a boost already running included.
 
-## Next
+### Racing lines and supplies
 
-In order of value for the effort:
+The Mario Kart World team tried adding bends to make long roads interesting, but found that drivers lost
+sight of their destination. A rail or wall along a readable road gave experienced players a second way
+to drive it. RRSR applies that idea to combat. Leave room to line up a shot and give a driver who needs
+ammunition a reason to leave that line. SuperTuxKart's designers also distinguish a jump everyone has to
+make from one a player can choose for a reward. A compulsory creek jump needs its whole approach. On an
+optional ramp, taking off clears traffic while staying on the pavement keeps the car steering and collecting
+supplies. [Nintendo developer interview][mk-world] · [SuperTuxKart jump design][stk2]
 
-1. **Shortcuts and split routes** with a price: a narrow path past water, a rough-surface cut that suits
-   off-road cars, a gate that is only sometimes open.
-2. **Pickups on risky lines.** Supply pickups are on the track now; putting some on the riskier lines, and
-   tying them into the shop economy, would give players behind something to aim for.
-3. **Variety within a lap:** chicanes, a long straight for weapons, a hairpin for ramming. Width changes and
-   unpaved sections are in.
+Each course authors its own supply stations. In `supply_lines`, each `at` is a fraction of a lap and each
+entry in `lanes` is a fraction of the local road half-width, positive to the driver's right. An isolated
+beacon makes racers contest a particular line. A spread across a wide exit lets several cars rearm before
+they meet again. A computer driver with at most one forward shot left aims for a live box on the approaching
+row. Aggressive drivers still prefer a nearby boost pad.
+
+A ramp can specify `"side": "left"` or `"side": "right"` to leave the opposite half of the road open.
+Without a side it spans the road. Reserve the full width for jumps where the landing matters to every car.
+On a gate the same field names the half of the road covered by the boom. A driver can take the open lane
+when the lamp flashes or gamble on reaching the short line before the boom drops.
 
 ## Checklist for a new track
 
@@ -101,3 +111,5 @@ In order of value for the effort:
 [stk2]: https://supertuxkart.net/Making_Tracks:_Advanced_Gameplay_Design
 [rational]: https://gamedeveloper.com/design/a-rational-approach-to-racing-game-track-design
 [magnopus]: https://www.magnopus.com/blog/the-art-of-designing-a-memorable-race-track
+
+[mk-world]: https://www.nintendo.com/en-gb/News/2025/May/Ask-the-Developer-Vol-18-Mario-Kart-World-Chapter-2-2832717.html
