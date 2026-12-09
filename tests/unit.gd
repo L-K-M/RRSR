@@ -279,6 +279,30 @@ func test_settings_type_check() -> void:
 	Game.settings = keep
 
 
+func test_volume_and_fullscreen_settings_round_trip() -> void:
+	var keep := Game.settings.duplicate()
+	var path := "user://unit_settings2.cfg"
+	var cfg := ConfigFile.new()
+	cfg.set_value("settings", "sfx", 0.5)
+	cfg.set_value("settings", "music", 0.2)
+	cfg.set_value("settings", "fullscreen", true)
+	cfg.set_value("settings", "rumble", "yes")   # wrong type: ignored
+	cfg.save(path)
+	Game._load_settings(path)
+	check(Game.settings.sfx == 0.5, "sfx volume not loaded")
+	check(Game.settings.music == 0.2, "music volume not loaded")
+	check(Game.settings.fullscreen == true, "fullscreen not loaded")
+	check(Game.settings.rumble == true, "wrong-typed rumble overwritten")
+	# Saving writes every key back, so the options screen keeps them across restarts.
+	Game.save_settings(path)
+	var again := ConfigFile.new()
+	check(again.load(path) == OK, "settings file not written")
+	check(again.get_value("settings", "fullscreen", false) == true, "fullscreen not saved")
+	check(absf(again.get_value("settings", "music", 0.0) - 0.2) < 0.001, "music not saved")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	Game.settings = keep
+
+
 func test_eight_humans_join_and_ninth_is_refused() -> void:
 	check(Game.MAX_HUMANS == 8, "maximum is %d, not 8" % Game.MAX_HUMANS)
 	for i in 8:

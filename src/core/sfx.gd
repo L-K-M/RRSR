@@ -76,6 +76,12 @@ func music(name: String) -> void:
 	_music.play()
 
 
+## Re-read the volume settings (the options screen changes them mid-play).
+func refresh_volume() -> void:
+	if _music.playing:
+		_music.volume_db = -6.0 + linear_to_db(maxf(float(Game.settings.music), 0.001))
+
+
 func play(name: String, volume_db := 0.0, pitch := 1.0, min_gap := 0.05) -> void:
 	if not _streams.has(name):
 		return
