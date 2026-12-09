@@ -97,11 +97,11 @@ func tick(dt: float, cars: Array) -> void:
 func _draw() -> void:
 	for i in boxes.size():
 		var box: Dictionary = boxes[i]
+		var pos: Vector2 = box.pos
+		_draw_dock(pos, 1.0 - box.cooldown / RESPAWN)
 		if box.cooldown > 0.0:
 			continue
-		var pos: Vector2 = box.pos
 		var bob := sin(_time * 3.0 + i) * 1.5
-		draw_circle(pos + Vector2(2, 3), 9.0, Color(0, 0, 0, 0.3))
 		var center := pos + Vector2(0, bob - 3.0)
 		var diamond := PackedVector2Array([center + Vector2(0, -10), center + Vector2(9, 0), center + Vector2(0, 10), center + Vector2(-9, 0)])
 		draw_colored_polygon(diamond, Color("253450"))
@@ -109,3 +109,12 @@ func _draw() -> void:
 		draw_colored_polygon(face, Color("f3b544"))
 		var spark := PackedVector2Array([center + Vector2(0, -5), center + Vector2(1, -1), center + Vector2(5, 0), center + Vector2(1, 1), center + Vector2(0, 5), center + Vector2(-1, 1), center + Vector2(-5, 0), center + Vector2(-1, -1)])
 		draw_colored_polygon(spark, Color("fff5ca"))
+
+
+func _draw_dock(pos: Vector2, charge: float) -> void:
+	draw_rect(Rect2(pos + Vector2(-9, -5), Vector2(20, 16)), Color(0, 0, 0, 0.3))
+	draw_rect(Rect2(pos + Vector2(-10, -7), Vector2(20, 16)), Color("252b32"))
+	draw_rect(Rect2(pos + Vector2(-8, -6), Vector2(16, 11)), Color("505650"))
+	for i in 4:
+		var light := Color("efb15b") if charge >= (i + 1) / 4.0 else Color("694e38")
+		draw_rect(Rect2(pos + Vector2(-8 + i * 4, 6), Vector2(3, 2)), light)
