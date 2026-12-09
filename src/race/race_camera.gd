@@ -10,6 +10,13 @@ const LOOK := 0.32   ## seconds of look-ahead
 
 var targets: Array = []   ## Car
 var _zoom := 1.0
+var _shake := 0.0
+var _shake_rng := RandomNumberGenerator.new()
+
+
+## Add a jolt (capped); the camera shakes this much and settles over about half a second.
+func add_shake(amount: float) -> void:
+	_shake = minf(_shake + amount, 12.0)
 
 
 func frame_targets(dt: float, instant := false) -> Array:
@@ -45,6 +52,15 @@ func frame_targets(dt: float, instant := false) -> Array:
 	zoom = Vector2(_zoom, _zoom)
 	global_position = global_position.lerp(box.get_center(), kp)
 	return dropped
+
+
+func _process(dt: float) -> void:
+	# The visual offset never changes the camera frame used for the race's off-screen rule.
+	if _shake <= 0.05:
+		offset = Vector2.ZERO
+		return
+	offset = Vector2(_shake_rng.randf_range(-1.0, 1.0), _shake_rng.randf_range(-1.0, 1.0)) * _shake
+	_shake = move_toward(_shake, 0.0, dt * 26.0)
 
 
 func _car_box(c: Car) -> Rect2:

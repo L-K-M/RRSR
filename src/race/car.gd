@@ -63,6 +63,7 @@ var race_distance := 0.0  ## total distance driven along the track (laps * lengt
 var lap := 0
 var lap_start := 0.0
 var lap_timed := true     ## false after a catch-up move: the lap was not all driven, so it is not timed
+var last_lap := 0.0       ## seconds of the last fully driven lap (0 before the first)
 var best_lap := 0.0
 var finished := false
 var finish_time := 0.0
@@ -206,6 +207,11 @@ func speed() -> float:
 
 func active() -> bool:
 	return wreck_timer <= 0.0
+
+
+## Whether `now` is a new personal best lap given the previous best `prev` (0: none yet).
+static func is_new_best(prev: float, now: float) -> bool:
+	return now > 0.0 and (prev <= 0.0 or now < prev - 0.0001)
 
 
 func step(dt: float) -> void:
