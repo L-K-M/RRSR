@@ -4,7 +4,7 @@ extends Screen
 var sel := 0
 
 ## Row ids in the order they are listed; the fullscreen row exists only on desktop.
-const IDS := ["laps", "cars", "sfx", "music", "rumble", "touch_gas", "effects"]
+const IDS := ["laps", "cars", "sfx", "music", "rumble", "touch_gas", "effects", "minimap"]
 const IDS_DESKTOP := IDS + ["fullscreen"]
 const VOLUME_STEPS := 10   ## slider steps for sfx and music, 0 … 10
 
@@ -29,6 +29,7 @@ func _items() -> Array:
 		"RUMBLE: %s" % ("ON" if s.rumble else "OFF"),
 		"TOUCH AUTO GAS: %s" % ("ON" if s.touch_gas else "OFF"),
 		"VISUAL EFFECTS: %s" % ("ON" if s.effects else "OFF"),
+		"MINIMAP: %s" % ("ON" if s.minimap else "OFF"),
 	]
 	if not OS.has_feature("mobile") and not OS.has_feature("web"):
 		labels.append("FULLSCREEN: %s" % ("ON" if _is_fullscreen() else "OFF"))
@@ -75,6 +76,7 @@ func _input_screen() -> void:
 		"rumble": s.rumble = not s.rumble
 		"touch_gas": s.touch_gas = not s.touch_gas
 		"effects": s.effects = not s.effects
+		"minimap": s.minimap = not s.minimap
 		"fullscreen":
 			var fs := not _is_fullscreen()
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fs else DisplayServer.WINDOW_MODE_WINDOWED)

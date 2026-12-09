@@ -9,7 +9,7 @@ const MAX_CARS := MAX_HUMANS + 1
 ## The full name (the project name, used for files and folders, is the short "RRSR").
 const TITLE := "RRSR: Radical Ramming Speed Racing"
 
-var settings := {"laps": 4, "rumble": true, "cars": 8, "sfx": 1.0, "music": 0.7, "touch_gas": true, "fullscreen": false, "effects": true}
+var settings := {"laps": 4, "rumble": true, "cars": 8, "sfx": 1.0, "music": 0.7, "touch_gas": true, "fullscreen": false, "effects": true, "minimap": true}
 var humans: Array[Driver] = []      ## joined players, slot order
 var field: Array[Driver] = []       ## everyone in the season (humans + computer)
 var series := 0

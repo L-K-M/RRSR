@@ -3839,3 +3839,40 @@ func test_new_best_lap_detection() -> void:
 	check(not Car.is_new_best(22.1, 22.1), "an equal lap is not a new best")
 	check(not Car.is_new_best(22.1, 23.0), "a slower lap is not a new best")
 	check(not Car.is_new_best(22.1, 0.0), "a cleared lap is not a new best")
+
+
+# --- Minimap --------------------------------------------------------------------
+
+## The minimap projects the whole circuit inside its box, keeps the aspect ratio, and puts the
+## track's middle at the box's middle. It is only a look, but a wrong projection would draw cars
+## off the map, so the maths is pinned here.
+func test_minimap_projects_the_circuit_into_its_box() -> void:
+	var bounds := Rect2(-100, -50, 1000, 500)
+	var box := Rect2(10, 20, 80, 60)
+	for p: Vector2 in [Vector2(-100, -50), Vector2(900, -50), Vector2(-100, 450), Vector2(900, 450), Vector2(400, 200)]:
+		var q := Minimap.project_into(p, bounds, box)
+		check(box.grow(0.01).has_point(q), "a world point %s projected outside the box: %s" % [p, q])
+	var centre := Minimap.project_into(Vector2(400, 200), bounds, box)
+	check(centre.is_equal_approx(box.get_center()), "the middle projected to %s, not the box's middle" % centre)
+	var a := Minimap.project_into(Vector2(-100, -50), bounds, box)
+	var b := Minimap.project_into(Vector2(900, -50), bounds, box)
+	var c := Minimap.project_into(Vector2(-100, 450), bounds, box)
+	check(is_equal_approx(absf(b.x - a.x) / absf(c.y - a.y), bounds.size.x / bounds.size.y), "the aspect ratio changed")
+
+
+## Every circuit's centre line fits in the map, whatever its shape, and the start is on it.
+func test_minimap_fits_every_circuit() -> void:
+	var box := Minimap.box_for(Vector2(640, 360), false)
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var m := Minimap.new()
+		m.setup(t)
+		check(m.outline.size() >= 8, "%s: the minimap outline has only %d points" % [id, m.outline.size()])
+		check(m.bounds.has_point(t.point_at(0.0)), "%s: the start is outside the minimap bounds" % id)
+		var outside := 0
+		for i in t.centre.size():
+			if not box.grow(0.01).has_point(m.project(t.centre[i], box)):
+				outside += 1
+		check(outside == 0, "%s: %d of %d centre samples projected outside the map" % [id, outside, t.centre.size()])
+		t.free()
