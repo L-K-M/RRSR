@@ -1,12 +1,18 @@
 extends Screen
 ## Season standings after each race; then the press room and shop, or the podium when the season is over.
 
+var _footer := "PRESS A / ENTER - CUP COMPLETE"
+
+
 func season_over() -> bool:
 	return Game.season_over()
 
 
 func _enter() -> void:
 	Sfx.music("title")
+	if not season_over():
+		var next_id: String = Catalog.SERIES[Game.series].tracks[Game.round_index + 1]
+		_footer = "PRESS A / ENTER - NEXT: " + Track.load_file(next_id).get("name", "").to_upper()
 
 
 func _input_screen() -> void:
@@ -40,4 +46,4 @@ func _draw_screen(size: Vector2) -> void:
 		draw_rect(Rect2(x0 + 12, y - 9, 8, 10), d.color)
 		var nm: String = (d.name if not d.human else "%s (%s)" % [d.name, d.label()]).substr(0, 18)
 		UI.text(self, Vector2(x0, y), "%-2d   %-18s  %6d  %9s" % [i, nm, d.points, UI.money(d.money) if d.human else ""], UI.S, UI.INK)
-	centre("PRESS A / ENTER" + (" - CUP COMPLETE" if season_over() else " - NEXT: " + Track.load_file(Catalog.SERIES[Game.series].tracks[Game.round_index + 1]).get("name", "").to_upper()), size.y - 14, UI.GOLD)
+	centre(_footer, size.y - 14, UI.GOLD)

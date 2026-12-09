@@ -1,11 +1,18 @@
 extends Screen
 ## Race results: finishing order, prize money, points, and race bonuses.
 
+const LAP_COLUMN := Vector2(195, 71)
+const PRIZE_COLUMN := Vector2(277, 62)
+const POINTS_COLUMN := Vector2(350, 50)
+
 var _notes: Array[Dictionary] = []
+var _track_name := ""
 
 
 func _enter() -> void:
 	Sfx.music("title")
+	var name_on_track: String = Track.load_file(Game.last_track).get("name", Game.last_track)
+	_track_name = name_on_track.to_upper()
 	var fastest := Game.fastest_lap(Game.last_order)
 	if fastest != null:
 		_notes.append({"text": "FASTEST LAP %.2f: %s  +%s" % [fastest.best_lap, _who(fastest), UI.money(int(Catalog.FASTEST_LAP_BONUS * _mult()))], "c": UI.GOLD})
@@ -37,11 +44,14 @@ func _on_tap(_p: Vector2) -> void:
 
 
 func _draw_screen(size: Vector2) -> void:
-	var name: String = Track.load_file(Game.last_track).get("name", Game.last_track).to_upper()
-	title("RESULTS - " + name, 24)
+	title("RESULTS - " + _track_name, 24)
 	var x0 := size.x / 2.0 - 200
 	var y := 50.0
-	UI.text(self, Vector2(x0, y), "POS  DRIVER              BEST LAP    PRIZE   PTS", UI.S, UI.DIM)
+	UI.text(self, Vector2(x0, y), "POS", UI.S, UI.DIM)
+	UI.text(self, Vector2(x0 + 64, y), "DRIVER", UI.S, UI.DIM)
+	_number(Vector2(x0, y), LAP_COLUMN, "BEST LAP", UI.DIM)
+	_number(Vector2(x0, y), PRIZE_COLUMN, "PRIZE", UI.DIM)
+	_number(Vector2(x0, y), POINTS_COLUMN, "PTS", UI.DIM)
 	y += 6
 	for d in Game.last_order:
 		y += 15
@@ -51,11 +61,22 @@ func _draw_screen(size: Vector2) -> void:
 		draw_rect(Rect2(x0 + 30, y - 9, 8, 10), d.color)
 		var lap := "%.2f" % d.best_lap if d.best_lap > 0.0 else "-"
 		var nm: String = (d.name if not d.human else "%s (%s)" % [d.name, d.label()]).substr(0, 18)
-		var line := "%-4s     %-18s  %8s  %7s  %4d" % [UI.ordinal(d.last_pos), nm, lap, UI.money(d.last_prize + d.last_bonus), Catalog.POINTS[mini(d.last_pos - 1, Catalog.POINTS.size() - 1)]]
-		UI.text(self, Vector2(x0, y), line, UI.S, UI.INK if d.human else Color(0.8, 0.82, 0.9))
+		var ink := UI.INK if d.human else Color(0.8, 0.82, 0.9)
+		var at := Vector2(x0, y)
+		var points: int = Catalog.POINTS[mini(d.last_pos - 1, Catalog.POINTS.size() - 1)]
+		UI.text(self, at, UI.ordinal(d.last_pos), UI.S, ink)
+		UI.text(self, at + Vector2(64, 0), nm, UI.S, ink)
+		_number(at, LAP_COLUMN, lap, ink)
+		_number(at, PRIZE_COLUMN, UI.money(d.last_prize + d.last_bonus), ink)
+		_number(at, POINTS_COLUMN, str(points), ink)
 	y += 20
 	for n in _notes:
 		centre(n.text, y, n.c)
 		y += 13
 	if t > 0.8:
 		centre("PRESS A / ENTER TO CONTINUE", size.y - 14, UI.GOLD if int(t * 2) % 2 == 0 else UI.DIM)
+
+
+# Each numeric column stores its left edge and width for both the heading and rows.
+func _number(at: Vector2, column: Vector2, value: String, ink: Color) -> void:
+	UI.text(self, at + Vector2(column.x, 0), value, UI.S, ink, HORIZONTAL_ALIGNMENT_RIGHT, column.y)
