@@ -384,10 +384,6 @@ func _lay(e: Dictionary, by: Dictionary = {}, index := 0) -> _Group:
 			var layer := _Layer.new()
 			layer.life = self
 			layer.groups.append(g)
-			if g.how != How.FLUTTER and not _track.bridges.is_empty():
-				# Birds fly higher than a bridge's deck and the cars on it, which draw over every level of the
-				# scenery: where there is one, birds draw over it all.
-				layer.z_index = Track.DECK_Z + 2 - Elevation.OVER_CARS_Z
 			_track.elevation.level(g.height).add_child(layer)
 			_layers.append(layer)
 			match g.how:

@@ -11,7 +11,14 @@ const CAMERA_HEIGHT := 900.0
 const OVER_CARS_Z := 4   ## levels above the ground draw over the cars: tall scenery hides what is behind it
 const MAX_HEIGHT := CAMERA_HEIGHT * 0.5
 
+var _overpass_height: float
+var _overpass_z: int
 var _levels := {}   ## whole-pixel height -> Node2D
+
+
+func _init(overpass_height := INF, overpass_z := OVER_CARS_Z) -> void:
+	_overpass_height = overpass_height
+	_overpass_z = overpass_z
 
 
 ## The node to put scenery in at `height` world units above the ground (negative: below it).
@@ -20,7 +27,8 @@ func level(height: float) -> Node2D:
 	if _levels.has(h):
 		return _levels[h]
 	var n := Node2D.new()
-	n.z_index = OVER_CARS_Z if h > 0 else 0
+	if h > 0:
+		n.z_index = _overpass_z if h > _overpass_height else OVER_CARS_Z
 	n.set_meta("height", float(h))
 	_levels[h] = n
 	add_child(n)

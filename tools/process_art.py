@@ -9,7 +9,8 @@ Each entry in tools/art_manifest.json names a raw image and how to treat it:
   sheet   - a grid of `grid` (columns, rows; default 4 x 3) separate things: each trimmed to what is drawn in its
             cell and scaled by the same factor, so that a cell's height becomes `cell`, then laid out again in a
             grid of equal cells, centred in them, and reduced to `colours` together. Cells listed in `skip` are
-            left empty.
+            left empty. A `pixel_overlay` replaces the top-left part of the processed sheet with
+            hand-drawn pixels, including their transparency.
 A tile may `match` another tile: its colours are pulled by `share` (0 to 1) towards that tile's mean colour, so a
 second ground of a world sits beside its first.
 
@@ -153,7 +154,13 @@ def sheet(img: Image.Image, entry: dict) -> Image.Image:
             h = max(1, min(out_h, round(thing.height * k)))
             small = box_down(thing, (w, h))
             atlas.paste(small, (c * out_w + (out_w - w) // 2, r * out_h + (out_h - h) // 2))
-    return reduce_colours(atlas, entry.get("colours", 24))
+    atlas = reduce_colours(atlas, entry.get("colours", 24))
+    if "pixel_overlay" in entry:
+        overlay = Image.open(ROOT / entry["pixel_overlay"]).convert("RGBA")
+        if overlay.width > atlas.width or overlay.height > atlas.height:
+            raise ValueError("pixel overlay exceeds the sheet")
+        atlas.paste(overlay, (0, 0))
+    return atlas
 
 
 def process(entry: dict) -> Image.Image:

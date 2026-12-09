@@ -302,7 +302,8 @@ func build(d: Dictionary) -> void:
 		sea = Sea.new()
 		sea.build(self, d.coast)
 		add_child(sea)
-	elevation = Elevation.new()
+	elevation = (Elevation.new() if bridges.is_empty()
+		else Elevation.new(BRIDGE_CLEARANCE, DECK_Z + 2))
 	add_child(elevation)
 	scenery = preload("res://src/race/themed_scenery.gd").new()
 	scenery.setup(self)
@@ -1417,8 +1418,9 @@ func wall_width() -> float:
 	return WALL_WIDTHS.get(data.get("wall", "tyrewall"), WALL_WIDTH)
 
 
-## Drawn above ground cars (z 0) and the scenery standing over them, below cars on the bridge (DECK_Z + 1).
+## The deck and its cars draw between low scenery and whatever rises above the bridge.
 const DECK_Z := 5
+const BRIDGE_CLEARANCE := 32.0   ## height of the bridge and its traffic for drawing order
 ## Over this distance at each end the rails close in from the wall line to the deck edge.
 const BRIDGE_TAPER := 70.0
 const BRIDGE_RAIL := 8.0       ## rails this far outside the road edge, mid-span
@@ -2673,6 +2675,8 @@ func _place_prop(layer: Node2D, grid: Dictionary, kind: String, p: Vector2, size
 	s.position = p
 	s.rotation = turn
 	s.scale = Vector2(k, k)
+	if kind == "cactus" and data.get("theme", "") == "hell":
+		s.modulate = Color(1.0, 0.34, 0.7)
 	layer.add_child(s)
 	if height > 0.0:
 		_raise(s, String(shape[0]), height, size)
@@ -2693,7 +2697,8 @@ func _note_prop(grid: Dictionary, p: Vector2, size: float) -> void:
 ## rounded heap (rocks, bushes); crown: a trunk under a canopy (trees, palms).
 func _raise(ground: Sprite2D, shape: String, height: float, size: float) -> void:
 	var slices := clampi(ceili(height / PROP_SLICE), 1, PROP_MAX_SLICES)
-	ground.modulate = Color(PROP_BASE_SHADE, PROP_BASE_SHADE, PROP_BASE_SHADE)
+	var tint := ground.modulate
+	ground.modulate = tint * Color(PROP_BASE_SHADE, PROP_BASE_SHADE, PROP_BASE_SHADE)
 	for j in range(1, slices + 1):
 		var t := float(j) / slices
 		var z := height * t
@@ -2718,7 +2723,7 @@ func _raise(ground: Sprite2D, shape: String, height: float, size: float) -> void
 		s.position = ground.position
 		s.rotation = ground.rotation
 		s.scale = ground.scale * spread
-		s.modulate = Color(shade, shade, shade)
+		s.modulate = tint * Color(shade, shade, shade)
 		elevation.level(z).add_child(s)
 
 

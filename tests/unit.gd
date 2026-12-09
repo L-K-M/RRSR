@@ -45,7 +45,9 @@ func _ready() -> void:
 		if n.begins_with("test_"):
 			_name = n
 			_reset()
+			var t0 := Time.get_ticks_msec()
 			call(n)
+			print("TIME %s %.3f" % [n, (Time.get_ticks_msec() - t0) / 1000.0])
 			_check_errors()
 	print("UNIT DONE failures=%d" % failures)
 	_reset()
@@ -1281,9 +1283,8 @@ func test_scenery_keeps_off_the_landmarks() -> void:
 		t.free()
 
 
-## What lies on the ground lies off the road and its verge, out of the water and off the railways: the whole of a
-## thing standing up, the middle of a flat one, which may run under the road's edge. A group, a stretch of wall or
-## the ground round a tree that is found clear as a whole must be clear for each thing in it.
+## Each world uses its ground-cover sheets. Cover stays off the road and verge, out of the water and off
+## railways. Stand-up objects must fit entirely, while flat details can run under the road edge.
 func test_ground_cover_lies_off_the_road() -> void:
 	for id in Catalog.all_tracks():
 		var t := Track.new()
@@ -1297,29 +1298,19 @@ func test_ground_cover_lies_off_the_road() -> void:
 			if absf(t.lateral_of(p, o)) - r < t.half_width_at(o) + t.verge or t.on_water(p, r) or t.on_railway(p, r):
 				bad += 1
 		check(bad == 0, "%s: %d of %d things lie on the road, in water or on a railway" % [id, bad, c.spots.size()])
-		t.free()
-
-
-## Every world with ground under its road has things lying on it from each of its sheets; a road in the sky has
-## none under it. The moon's craters are among them, no longer drawn under its road.
-func test_each_world_has_its_ground_cover() -> void:
-	for id in Catalog.all_tracks():
-		var t := Track.new()
-		t.build(Track.load_file(id))
 		var theme: String = t.data.get("theme", "")
 		var listed: Array = GroundCover.COVER.get(theme, GroundCover.COVER.get(t.ground_look.surface, []))
 		if t.ground_look.texture == null:
-			check(t.cover.spots.is_empty(), "%s: %d things lie in the sky" % [id, t.cover.spots.size()])
+			check(c.spots.is_empty(), "%s: %d things lie in the sky" % [id, c.spots.size()])
 		else:
 			check(not listed.is_empty(), "%s: nothing listed to lie on its ground" % id)
 			for e: Dictionary in listed:
-				check(int(t.cover.sheets.get(e.sheet, 0)) > 0, "%s: nothing from %s" % [id, e.sheet])
+				check(int(c.sheets.get(e.sheet, 0)) > 0, "%s: nothing from %s" % [id, e.sheet])
+		if id == "lunar_loop":
+			var craters := int(c.sheets.get("cover_craters", 0))
+			check(craters >= 20, "the moon has %d big craters" % craters)
+			check(t.ground_look.texture != null, "the moon's ground is a plain colour")
 		t.free()
-	var moon := Track.new()
-	moon.build(Track.load_file("lunar_loop"))
-	check(int(moon.cover.sheets.get("cover_craters", 0)) >= 20, "the moon has %d big craters" % moon.cover.sheets.get("cover_craters", 0))
-	check(moon.ground_look.texture != null, "the moon's ground is a plain colour")
-	moon.free()
 
 
 ## A track lays the same ground, and the same things on it, every time it is built.
@@ -1403,8 +1394,8 @@ func test_road_wear_is_the_same_each_time() -> void:
 		b.free()
 
 
-## Each road wears as it would: asphalt is mended in patches and cracks, concrete cracks, and rubber and oil lie
-## on both; a dirt road has puddles and stones instead, and a snow road ice and stones.
+## Each road wears as it would: asphalt is mended in patches and cracks, concrete has cracked and worn slabs,
+## and rubber and oil lie on both; a dirt road has puddles and stones instead, and a snow road ice and stones.
 func test_each_road_wears_as_it_would() -> void:
 	for id in Catalog.all_tracks():
 		var t := Track.new()
@@ -1419,6 +1410,14 @@ func test_each_road_wears_as_it_would() -> void:
 			var wet := "cover_snowcover" if t.road_surface == "packed_snow" else "cover_puddles"
 			check(int(w.sheets.get(wet, 0)) > 0, "%s: nothing from %s on its %s" % [id, wet, t.road_surface])
 			check(int(w.sheets.get("cover_stones", 0)) > 0, "%s: no stones on its %s" % [id, t.road_surface])
+		var slabs: SheetQuads = w._quads.get("cover_slabwear")
+		check((slabs != null) == (t.road_surface == "concrete"), "%s: slab wear on the wrong surface" % id)
+		if slabs != null:
+			for point in slabs._verts:
+				var o := t.offset_of(point)
+				var lat := t.lateral_of(point, o)
+				check(t.surface_at(point, o, lat) == "concrete" and not t.on_water(point, 0.0) and not t.on_railway(point, 0.0),
+					"%s: a worn slab extends off the concrete at %s" % [id, point])
 		if t.road_surface == "asphalt":
 			check(w.repairs > 0, "%s: its asphalt is never mended" % id)
 		else:
@@ -1555,8 +1554,7 @@ func _on_sprite(prop: Dictionary, p: Vector2, sprites: Dictionary) -> bool:
 
 
 ## Birds draw at their height among the scenery's levels, hidden by what stands taller (the enchanted wood's great
-## trees over its bats); where a bridge carries the road, over all of it, as they fly higher than its deck and the
-## cars on it.
+## trees over its bats). On a bridge track, they also draw over the deck and the cars on it.
 func test_birds_fly_among_the_scenery() -> void:
 	for id in ["enchanted_wood", "pretzel_flyover"]:
 		var t := Track.new()
@@ -1564,20 +1562,22 @@ func test_birds_fly_among_the_scenery() -> void:
 		var birds: Array = t.life._layers.filter(func(layer) -> bool: return layer.groups.size() == 1 \
 			and layer.groups[0].how in [Life.How.FLOCK, Life.How.SOAR])
 		check(not birds.is_empty(), "%s: no birds" % id)
+		if not t.bridges.is_empty():
+			var below := t.elevation.level(Track.BRIDGE_CLEARANCE)
+			check(_z_index(below) < Track.DECK_Z, "%s: low scenery drawn over the deck" % id)
 		for layer in birds:
 			var height: float = layer.groups[0].height
 			if not t.bridges.is_empty():
 				check(_z_index(layer) > Track.DECK_Z + 1, "%s: birds drawn under the cars on its bridge" % id)
-				continue
-			var taller := 0
+			# Exercise both sides of the bird layer even when the track has no prop at these heights.
+			t.elevation.level(height - 1.0)
+			t.elevation.level(height + 1.0)
 			for level: Node2D in t.elevation.get_children():
 				var h: float = level.get_meta("height")
 				if h == height:
 					continue
-				taller += 1 if h > height else 0
 				check(_draws_over(layer, level) == (h < height), "%s: birds at %.0f drawn %s the scenery at %.0f" \
 					% [id, height, "under" if h < height else "over", h])
-			check(taller > 0, "%s: no scenery stands taller than its birds at %.0f" % [id, height])
 		t.free()
 
 
@@ -1896,6 +1896,17 @@ func test_the_sea_keeps_off_the_land() -> void:
 			"%s: the shore changed between builds" % id)
 		again.free()
 		t.free()
+
+
+## The shore's land envelope accounts for the wall width configured on the track.
+func test_the_shore_leaves_room_for_thicker_walls() -> void:
+	var t := Track.new()
+	t.build(Track.load_file("beach_bay"))
+	var standard: PackedFloat32Array = t.sea._land(t)
+	t.data["wall"] = "hedge"
+	var thick: PackedFloat32Array = t.sea._land(t)
+	check(thick.size() == standard.size() and thick != standard, "coast ignores thicker walls")
+	t.free()
 
 
 ## The things of a shore stand where they would: on a beach, parasols on the dry sand with loungers beside them;

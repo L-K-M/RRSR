@@ -5,7 +5,7 @@ extends Node2D
 ##   braking zones before the sharpest bends and through their apexes, and now and then elsewhere: a strip along a
 ##   wheel track, a lane's width, a trench across the road or a small square over a pothole, each sealed with tar
 ##   round its edges. Cracks run across it and along its middle, sealed with tar, more where the road is older, and
-##   chips are broken out of it here and there. A concrete road cracks too.
+##   chips are broken out of it here and there. A concrete road cracks too, with stains and damaged slabs.
 ## - Rubber worn off the tyres (marbles) lies off the line on the outside of the bends, and oil where the cars
 ##   stand on the grid and where they brake hardest.
 ## - On a dirt or snow road, puddles (or ice and slush) lie in the wheel tracks and stones on it, pushed aside.
@@ -28,6 +28,8 @@ const GRID_OIL := Vector2i(1, 2)  ## oil stains under each grid slot, fewest and
 const PUDDLES := 1.0 / 170.0      ## puddles per pixel of a dirt or snow road
 const STONES := 1.0 / 30.0        ## stones per pixel of a dirt or snow road
 const WIDE := 0.7                 ## the chance that cars have run wide out of a sharp bend, once or twice
+const SLAB_INTERVAL := 320.0     ## average distance between visibly worn concrete slabs
+const SLAB_WEAR := Color(1.0, 1.0, 1.0, 0.55)
 const RAIL_CLEAR := 10.0          ## nothing laid reaches farther than this from where it lies: kept off a railway
 const RUT := Color(0.0, 0.0, 0.0, 0.17)   ## a rut through the verge and the runoff
 const WHEEL_TRACK := 11.0         ## between a car's left and right wheels
@@ -78,6 +80,8 @@ func build(track: Track) -> void:
 		_lay_puddles_and_stones(surface)
 	if track.runoff > 0.0:
 		_lay_run_wide()
+	if surface == "concrete":
+		_lay_slab_wear()
 	if not _patch_tris.is_empty():
 		add_child(GroundMesh.triangles(track, _patch_tris, Art.tex("asphalt_patch"), track.road_tint()))
 	if not _lines.is_empty():
@@ -168,6 +172,36 @@ func _lay_cracks(asphalt: bool) -> void:
 		if asphalt and _rng.randf() < 0.3:
 			_put("cover_roadwear", CHIP_CELLS[_rng.randi() % CHIP_CELLS.size()],
 				_at(i, _rng.randf_range(-0.8, 0.8)), true)
+
+
+## Worn slabs follow the road's direction. Leave clearance for the whole fragment at edges and features.
+func _lay_slab_wear() -> void:
+	var tint := _track.road_tint() * SLAB_WEAR
+	var quads := SheetQuads.new("cover_slabwear", tint)
+	var cells := SheetQuads.cells("cover_slabwear")
+	var o := _rng.randf_range(0.0, SLAB_INTERVAL)
+	while o < _track.length:
+		var i := int(o / STEP) % _road.count
+		o += _rng.randf_range(0.6, 1.4) * SLAB_INTERVAL
+		var rect := cells[_rng.randi_range(0, cells.size() - 1)]
+		var reach := rect.size.length() * 0.5 + 1.0
+		var span := ceili(reach / STEP)
+		var clear := true
+		for j in range(i - span, i + span + 1):
+			if not _plain(j):
+				clear = false
+				break
+		if not clear or not rect.has_area() or _road.half[i] < reach:
+			continue
+		var lane := _rng.randf_range(-1.0, 1.0) * (1.0 - reach / _road.half[i])
+		var centre := _at(i, lane)
+		if _track.on_water(centre, reach) or _track.on_railway(centre, reach):
+			continue
+		quads.add(rect, centre, _road.right[i].orthogonal().angle(), false)
+		spots.append(centre)
+	if quads.count > 0:
+		_quads["cover_slabwear"] = quads
+		sheets["cover_slabwear"] = quads.count
 
 
 ## A crack at survey index `i`: `across` (from lateral share x to y), or along the road at lateral share x for y
