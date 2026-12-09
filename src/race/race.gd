@@ -10,6 +10,9 @@ const LAUNCH_WINDOW := 0.30     ## time after green to pick up the throttle
 const FINISH_WAIT := 6.0
 const OFFSCREEN_LIMIT := 3.0
 const CATCH_UP_GAP := 46.0      ## a laggard comes back this far behind a car on screen
+const TAKEDOWN_BOOST := 1.15
+const TAKEDOWN_WINDOW := 3.0    ## credit a follow-up crash only shortly after the attack
+const MAYHEM_REFILL := 4.0
 
 var track: Track
 var world: Node2D
@@ -28,6 +31,7 @@ var state := "countdown"         ## countdown, racing, done
 var clock := -COUNTDOWN
 var frame := 0
 var laps := 4
+var quick_rules := Game.QuickRules.CLASSIC
 var finish_order: Array[Car] = []
 var end_timer := -1.0
 var headless := false            ## tests: no camera, HUD or scene change
@@ -63,7 +67,11 @@ func setup(track_id: String, order: Array[Driver], lap_count: int) -> void:
 	track.set_start_lights(1)
 	world.add_child(track)
 	pickups = preload("res://src/race/pickups.gd").new()
-	pickups.setup(track)
+	quick_rules = Game.quick_rules if Game.quick else Game.QuickRules.CLASSIC
+	match quick_rules:
+		Game.QuickRules.STOCK: pickups.setup(track, ["boost"])
+		Game.QuickRules.MAYHEM: pickups.setup(track, pickups.ITEMS, MAYHEM_REFILL)
+		_: pickups.setup(track)
 	pickups.collected.connect(_on_pickup)
 	world.add_child(pickups)
 	_weapon_layer = Node2D.new()
@@ -212,6 +220,8 @@ func _laps_and_places() -> void:
 			car.lap_timed = true
 			car.lap = lap_now
 			car.lap_start = clock
+			if laps > 1 and lap_now == laps - 1 and car.driver.human and hud != null:
+				hud.final_lap(car)
 		if car.race_distance >= laps * track.length:
 			car.finished = true
 			car.finish_time = clock
@@ -376,12 +386,22 @@ func _step_fx(dt: float) -> void:
 
 
 func _on_wrecked(car: Car, by: Car) -> void:
-	_fx(car.level, true).wreck(car.global_position, car.velocity)
+	var recent_attack := by != null and clock - car.last_hit_at <= TAKEDOWN_WINDOW
+	var takedown := racing() and recent_attack and by.active() and not by.finished
+	if takedown:
+		by.boost_timer = maxf(by.boost_timer, TAKEDOWN_BOOST)
+		_sound("boost", by.global_position, -4.0)
+	var bloody := recent_attack and car.surface != "gap"
+	_fx(car.level, true).wreck(car.global_position, car.velocity, bloody)
+	if bloody:
+		_fx(car.level, false).wreck_stain(car.global_position, car.velocity)
 	_sound("splash" if car.surface == "gap" else "wreck", car.global_position)
 	_shake_near(car.global_position, 6.0)
 	if car.driver.human:
 		Devices.rumble(car.driver.device, 0.8, 1.0, 0.6)
-	if hud != null and (car.driver.human or (by != null and by.driver.human)):
+	if hud != null and takedown and by.driver.human:
+		hud.message("%s TAKEDOWN: %s  +TURBO" % [by.driver.label(), car.driver.label()], UI.GOLD)
+	elif hud != null and (car.driver.human or (by != null and by.driver.human)):
 		hud.message("%s WRECKED%s" % [car.driver.label(), "" if by == null else " BY " + by.driver.label()], car.driver.color)
 
 
@@ -392,6 +412,10 @@ func _on_fired(car: Car, kind: String) -> void:
 		"boost": _sound("boost", car.global_position, -2.0)
 		"drift": _sound("skid", car.global_position, -8.0)
 		"drift_boost": _sound("boost", car.global_position, -6.0)
+		"landing_boost":
+			_sound("boost", car.global_position, -6.0)
+			if hud != null and car.driver.human:
+				hud.message("%s CLEAN LANDING  +TURBO" % car.driver.label(), UI.GOLD)
 
 
 ## A camera jolt for something violent at `pos`, scaled by how close a human car is.

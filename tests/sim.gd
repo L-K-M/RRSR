@@ -1,6 +1,6 @@
 extends Node
 ## Headless all-computer race on each track: every car must finish within the time limit.
-## godot --headless --fixed-fps 60 res://tests/sim.tscn [-- track ...]
+## godot --headless --fixed-fps 60 res://tests/sim.tscn [-- [--stock|--mayhem] [track ...]]
 
 const LAPS := 2
 const LIMIT := 240.0
@@ -10,10 +10,17 @@ var race: Race
 var current := -1
 var failures := 0
 var stats := {}
+var quick_rules := Game.QuickRules.CLASSIC
 
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
+	if not args.is_empty():
+		match args[0]:
+			"--stock": quick_rules = Game.QuickRules.STOCK
+			"--mayhem": quick_rules = Game.QuickRules.MAYHEM
+		if quick_rules != Game.QuickRules.CLASSIC:
+			args.remove_at(0)
 	if not args.is_empty():
 		tracks = args
 	_next()
@@ -28,7 +35,7 @@ func _next() -> void:
 		get_tree().quit(1 if failures > 0 else 0)
 		return
 	Game.humans.clear()
-	Game.start_quick(tracks[current])
+	Game.start_quick(tracks[current], quick_rules)
 	# Race each track against computer drivers as good as in the cup it belongs to (quick races use the first
 	# cup's), so the faster, drifting drivers of the later cups are covered too.
 	var lift := _cup_skill(tracks[current]) - float(Catalog.SERIES[0].skill)

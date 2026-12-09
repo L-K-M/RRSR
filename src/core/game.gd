@@ -9,6 +9,11 @@ const MAX_CARS := MAX_HUMANS + 1
 ## The full name (the project name, used for files and folders, is the short "RRSR").
 const TITLE := "RRSR: Radical Ramming Speed Racing"
 
+enum QuickRules { CLASSIC, STOCK, MAYHEM }
+
+const STOCK_AMMO := {"rocket": 0, "mine": 0, "homing": 0, "oil": 0, "boost": 1}
+const MAYHEM_AMMO := {"rocket": 8, "mine": 5, "homing": 2, "oil": 2, "boost": 2}
+
 var settings := {"laps": 4, "rumble": true, "cars": 8, "sfx": 1.0, "music": 0.7, "touch_gas": true, "fullscreen": false, "effects": true, "minimap": true}
 var humans: Array[Driver] = []      ## joined players, slot order
 var field: Array[Driver] = []       ## everyone in the season (humans + computer)
@@ -16,6 +21,7 @@ var series := 0
 var round_index := 0
 var quick := false                  ## single race, no season
 var quick_track := "greenfield"
+var quick_rules := QuickRules.CLASSIC
 var last_order: Array[Driver] = []  ## finishing order of the last race
 var last_track := ""
 var autopilot := false              ## tests and demos: computer drives the human cars
@@ -93,14 +99,16 @@ func _free_slot() -> int:
 
 func start_season(series_index: int) -> void:
 	quick = false
+	quick_rules = QuickRules.CLASSIC
 	series = series_index
 	round_index = 0
 	_make_field()
 
 
-func start_quick(track_id: String) -> void:
+func start_quick(track_id: String, rules := QuickRules.CLASSIC) -> void:
 	quick = true
 	quick_track = track_id
+	quick_rules = rules
 	series = 0
 	round_index = 0
 	_make_field()
@@ -143,6 +151,12 @@ func _make_field() -> void:
 		d.model = _ai_car(rng, field)
 		field.append(d)
 		i += 1
+	if quick and quick_rules != QuickRules.CLASSIC:
+		var mayhem := quick_rules == QuickRules.MAYHEM
+		var stock := MAYHEM_AMMO if mayhem else STOCK_AMMO
+		for d in field:
+			d.ram = mayhem
+			d.ammo = stock.duplicate()
 
 
 ## A car for a computer driver from the series' classes, different from the cars already in the field when

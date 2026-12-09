@@ -13,6 +13,8 @@ const CAR_LAYER := 2
 const BRIDGE_WALL_LAYER := 3
 const BRIDGE_CAR_LAYER := 4
 const AIR_TIME_MAX := 0.9
+const LANDING_BOOST := 0.65
+const LANDING_ALIGNMENT := 0.94    ## within about 20 degrees of the direction of the road
 const WRECK_TIME := 3.0
 const REVERSE_SPEED := 90.0
 const BRAKE_DECEL := 520.0
@@ -85,6 +87,7 @@ var fire_cooldown := 0.0
 var surface := "asphalt"
 var off_track := false    ## beyond the verge in the runoff (not on an unpaved section): slow going
 var last_hit_by: Car = null
+var last_hit_at := -INF
 var hits := 0
 var wrecks_caused := 0
 var wrecks := 0           ## times this car was wrecked
@@ -498,6 +501,8 @@ func take_damage(amount: float, by: Car) -> void:
 	damage += amount / armour
 	if by != null and by != self:
 		last_hit_by = by
+		if race != null:
+			last_hit_at = race.clock
 	if damage >= 100.0:
 		damage = 100.0
 		_wreck()
@@ -508,12 +513,14 @@ func _wreck() -> void:
 	end_drift(false)
 	wreck_timer = WRECK_TIME
 	airborne = 0.0
-	velocity = Vector2.ZERO
+	boost_timer = 0.0
+	drift_boost = 0.0
 	_set_layers()
 	body.modulate = Color(0.25, 0.25, 0.25)
 	if last_hit_by != null:
 		last_hit_by.wrecks_caused += 1
 	wrecked.emit(self, last_hit_by)
+	velocity = Vector2.ZERO
 
 
 func _respawn() -> void:
@@ -523,6 +530,7 @@ func _respawn() -> void:
 	race_distance += _unwrap(offset - old)
 	damage = 45.0
 	last_hit_by = null
+	last_hit_at = -INF
 	_set_layers()
 	body.modulate = Color.WHITE
 	body.scale = shadow.scale
@@ -575,7 +583,18 @@ func _land() -> void:
 		_splash()
 		return
 	if race != null:
-		race.landing(global_position, velocity, track.surface_at(global_position, offset, lateral, level), level)
+		var ground := track.surface_at(global_position, offset, lateral, level)
+		race.landing(global_position, velocity, ground, level)
+		if race.racing() and not finished and _clean_landing(ground):
+			drift_boost = maxf(drift_boost, LANDING_BOOST)
+			fired.emit(self, "landing_boost")
+
+
+func _clean_landing(ground: String) -> bool:
+	return air_total > 0.0 and absf(lateral) + size.x * 0.5 <= track.half_width_at(offset) \
+		and not track.ramp_at(offset, lateral) and ground != "oil" and spin_timer <= 0.0 \
+		and velocity.length() >= maxf(DRIFT_START_SPEED, max_speed * 0.65) \
+		and velocity.normalized().dot(track.tangent_at(offset)) >= LANDING_ALIGNMENT
 
 
 ## The opening belongs to the upper road until the car comes down. Project
@@ -603,7 +622,8 @@ func _fall_to_lower_road(jump: Dictionary) -> bool:
 
 
 func _splash() -> void:
-	take_damage(200.0, last_hit_by)
+	surface = "gap"
+	take_damage(200.0, null)
 
 
 func _track_progress() -> void:
@@ -694,6 +714,8 @@ func _fire(kind: String) -> void:
 ## Sparks from the rear wheels while drifting, in the colour of the tier reached: a few grey flecks while
 ## charging, then blue, orange and violet.
 func _draw_sparks() -> void:
+	if race != null and race.effects_enabled and not finished and active() and (boost_timer > 0.0 or drift_boost > 0.0):
+		_draw_exhaust()
 	if drift_dir == 0 or airborne > 0.0:
 		return
 	var colours := [Color(0.85, 0.85, 0.8, 0.6), Color("72dfff"), Color("ff9c3f"), Color("ed8fff")]
@@ -710,6 +732,19 @@ func _draw_sparks() -> void:
 			sparks.draw_line(wheel, wheel + dir * reach, col, 1.0 if tier < 2 else 2.0)
 			if tier > 0:
 				sparks.draw_rect(Rect2(wheel + dir * (reach + 1.0), Vector2.ONE), col.lightened(0.6))
+
+
+func _draw_exhaust() -> void:
+	var heat := Color("ff7c3c") if boost_timer > 0.0 else Color("68e6ff")
+	var reach := 9.0 + floorf(float(Engine.get_physics_frames() % 9) / 3.0) * 2.0
+	for side in [-1.0, 1.0]:
+		var pipe := Vector2(side * size.x * 0.25, size.y * 0.42)
+		sparks.draw_colored_polygon(PackedVector2Array([
+			pipe + Vector2(-3, 0), pipe + Vector2(3, 0),
+			pipe + Vector2(2, reach * 0.6), pipe + Vector2(0, reach),
+			pipe + Vector2(-2, reach * 0.6),
+		]), heat)
+		sparks.draw_rect(Rect2(pipe + Vector2(-1, 0), Vector2(2, reach * 0.42)), Color("fff0c7"))
 
 
 func _update_visuals(dt: float) -> void:
