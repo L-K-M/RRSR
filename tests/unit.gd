@@ -103,6 +103,27 @@ func _human(device: String) -> Driver:
 	return Game.join(device)
 
 
+## A tap in the shop header must not buy the first visible row.
+func test_touch_shop_header_is_outside_list() -> void:
+	for count in [1, 5]:
+		Game.humans.clear()
+		var d := _human("touch")
+		for i in range(1, count):
+			_human("joy:%d" % i)
+		Game.start_season(0)
+		d.damage = 5.0
+		var money := d.money
+		var shop: Control = load("res://src/ui/shop.gd").new()
+		add_child(shop)
+		var panel: Rect2 = shop._panel_rect(0)
+		var row_start := Vector2(panel.get_center().x, panel.position.y + (40 if count == 1 else 38))
+		shop._on_tap(row_start - Vector2.DOWN)
+		check(d.damage == 5.0 and d.money == money, "shop header bought a repair with %d players" % count)
+		shop._on_tap(row_start)
+		check(d.damage == 0.0 and d.money == money - 5 * Catalog.REPAIR_PER_POINT, "first row did not repair")
+		shop.free()
+
+
 # --- Test runner ----------------------------------------------------------------
 
 ## The runner sees the errors logged during a test: a test that stopped on a script error passed before. This
