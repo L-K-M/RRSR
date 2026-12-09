@@ -2620,6 +2620,21 @@ func test_ai_car_classes() -> void:
 	check(Game.series == 3 and Game.field.all(func(d): return d.human or Cars.get_car(d.model).class in Catalog.SERIES[3].ai), "quick field not matched to an S car")
 
 
+func test_shop_touch_ignores_header() -> void:
+	var driver := _human("touch")
+	Game.start_season(0)
+	driver.damage = 10.0
+	var money := driver.money
+	var shop := preload("res://src/ui/shop.gd").new()
+	add_child(shop)
+	var first_row := shop._panel_rect(0).position + Vector2(20.0, 40.0)
+	shop._on_tap(first_row - Vector2(0.0, 1.0))
+	check(driver.damage == 10.0 and driver.money == money, "tapping above the first shop row bought a repair")
+	shop._on_tap(first_row)
+	check(driver.damage == 0.0 and driver.money < money, "tapping the first row did not buy a repair")
+	shop.queue_free()
+
+
 ## Changing car in the shop costs the new price less 60 % of the old car's, and only garage cars are offered.
 func test_shop_changes_car() -> void:
 	var d := _human("kb_a")

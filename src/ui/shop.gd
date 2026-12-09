@@ -134,7 +134,7 @@ func _on_tap(pos: Vector2) -> void:
 		var row_h := 12.0 if compact else 15.0
 		var visible := _visible_rows(r, rows)
 		var first := _first_visible_row(p, rows, visible)
-		var local_row := int((pos.y - r.position.y - (38.0 if compact else 40.0)) / row_h)
+		var local_row := floori((pos.y - r.position.y - (38.0 if compact else 40.0)) / row_h)
 		if local_row < 0 or local_row >= mini(rows.size() - first, visible):
 			return
 		var row := first + local_row
