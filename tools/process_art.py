@@ -10,7 +10,8 @@ Each entry in tools/art_manifest.json names a raw image and how to treat it:
             cell and scaled by the same factor, so that a cell's height becomes `cell`, then laid out again in a
             grid of equal cells, centred in them, and reduced to `colours` together. Cells listed in `skip` are
             left empty. A `pixel_overlay` replaces the top-left part of the processed sheet with
-            hand-drawn pixels, including their transparency.
+            hand-drawn pixels, including their transparency. With `clear_fringe`, the pixels that end up
+            transparent are blanked before the colours are reduced (see clear_fringe).
 A tile may `match` another tile: its colours are pulled by `share` (0 to 1) towards that tile's mean colour, so a
 second ground of a world sits beside its first.
 
@@ -111,6 +112,15 @@ def match_spread(img: Image.Image, ref: Image.Image, share: float) -> Image.Imag
     return Image.fromarray(a.clip(0, 255).astype(np.uint8), "RGBA")
 
 
+def clear_fringe(img: Image.Image) -> Image.Image:
+    """Blanks the colour of every pixel that reduce_colours will leave transparent. box_down rounds the faintest
+    pixels of an edge to stray colours, pure magenta or pure blue; reduced together with the pixels that show, they
+    can form a palette entry that a pixel which shows is then given."""
+    a = np.array(img.convert("RGBA"))
+    a[a[:, :, 3] < 128, :3] = 0
+    return Image.fromarray(a, "RGBA")
+
+
 def column_box(img: Image.Image, c: int, cols: int, rows: int) -> tuple[int, int, int, int] | None:
     """The box, within a cell, that holds what is drawn in every cell of column `c`; None if nothing is."""
     cw = img.width / cols
@@ -154,6 +164,8 @@ def sheet(img: Image.Image, entry: dict) -> Image.Image:
             h = max(1, min(out_h, round(thing.height * k)))
             small = box_down(thing, (w, h))
             atlas.paste(small, (c * out_w + (out_w - w) // 2, r * out_h + (out_h - h) // 2))
+    if entry.get("clear_fringe", False):
+        atlas = clear_fringe(atlas)
     atlas = reduce_colours(atlas, entry.get("colours", 24))
     if "pixel_overlay" in entry:
         overlay = Image.open(ROOT / entry["pixel_overlay"]).convert("RGBA")
