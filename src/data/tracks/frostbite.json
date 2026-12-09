@@ -94,5 +94,11 @@
    "tyres",
    "marshal"
   ]
+ },
+ "env_course": {
+  "surface": "scree",
+  "rim": "snowbank",
+  "fixtures": [["snowpine", 56], ["snowrock", 48], ["boulder", 52], ["cabin", 76], ["logs", 44]],
+  "landmarks": [[0.156, -1, "snowrock", 93], [0.46, 1, "cabin", 110], [0.64, 1, "snowrock", 105]]
  }
 }

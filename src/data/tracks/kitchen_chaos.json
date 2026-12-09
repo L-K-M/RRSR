@@ -44,10 +44,7 @@
   {"surface": "sand", "from": 0.12, "to": 0.19},
   {"surface": "dirt", "from": 0.48, "to": 0.58, "side": "inside", "cover": 0.45}
  ],
- "patches": [
-  {"surface": "concrete", "at": 0.25, "lat": 0, "radius": 42},
-  {"surface": "dirt", "at": 0.6, "lat": 14, "radius": 30}
- ],
+ "patches": [{"surface": "dirt", "at": 0.6, "lat": 14, "radius": 30}],
  "decor": {
   "seed": 12,
   "count": 110,
@@ -65,5 +62,11 @@
   [0.77, 1.36],
   [0.91, 0.88],
   [1, 1]
- ]
+ ],
+ "env_course": {
+  "surface": "",
+  "rim": "concrete",
+  "fixtures": [["teacup", 54], ["fruitbowl", 70], ["plate", 87], ["board", 96]],
+  "landmarks": [[0.207, 1, "toaster", 138], [0.3, -1, "plate", 137], [0.55, 1, "board", 145], [0.84, -1, "fruitbowl", 128]]
+ }
 }

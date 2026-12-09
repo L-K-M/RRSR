@@ -75,10 +75,11 @@ func build(track: Track) -> void:
 	for p in track.patches:
 		if p.surface in LOOSE:
 			_paint(p.surface)
-	var fray := track.verge_surface != track.ground_surface and track.ground_look.get("texture") != null
-	var paved := track.road_surface in PAVED
+	var explicit := track.environment.is_empty()
+	var fray := explicit and track.verge_surface != track.ground_surface and track.ground_look.get("texture") != null
+	var paved := explicit and track.road_surface in PAVED
 	# A dirt or snow road frays into what lies beside it, if that is drawn: not the sky.
-	var fray_road := not paved and (_beside_road() == "verge" or track.ground_look.get("texture") != null)
+	var fray_road := explicit and not paved and (_beside_road() == "verge" or track.ground_look.get("texture") != null)
 	if fray:
 		_paint("verge")
 		_paint("ground")

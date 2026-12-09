@@ -1616,7 +1616,9 @@ func test_road_edges_fray_clear_of_railways_and_patches() -> void:
 	var frayed := 0
 	for id in Catalog.all_tracks():
 		var t := Track.new()
-		t.build(Track.load_file(id))
+		var data := Track.load_file(id)
+		data.erase("env_course")   # exercise paved-edge dressing on each terrain
+		t.build(data)
 		var bad := 0
 		for p in t.dressing.frayed:
 			if t.on_railway(p, 15.0):
@@ -1633,6 +1635,7 @@ func test_road_edges_fray_clear_of_railways_and_patches() -> void:
 ## A dirt road in the sky has no ground beside it to fray into, and still builds.
 func test_a_dirt_road_in_the_sky_does_not_fray() -> void:
 	var d := Track.load_file("cloud_causeway")
+	d.erase("env_course")
 	d.road = "dirt"
 	var t := Track.new()
 	t.build(d)
@@ -1663,7 +1666,8 @@ func test_each_road_wears_as_it_would() -> void:
 		var w := t.wear
 		var paved: bool = t.road_surface in TyreMarks.PAVED
 		if paved:
-			check(w.cracks > 0, "%s: no cracks in its %s" % [id, t.road_surface])
+			check((w.cracks > 0) == t.environment.is_empty(),
+				"%s: pavement cracks on the wrong course style" % id)
 			check(int(w.sheets.get("cover_roadwear", 0)) > 0, "%s: no rubber or oil on its %s" % [id, t.road_surface])
 		else:
 			check(w.cracks == 0, "%s: %d cracks in its %s" % [id, w.cracks, t.road_surface])
@@ -1671,14 +1675,15 @@ func test_each_road_wears_as_it_would() -> void:
 			check(int(w.sheets.get(wet, 0)) > 0, "%s: nothing from %s on its %s" % [id, wet, t.road_surface])
 			check(int(w.sheets.get("cover_stones", 0)) > 0, "%s: no stones on its %s" % [id, t.road_surface])
 		var slabs: SheetQuads = w._quads.get("cover_slabwear")
-		check((slabs != null) == (t.road_surface == "concrete"), "%s: slab wear on the wrong surface" % id)
+		var concrete_slabs := t.road_surface == "concrete" and t.environment.is_empty()
+		check((slabs != null) == concrete_slabs, "%s: slab wear on the wrong surface" % id)
 		if slabs != null:
 			for point in slabs._verts:
 				var o := t.offset_of(point)
 				var lat := t.lateral_of(point, o)
 				check(t.surface_at(point, o, lat) == "concrete" and not t.on_water(point, 0.0) and not t.on_railway(point, 0.0),
 					"%s: a worn slab extends off the concrete at %s" % [id, point])
-		if t.road_surface == "asphalt":
+		if t.road_surface == "asphalt" and t.environment.is_empty():
 			check(w.repairs > 0, "%s: its asphalt is never mended" % id)
 		else:
 			check(w.repairs == 0, "%s: %d asphalt repairs in its %s" % [id, w.repairs, t.road_surface])
@@ -1997,7 +2002,12 @@ func test_the_ground_shows_the_lie_of_the_land() -> void:
 		t.build(Track.load_file(id))
 		var kinds := t.terrain.kinds
 		if kinds.is_empty():
-			check(t.ground_look.material == null, "%s: a ground of one kind drawn by a lie of the land" % id)
+			if t.is_table_course():
+				var material: ShaderMaterial = t.ground_look.material
+				check(material != null and material.shader == preload("res://src/race/course_surface.gdshader"),
+					"%s: tabletop material was not applied" % id)
+			else:
+				check(t.ground_look.material == null, "%s: a ground of one kind drawn by a lie of the land" % id)
 			t.free()
 			continue
 		var shares := {"damp": 0.0, "dry": 0.0, "": 0.0}
@@ -2049,7 +2059,7 @@ func test_every_listed_kind_of_scenery_stands_somewhere() -> void:
 	for case in [["kitchen_chaos", "teacup"], ["tabletop_toys", "blocks"]]:
 		var t := Track.new()
 		t.build(Track.load_file(case[0]))
-		check(t.props.any(func(p: Dictionary) -> bool: return p.kind == case[1]), "%s: no %s" % case)
+		check((t.props + t.course_fixtures).any(func(p: Dictionary) -> bool: return p.kind == case[1]), "%s: no %s" % case)
 		t.free()
 	for id in Catalog.all_tracks():
 		var t := Track.new()
@@ -2305,7 +2315,9 @@ func test_kerbs_run_through_the_bends() -> void:
 				painted += 1
 			elif line.default_color == Track.NEON_EDGE:
 				lit += 1
-		if theme in Track.NEON_EDGES:
+		if not t.environment.is_empty():
+			check(kerbs.is_empty() and painted == 0 and lit == 0, "%s: racing stripes on a natural course" % id)
+		elif theme in Track.NEON_EDGES:
 			check(lit > 0 and kerbs.is_empty() and painted == 0, "%s: %d lit edges, %d kerbs, %d painted lines" % [id,
 				lit, kerbs.size(), painted])
 		elif t.road_surface in Track.UNPAVED_ROADS:
@@ -2340,6 +2352,7 @@ func test_edge_lines_run_on_round_the_loop() -> void:
 			check(false, "%s: %s" % [id, cut])
 		t.free()
 	var d := Track.load_file("cloud_causeway")
+	d.erase("env_course")   # exercise the paved edge renderer on a closed bend
 	var points: Array = d.points
 	var sharpest := 0
 	var turn := 0.0
@@ -2435,6 +2448,10 @@ func test_walls_stand_as_tall_as_they_are() -> void:
 				tops[h] = maxf(float(tops.get(h, 0.0)), line.default_color.v)
 			elif line.default_color.v < 1.0:
 				feet += 1
+		if not t.environment.is_empty():
+			check(feet == 0 and shadows == 0 and tops.is_empty(), "%s: fence drawn over the terrain bank" % id)
+			t.free()
+			continue
 		if neon:
 			check(tops.is_empty() and shadows == 0, "%s: a neon wall stands up or casts a shadow" % id)
 			t.free()
@@ -2445,6 +2462,47 @@ func test_walls_stand_as_tall_as_they_are() -> void:
 			highest = maxf(highest, h)
 		check(is_equal_approx(highest, roundf(height)), "%s: the wall's top at %.0f, not %.0f" % [id, highest, height])
 		check(is_equal_approx(float(tops.get(highest, 0.0)), 1.0), "%s: the top of the wall is not lit" % id)
+		t.free()
+
+
+func test_course_fixtures_have_playable_footprints() -> void:
+	var environmental := 0
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		if t.environment.is_empty():
+			check(t.course_fixtures.is_empty(), "%s: solid scenery on a paved circuit" % id)
+			t.free()
+			continue
+		environmental += 1
+		check(t.course_fixtures.size() >= 8, "%s: only %d objects define the course" % [id, t.course_fixtures.size()])
+		var bodies: Array[Node] = t.get_children().filter(func(n): return n is StaticBody2D)
+		for fixture in t.course_fixtures:
+			var outline: PackedVector2Array = fixture.outline
+			var at: Vector2 = fixture.pos
+			var span: Vector2 = at.direction_to(outline[0]) * (at.distance_to(outline[0]) + 8.0)
+			check(t.blocks_shot(at + span, at), "%s: rockets pass through %s" % [id, fixture.kind])
+			var solid := bodies.any(func(body): return body.get_children().any(
+				func(shape): return shape is CollisionPolygon2D and shape.polygon == outline))
+			check(solid, "%s: %s has no car collision shape" % [id, fixture.kind])
+			for p in outline:
+				var o := t.offset_of(p)
+				check(p.distance_to(t.point_at(o)) >= t.half_width_at(o) + 7.0,
+					"%s: %s blocks the driving lane" % [id, fixture.kind])
+		t.free()
+	check(environmental * 2 > Catalog.all_tracks().size(), "environmental courses are not the majority")
+
+
+func test_table_grip_extends_across_the_open_surface() -> void:
+	for id in ["kitchen_chaos", "tabletop_toys"]:
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var at := t.length * 0.09
+		var lat := t.half_width_at(at) + t.verge + 5.0
+		var point := t.point_at(at) + t.right_at(at) * lat
+		check(t.edge_reach(at, lat) > lat, "%s: no open tabletop at the test spot" % id)
+		check(t.surface_at(point, at, lat) == t.road_surface and not t.off_track(at, lat, point),
+			"%s: grip changes on a visually continuous tabletop" % id)
 		t.free()
 
 

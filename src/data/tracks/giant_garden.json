@@ -62,5 +62,11 @@
   [0.69, 1.1],
   [0.84, 1.27],
   [1, 1]
- ]
+ ],
+ "env_course": {
+  "surface": "dirt",
+  "rim": "hedge",
+  "fixtures": [["tree", 64], ["bush", 48], ["boulder", 52], ["windmill", 72], ["church", 84]],
+  "landmarks": [[0.24, -1, "windmill", 120], [0.54, 1, "boulder", 114], [0.726, -1, "church", 116]]
+ }
 }

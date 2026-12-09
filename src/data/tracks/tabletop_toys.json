@@ -42,24 +42,8 @@
   {"type": "boost", "at": 0.723, "lat": 15},
   {"type": "boost", "at": 0.936, "lat": 20}
  ],
- "sections": [
-  {"surface": "sand", "from": 0.5, "to": 0.6},
-  {"surface": "dirt", "from": 0.78, "to": 0.88, "side": "inside", "cover": 0.45}
- ],
- "patches": [
-  {
-   "surface": "dirt",
-   "at": 0.2,
-   "lat": -14,
-   "radius": 30
-  },
-  {
-   "surface": "sand",
-   "at": 0.58,
-   "lat": 12,
-   "radius": 36
-  }
- ],
+ "sections": [{"surface": "dirt", "from": 0.78, "to": 0.88, "side": "inside", "cover": 0.45}],
+ "patches": [{"surface": "dirt", "at": 0.2, "lat": -14, "radius": 28}, {"surface": "sand", "at": 0.54, "lat": 22, "radius": 52}, {"surface": "sand", "at": 0.554, "lat": 43, "radius": 30}, {"surface": "sand", "at": 0.58, "lat": 12, "radius": 36}],
  "decor": {
   "seed": 23,
   "count": 120,
@@ -85,5 +69,11 @@
   [0.75, 1.35],
   [0.88, 1.02],
   [1, 1]
- ]
+ ],
+ "env_course": {
+  "surface": "",
+  "rim": "dirt",
+  "fixtures": [["blocks", 64], ["top", 56], ["ball", 78], ["ringtower", 83]],
+  "landmarks": [[0.22, -1, "blockcastle", 144], [0.429, 1, "ringtower", 131], [0.675, -1, "blockcastle", 126], [0.87, 1, "ball", 112]]
+ }
 }

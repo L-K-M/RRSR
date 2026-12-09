@@ -68,5 +68,10 @@
   [0.74, 0.95],
   [0.85, 1.12],
   [1, 1]
- ]
+ ],
+ "env_course": {
+  "surface": "ash",
+  "rim": "basalt",
+  "fixtures": [["lavarock", 48], ["boulder", 52], ["deadtree", 58], ["drums", 40], ["shed", 64]]
+ }
 }

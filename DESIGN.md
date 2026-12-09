@@ -93,6 +93,15 @@ docs/TRACK_DESIGN.md explains why tracks are built this way and what comes next.
 Worlds include the beach, Alps, heaven, hell, fantasy, oversized and miniaturized scenery, and a neon skyway.
 Some circuits add crosswinds or longer low-gravity jumps.
 
+### Courses built from their surroundings
+
+Twelve circuits use scenery and changes of material to show the route. In the miniature worlds, cars run
+directly across tile or wood. Crockery, toys and workshop objects shape the space available for passing, and
+the kitchen ramp starts on a cutting board. On outdoor circuits, worn ground, snowbanks, rocks and vegetation
+show where the trail goes. Solid course props use the same footprint for car and projectile collision.
+The course edges widen and narrow with the banks. The layout leaves the racing line, branch entrances, rails,
+and the starting grid clear for traffic. The remaining six circuits have marked roads.
+
 ## Eight players and the camera
 
 - One shared screen. The camera frames the bounding box of all human cars plus look-ahead and padding, smooths
