@@ -1430,19 +1430,21 @@ func test_dirt_slides_then_pavement_grips() -> void:
 	c.free()
 
 
+const BRAKING_BOARD := preload("res://src/race/braking_boards.gd")
+
+
 func test_braking_boards_form_complete_approaches() -> void:
-	const BOARD := preload("res://src/race/braking_boards.gd")
 	for id in ["greenfield", "frostbite", "scissor_junction"]:
 		var track := Track.new()
 		track.build(Track.load_file(id))
-		var boards := track.elevation.level(5.0).get_children().filter(func(n): return n.get_script() == BOARD)
+		var boards := track.elevation.level(5.0).get_children().filter(func(n): return n.get_script() == BRAKING_BOARD)
 		check(boards.size() in [3, 6], "%s has an incomplete braking sequence" % id)
 		for i in boards.size():
 			var board: Node2D = boards[i]
 			check(board.stripes == 3 - i % 3, "%s boards count down in the wrong order" % id)
-			check(not track.inside_walls(board.position, -BOARD.HALF_DIAGONAL), "%s board in runoff" % id)
-			check(not track.on_water(board.position, BOARD.HALF_DIAGONAL), "%s board over water" % id)
-			check(not track.on_railway(board.position, BOARD.HALF_DIAGONAL), "%s board on railway" % id)
+			check(not track.inside_walls(board.position, -BRAKING_BOARD.HALF_DIAGONAL), "%s board in runoff" % id)
+			check(not track.on_water(board.position, BRAKING_BOARD.HALF_DIAGONAL), "%s board over water" % id)
+			check(not track.on_railway(board.position, BRAKING_BOARD.HALF_DIAGONAL), "%s board on railway" % id)
 		track.free()
 
 
