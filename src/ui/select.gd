@@ -66,4 +66,5 @@ func _draw_screen(size: Vector2) -> void:
 		var names := (s.tracks as Array).map(func(id): return _track_names[id])
 		centre(" > ".join(names.slice(0, 2)), 228, UI.INK)
 		centre(" > ".join(names.slice(2, 4)), 242, UI.INK)
-	centre("%d PLAYER%s  -  %d CARS  -  %d LAPS" % [Game.humans.size(), "" if Game.humans.size() == 1 else "S", maxi(int(Game.settings.cars), Game.humans.size() + 1), int(Game.settings.laps)], size.y - 24, UI.DIM)
+	var laps: int = int(Game.settings.laps)
+	centre("%d PLAYER%s  -  %d CARS  -  %d LAP%s" % [Game.humans.size(), "" if Game.humans.size() == 1 else "S", maxi(int(Game.settings.cars), Game.humans.size() + 1), laps, "" if laps == 1 else "S"], size.y - 24, UI.DIM)
