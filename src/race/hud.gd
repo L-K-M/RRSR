@@ -193,7 +193,7 @@ func _panel(ci: Control, at: Vector2, car: Car) -> void:
 	ci.draw_rect(Rect2(at, Vector2(120, 40)), UI.PANEL)
 	ci.draw_rect(Rect2(at, Vector2(3, 40)), d.color)
 	var place := UI.ordinal(car.place)
-	UI.text(ci, at + Vector2(7, 14), place, UI.M, UI.GOLD if car.place <= Game.qualify_count() else UI.BAD)
+	UI.text(ci, at + Vector2(7, 14), place, UI.M, UI.GOLD if car.place == 1 else UI.INK)
 	var lap_text := "FINISHED" if car.finished else "LAP %d/%d" % [mini(car.lap + 1, race.laps), race.laps]
 	UI.text(ci, at + Vector2(52, 10), lap_text, UI.S, UI.INK)
 	# Damage bar
