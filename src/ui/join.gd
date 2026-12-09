@@ -4,7 +4,6 @@ extends Screen
 
 func _enter() -> void:
 	Sfx.music("title")
-	Game.humans.clear()
 
 
 func _input_screen() -> void:
