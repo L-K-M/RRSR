@@ -197,7 +197,7 @@ var normals := PackedVector2Array()
 var bounds := Rect2()
 var patches: Array[Dictionary] = []    ## {surface, pos, radius, ttl}
 var sections: Array[Dictionary] = []   ## full-width surface stretches along the centre line
-var ramps: Array[Dictionary] = []      ## {from, to}
+var ramps: Array[Dictionary] = []      ## {from, to, lanes}: lateral bounds in shares of road half-width
 var gaps: Array[Dictionary] = []       ## {from, to}
 var gates: Array[Dictionary] = []    ## {at, open, closed, phase, shut, body, shape, bar, lights}
 var trains: Array[Dictionary] = []   ## {at, period, phase, speed, cars, reach, head, node, lights, hit}
@@ -272,11 +272,18 @@ func build(d: Dictionary) -> void:
 		var o: float = float(f.at) * length + float(f.get("skip", 0))
 		match f.type:
 			"ramp":
-				ramps.append({"from": o, "to": o + 20.0})
+				var lanes := Vector2(-1, 1)
+				match f.get("side", ""):
+					"left":
+						lanes.y = 0.0
+					"right":
+						lanes.x = 0.0
+				ramps.append({"from": o, "to": o + 20.0, "lanes": lanes})
 			"gap":
 				gaps.append({"from": o, "to": o + float(f.get("len", 56))})
 			"gate":
-				gates.append({"at": o, "open": float(f.get("open", 3.0)), "closed": float(f.get("closed", 2.0)),
+				var side: int = {"left": -1, "right": 1}.get(f.get("side", ""), 0)
+				gates.append({"at": o, "side": side, "open": float(f.get("open", 3.0)), "closed": float(f.get("closed", 2.0)),
 					"phase": float(f.get("phase", 0.0)), "shut": false})
 			"train":
 				trains.append({"at": o, "period": float(f.get("period", 9.0)), "phase": float(f.get("phase", 0.0)),
@@ -752,11 +759,11 @@ func section_edges(section: Dictionary, lateral: float, corridor_width := -1.0) 
 
 
 func ramp_at(o: float, lat: float) -> bool:
-	if absf(lat) > half_width_at(o):
-		return false
 	for r in ramps:
 		if _in_span(o, r.from, r.to):
-			return true
+			var lane := lat / half_width_at(o)
+			if lane >= r.lanes.x and lane <= r.lanes.y:
+				return true
 	return false
 
 
@@ -776,13 +783,24 @@ func is_gap(o: float, lat: float) -> bool:
 	return false
 
 
-## Gaps between `o` and `o + ahead` (for the AI: go fast before a jump).
-## Distance to the nearest closed gate or busy level crossing within `ahead` (or -1): the AI stops for it.
+## The open lane at a half-road boom which is down or about to close.
+func gate_lane_ahead(o: float, ahead: float, preferred: float) -> float:
+	var nearest := ahead
+	var lane := preferred
+	for g in gates:
+		var distance := fposmod(g.at - o, length)
+		if g.side != 0 and distance < nearest and (g.shut or _gate_closes_in(g) < 1.2):
+			nearest = distance
+			lane = -g.side * 0.65
+	return lane
+
+
+## Distance to a full-road gate or busy level crossing that needs a stop.
 func stop_ahead(o: float, ahead: float) -> float:
 	var best := -1.0
 	for g in gates:
 		var d := fposmod(g.at - o, length)
-		if d < ahead and (g.shut or _gate_closes_in(g) < 1.2):
+		if g.side == 0 and d < ahead and (g.shut or _gate_closes_in(g) < 1.2):
 			best = d if best < 0.0 else minf(best, d)
 	for tr in trains:
 		var d := fposmod(tr.at - o, length)
@@ -1578,6 +1596,9 @@ func _build_gate(g: Dictionary) -> void:
 	var c: Vector2 = f[0]
 	var n: Vector2 = f[2]
 	var half := half_width_at(g.at) + verge + 6.0
+	if g.side != 0:
+		half *= 0.5
+		c += n * half * g.side
 	var body := StaticBody2D.new()
 	body.collision_layer = 1
 	body.collision_mask = 0
@@ -1600,6 +1621,8 @@ func _build_gate(g: Dictionary) -> void:
 	add_child(bar)
 	var lights: Array = []
 	for side in [-1.0, 1.0]:
+		if g.side != 0 and g.side != side:
+			continue   # a half-road boom pivots from the shoulder
 		var post := Polygon2D.new()
 		var p: Vector2 = c + n * (half + 6.0) * side
 		post.polygon = PackedVector2Array([p + Vector2(-4, -4), p + Vector2(4, -4), p + Vector2(4, 4), p + Vector2(-4, 4)])
@@ -1629,7 +1652,8 @@ func _tick_gates() -> void:
 			# Never close on top of a car: wait until the gateway is clear.
 			for car in cars:
 				var rel: Vector2 = car.global_position - g.centre
-				if absf(rel.dot(g.across.orthogonal())) < car.size.y * 0.6 + 6.0 and absf(rel.dot(g.across)) < g.half:
+				var reach: float = g.half + car.size.length() * 0.5
+				if absf(rel.dot(g.across.orthogonal())) < car.size.y * 0.6 + 6.0 and absf(rel.dot(g.across)) < reach:
 					want = false
 					break
 		g.shut = want
@@ -1809,10 +1833,11 @@ func _build_features() -> void:
 		var s := Sprite2D.new()
 		s.texture = Art.tex("ramp")
 		var o: float = (r.from + r.to) / 2.0
-		s.position = point_at(o)
+		var lanes: Vector2 = r.lanes * half_width_at(o)
+		s.position = point_at(o) + right_at(o) * (lanes.x + lanes.y) * 0.5
 		s.rotation = heading_at(o)
 		var ts := s.texture.get_size()
-		s.scale = Vector2(half_width_at(o) * 2.0 / ts.x, 22.0 / ts.y)
+		s.scale = Vector2((lanes.y - lanes.x) / ts.x, (r.to - r.from) / ts.y)
 		add_child(s)
 	for g in gaps:
 		var l := PackedVector2Array()

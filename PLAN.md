@@ -5,6 +5,13 @@ zooming screen. It is inspired by the gameplay loop of early-1990s home-computer
 from an existing game: no names, characters, tracks, graphics, sounds or music. Keep it that way. DESIGN.md is the
 specification, README.md covers controls and builds, and this file tracks the work.
 
+## Track redesign (2026-12-09)
+
+All 18 circuits now have individually shaped corner sequences, width changes and supply lines. Frostbite
+doubles back through three snow-covered straights, Ember Abyss coils inside its rim, and Cloud Palace
+has a narrow diagonal link between two open ends. Side ramps and half-road gates give racers a choice
+of lines. The original creek jump, at-grade crossings and flyover remain course landmarks.
+
 ## Current work (2026-12-06)
 
 - Up to eight local humans can join one race; menus, HUD, shop, grid and colours support the larger field.

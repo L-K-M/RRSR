@@ -709,13 +709,14 @@ func test_effects_do_not_change_race() -> void:
 		c.velocity = c.forward() * 210.0 + c.forward().orthogonal() * 75.0
 		for step in 300:
 			r.step(1.0 / 60.0)
+			if enabled:
+				spawned = maxi(spawned, r.particles.particles.size())
 		rng_after.append(randf())
 		var snapshot := []
 		for car in r.cars:
 			snapshot.append([car.global_position, car.velocity, car.heading, car.race_distance])
 		runs.append(snapshot)
 		if enabled:
-			spawned = r.particles.particles.size()
 			marked = r.track.marks[0].laid_in_race().size()
 		else:
 			check(r.track.marks[0].laid_in_race().is_empty(), "effects disabled, but tyre marks were laid")
@@ -2634,15 +2635,66 @@ func test_scenery_keeps_off_the_creek() -> void:
 		t.free()
 
 
-## Supply beacons stand on the ground, clear of where a bridge passes over the road: one on a deck would be drawn
-## under it, and one below an overpass could be reached from above.
-func test_supply_beacons_stay_off_bridges() -> void:
+## Cars and rockets can use the uncovered lane of a timed boom. Its single warning lamp is on the shoulder.
+func test_gate_leaves_a_passing_lane() -> void:
+	var t := Track.new()
+	var data := Track.load_file("greenfield")
+	data.features = [{"type": "gate", "at": 0.4, "side": "right", "phase": 3.0}]
+	t.build(data)
+	t.tick(0.1)
+	var g: Dictionary = t.gates[0]
+	var approach: Vector2 = t.tangent_at(g.at) * 11.0
+	var across := t.right_at(g.at) * t.half_width_at(g.at) * 0.6
+	var middle := t.point_at(g.at)
+	check(g.shut and g.lights.size() == 1, "half-road gate failed to close")
+	check(t.blocks_shot(middle + across - approach, middle + across + approach), "shot through boom")
+	check(not t.blocks_shot(middle - across - approach, middle - across + approach), "shot blocked in passing lane")
+	check(t.gate_lane_ahead(g.at - 90, 100, 0.2) < 0.0 and t.stop_ahead(g.at - 90, 100) < 0.0,
+		"driver failed to take the passing lane")
+	t.free()
+
+
+## A jump over a gap spans both lanes. Side ramps leave the other lane open for cars to stay grounded.
+func test_ramp_lanes() -> void:
+	var t := Track.new()
+	var data := Track.load_file("greenfield")
+	data.features = [{"type": "ramp", "at": 0.15}, {"type": "ramp", "at": 0.35, "side": "left"},
+		{"type": "ramp", "at": 0.55, "side": "right"}]
+	t.build(data)
+	for i in t.ramps.size():
+		var r: Dictionary = t.ramps[i]
+		var o: float = (r.from + r.to) * 0.5
+		var lane := t.half_width_at(o) * 0.5
+		check(t.ramp_at(o, -lane) == (i != 2), "left lane launch on ramp %d" % i)
+		check(t.ramp_at(o, lane) == (i != 1), "right lane launch on ramp %d" % i)
+		check(not t.ramp_at(o, lane * 2.1), "off-road launch on ramp %d" % i)
+	t.free()
+
+
+## An authored supply stays in its lane on the ground, clear of cross traffic and bridge decks.
+func test_authored_supply_lines() -> void:
 	for id in Catalog.all_tracks():
 		var t := Track.new()
 		t.build(Track.load_file(id))
 		var pickups: Node2D = preload("res://src/race/pickups.gd").new()
 		pickups.setup(t)
-		check(pickups.boxes.size() == 9, "%s: %d supply beacons" % [id, pickups.boxes.size()])
+		var lines: Array = t.data.get("supply_lines", [])
+		check(not lines.is_empty(), "%s has no authored supply lines" % id)
+		var count := 0
+		for line: Dictionary in lines:
+			check(line.at >= 0.0 and line.at < 1.0, "%s: supply line outside the lap" % id)
+			var offset: float = t.length * line.at
+			for lane: float in line.lanes:
+				var pos := t.point_at(offset) + t.right_at(offset) * lane * t.half_width_at(offset)
+				check(t.half_width_at(offset) * (1.0 - absf(lane)) >= 9.0, "%s: beacon outside the road" % id)
+				check(count < pickups.boxes.size() and pos.distance_to(pickups.boxes[count].pos) < 1.0,
+					"%s: beacon %d moved from its authored line" % [id, count])
+				check(not _on_other_road(t, pos, offset), "%s: beacon in cross traffic" % id)
+				var lateral := t.lateral_of(pos, offset)
+				check(not t.ramp_at(offset, lateral) and not t.is_gap(offset, lateral) and not t.pad_at(pos, 0),
+					"%s: beacon on a ramp, gap or boost pad at %.3f" % [id, line.at])
+				count += 1
+		check(pickups.boxes.size() == count, "%s: expected %d supply beacons" % [id, count])
 		for box in pickups.boxes:
 			var o := t.offset_of(box.pos)
 			var deck := false
@@ -2651,6 +2703,20 @@ func test_supply_beacons_stay_off_bridges() -> void:
 			check(not deck and not t.near_overpass(o), "%s: beacon on or under a bridge at %.0f" % [id, o])
 		pickups.free()
 		t.free()
+
+
+func test_driver_seeks_a_live_box_on_its_own_approach() -> void:
+	var p := preload("res://src/race/pickups.gd").new()
+	p.boxes.assign([
+		{"offset": 998.0, "lane": 0.5, "cooldown": 3.0},
+		{"offset": 10.0, "lane": -0.6, "cooldown": 0.0},
+		{"offset": 10.0, "lane": 0.4, "cooldown": 0.0},
+		{"offset": 50.0, "lane": 0.6, "cooldown": 0.0}])
+	check(is_equal_approx(p.resupply_lane(990, 1000, 100, 0.55), 0.4), "missed live box across lap seam")
+	p.boxes[2].cooldown = 3.0
+	check(is_equal_approx(p.resupply_lane(990, 1000, 100, 0.55), -0.6), "aimed at spent box")
+	check(is_equal_approx(p.resupply_lane(20, 1000, 15, -0.2), -0.2), "aimed behind or beyond approach")
+	p.free()
 
 
 func test_supply_pickups_respawn_and_respect_capacity() -> void:

@@ -6,6 +6,12 @@ signal collected(car: Car, item: String)
 const RESPAWN := 8.0
 const ITEMS := ["rocket", "mine", "homing", "oil", "boost"]
 const BRIDGE_CLEARANCE := 40.0   ## how far beacons keep from the ends of a bridge deck: a car length
+const DEFAULT_LINES := [
+	{"at": 0.18, "lanes": [-0.6, 0.0, 0.6]},
+	{"at": 0.38, "lanes": [-0.6, 0.0, 0.6]},
+	{"at": 0.78, "lanes": [-0.6, 0.0, 0.6]},
+]
+
 var boxes: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
 var _time := 0.0
@@ -13,11 +19,29 @@ var _time := 0.0
 
 func setup(track: Track) -> void:
 	_rng.seed = 11819
-	for fraction in [0.18, 0.38, 0.78]:
-		var offset := _on_the_ground(track, track.length * fraction)
-		var side := track.tangent_at(offset).orthogonal()
-		for lane in [-0.6, 0.0, 0.6]:
-			boxes.append({"pos": track.point_at(offset) + side * track.half_width_at(offset) * lane, "cooldown": 0.0, "inside": {}})
+	for line: Dictionary in track.data.get("supply_lines", DEFAULT_LINES):
+		var offset := _on_the_ground(track, track.length * float(line.at))
+		var across := track.right_at(offset) * track.half_width_at(offset)
+		for lane: float in line.lanes:
+			boxes.append({"pos": track.point_at(offset) + across * lane, "offset": offset, "lane": lane,
+				"cooldown": 0.0, "inside": {}})
+
+
+## When low on ammunition, take the nearest live box on the approaching row. Use lap distance so
+## the driver on one arm of a crossing never chases a box it can see across the infield.
+func resupply_lane(offset: float, lap_length: float, ahead: float, preferred: float) -> float:
+	var nearest := INF
+	var best := preferred
+	for box in boxes:
+		if box.cooldown > 0.0:
+			continue
+		var distance := fposmod(box.offset - offset, lap_length)
+		if distance > ahead or distance > nearest:
+			continue
+		if distance < nearest or absf(box.lane - preferred) < absf(best - preferred):
+			nearest = distance
+			best = box.lane
+	return best
 
 
 ## Beacons stand on the ground, clear of where a bridge passes over the road: one on a deck would be drawn under

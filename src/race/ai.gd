@@ -36,11 +36,14 @@ func think(car: Car, cars: Array, dt: float) -> void:
 	var tan_now := t.tangent_at(car.offset + 20.0)
 	var bend := bend_ahead(t, car.offset, spd)
 	var want := line(lane, bend) + swerve
+	if car.driver.ammo.rocket + car.driver.ammo.homing <= 1:
+		want = car.race.pickups.resupply_lane(car.offset, t.length, look + 85.0, want)
 	# Boost pad ahead: bolder drivers take its line.
 	if car.driver.aggression > 0.5:
 		var pad := t.pad_ahead(car.offset, look + 160.0, car.level)
 		if not pad.is_empty():
 			want = clampf(pad.lat / t.half_width_at(ahead), -0.7, 0.7)
+	want = t.gate_lane_ahead(car.offset, look + 180.0, want)
 	var n := Vector2(-tan_now.y, tan_now.x)
 	var target := t.point_at(ahead) + Vector2(-t.tangent_at(ahead).y, t.tangent_at(ahead).x) * want * t.half_width_at(ahead)
 	var to := target - car.global_position
