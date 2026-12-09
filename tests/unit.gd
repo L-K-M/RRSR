@@ -1717,6 +1717,7 @@ func test_ground_cover_lies_off_the_road() -> void:
 	for id in Catalog.all_tracks():
 		var t := Track.new()
 		t.build(Track.load_file(id))
+		add_child(t)   # where the cover is laid
 		var c := t.cover
 		var bad := 0
 		for i in c.spots.size():
@@ -1745,8 +1746,11 @@ func test_ground_cover_lies_off_the_road() -> void:
 func test_ground_is_the_same_each_time() -> void:
 	var a := Track.new()
 	a.build(Track.load_file("greenfield"))
+	add_child(a)
 	var b := Track.new()
 	b.build(Track.load_file("greenfield"))
+	add_child(b)
+	check(not a.cover.spots.is_empty(), "greenfield lays no ground cover")
 	check(a.cover.spots == b.cover.spots, "greenfield lays its ground cover differently each time")
 	var differ := 0
 	for i in 30:
@@ -1757,6 +1761,22 @@ func test_ground_is_the_same_each_time() -> void:
 	check(differ == 0, "greenfield's lie of the land differs at %d of 900 spots" % differ)
 	a.free()
 	b.free()
+
+
+## The ground cover only shows in the scene tree, so it is laid there: a track built away from the tree (as most
+## tests build one) lays none until it joins, and then the same as a track built in the tree.
+func test_ground_cover_is_laid_in_the_tree() -> void:
+	var away := Track.new()
+	away.build(Track.load_file("greenfield"))
+	check(away.cover.spots.is_empty(), "a track away from the scene tree lays its ground cover")
+	add_child(away)
+	check(not away.cover.spots.is_empty(), "a track that joins the scene tree lays no ground cover")
+	var inside := Track.new()
+	add_child(inside)
+	inside.build(Track.load_file("greenfield"))
+	check(inside.cover.spots == away.cover.spots, "a track built in the scene tree lays other ground cover")
+	away.free()
+	inside.free()
 
 
 ## The road wears where the cars drive on it: no stain, crack, repair, stone or rut lies on the water a car jumps,

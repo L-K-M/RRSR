@@ -6,9 +6,8 @@ extends Node2D
 ## needles and mushrooms under the trees, shells and weed along a beach's strand line, ropes and chains along a quay,
 ## glowing cracks and embers round hell's lava, crumbs round the bread board, oil round a boiler, and craters of
 ## every size pitting the moon, its rocks, and boot prints and wheel tracks round its base.
-## Built once with the track from a random stream seeded by the track, so a track always looks the same, and drawn
-## flat on the ground under everything else: the road, the water and the scenery lie over it. Each entry draws as
-## one mesh.
+## Laid once, from a random stream seeded by the track, so a track always looks the same, and drawn flat on the
+## ground under everything else: the road, the water and the scenery lie over it. Each entry draws as one mesh.
 
 const REACH := 500.0                 ## past the track's bounds, about as far as a camera at its farthest sees
 const AREA_UNIT := 100000.0          ## square world pixels a "meadow" amount is given per
@@ -104,23 +103,38 @@ const COVER := {
 	],
 }
 
-var spots := PackedVector2Array()     ## where each thing lies (tests)
+var spots := PackedVector2Array()     ## where each thing lies, once laid (tests)
 var reaches := PackedFloat32Array()   ## and how far it must keep from the road: 0 for a flat thing (tests)
 var sheets := {}                      ## sheet name -> things laid from it (tests)
 
 var _track: Track
+var _surface := ""
 var _rng := RandomNumberGenerator.new()
 var _tint := Color.WHITE
 
 
+## Lays the cover of `track`, whose ground is `surface`, once the track is in the scene tree. Laying it is a large
+## share of building a track and the cover only shows in the tree, so a track built only for its shape (a test, or
+## a tool that never draws it) never lays it. A race adds its track to its world straight after building it.
 func build(track: Track, surface: String) -> void:
 	_track = track
-	_rng.seed = hash(track.id + "/cover")
-	_tint = track.ground_look.tint
-	if track.ground_look.texture == null:
+	_surface = surface
+	if is_inside_tree():
+		_lay()
+
+
+func _ready() -> void:
+	if _track != null:
+		_lay()   # built before the track joined the tree
+
+
+func _lay() -> void:
+	_rng.seed = hash(_track.id + "/cover")
+	_tint = _track.ground_look.tint
+	if _track.ground_look.texture == null:
 		return   # a road in the sky: no ground under it
-	var theme: String = track.data.get("theme", "")
-	for e: Dictionary in COVER.get(theme, COVER.get(surface, [])):
+	var theme: String = _track.data.get("theme", "")
+	for e: Dictionary in COVER.get(theme, COVER.get(_surface, [])):
 		var cells := _cells(e)
 		if cells.is_empty():
 			continue
@@ -129,17 +143,17 @@ func build(track: Track, surface: String) -> void:
 			"meadow":
 				_meadow(e, cells, quads)
 			"shade":
-				_round(e, cells, quads, track.props.filter(func(p: Dictionary) -> bool: return p.kind in Terrain.SHADE))
+				_round(e, cells, quads, _track.props.filter(func(p: Dictionary) -> bool: return p.kind in Terrain.SHADE))
 			"rocks":
-				_round(e, cells, quads, track.props.filter(func(p: Dictionary) -> bool: return p.kind in Track.ROCK_KINDS))
+				_round(e, cells, quads, _track.props.filter(func(p: Dictionary) -> bool: return p.kind in Track.ROCK_KINDS))
 			"near":
-				_round(e, cells, quads, track.props.filter(func(p: Dictionary) -> bool: return p.kind in e.near))
+				_round(e, cells, quads, _track.props.filter(func(p: Dictionary) -> bool: return p.kind in e.near))
 			"walls":
-				for line in track.wall_lines:
+				for line in _track.wall_lines:
 					_along(e, cells, quads, line, Vector2.ZERO)
 			"shore":
-				if track.sea != null:
-					_along(e, cells, quads, track.sea.waterline(_area(), Sea.STEP), -track.sea.towards)
+				if _track.sea != null:
+					_along(e, cells, quads, _track.sea.waterline(_area(), Sea.STEP), -_track.sea.towards)
 		if quads.count > 0:
 			add_child(quads.mesh())
 			sheets[e.sheet] = int(sheets.get(e.sheet, 0)) + quads.count
