@@ -59,10 +59,16 @@ func _process(dt: float) -> void:
 			at(0.6, func(): tap(KEY_D); tap(KEY_RIGHT))
 			at(0.9, func(): shot("cars"); tap(KEY_SPACE); tap(KEY_ENTER))
 		"join":
-			at(0.5, func(): tap(KEY_SPACE); tap(KEY_ENTER))
+			if count[name] == 2:
+				at(0.5, _check_lobby)
+			else:
+				at(0.5, func(): tap(KEY_SPACE); tap(KEY_ENTER))
 			at(1.0, func(): shot("join"); tap(KEY_SPACE))
 		"select":
-			at(0.6, func(): shot("select"); tap(KEY_SPACE))
+			if count[name] == 1:
+				at(0.6, func(): tap(KEY_ESCAPE))
+			else:
+				at(0.6, func(): shot("select"); tap(KEY_SPACE))
 		"race":
 			at(6.0, func(): shot("race%d_a" % count[name]))
 			at(14.0, func(): shot("race%d_b" % count[name]))
@@ -86,6 +92,14 @@ func _process(dt: float) -> void:
 			at(1.5, func(): tap(KEY_TAB); tap(KEY_P))
 		"podium":
 			at(1.6, _finish)
+
+
+func _check_lobby() -> void:
+	var devices := Game.humans.map(func(h): return h.device)
+	var slots := Game.humans.map(func(h): return h.slot)
+	if devices != ["kb_a", "kb_b"] or slots != [0, 1]:
+		push_error("Backing out of cup selection lost the joined players")
+		get_tree().quit(1)
 
 
 func at(time: float, f: Callable) -> void:
