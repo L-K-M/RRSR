@@ -74,7 +74,7 @@ func setup(track_id: String, order: Array[Driver], lap_count: int) -> void:
 	particles_deck_air = ParticleFx.new()
 	particles_deck_air.rng.seed = particles.rng.seed + 3
 	particles_deck_air.z_index = Track.DECK_Z + 2
-	if headless:
+	if headless or not Game.settings.get("effects", true):
 		effects_enabled = false
 	for fx in [particles, particles_air, particles_deck, particles_deck_air]:
 		fx.active = effects_enabled
