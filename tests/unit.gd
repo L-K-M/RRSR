@@ -425,6 +425,36 @@ func test_restart_restores_grid_ammo() -> void:
 	_drop(race)
 
 
+func test_held_fire_does_not_fire_after_respawn() -> void:
+	var race := _race("greenfield")
+	race.state = "racing"
+	const STEP := 1.0 / 60.0
+	for i in 2:
+		var car := race.cars[i]
+		car.driver.ammo.rocket = 2
+		var fired: Array[String] = []
+		car.fired.connect(func(_car: Car, kind: String): fired.append(kind))
+		car.controls.fire_front = i == 0
+		car.take_damage(200.0, null)
+		check(not car.active(), "car was not wrecked")
+		car.wreck_timer = 2.5 * STEP
+		car.step(STEP)
+		# In the second case the press begins after the wreck, before respawn.
+		check(not car.active(), "car respawned before the test press")
+		car.controls.fire_front = true
+		car.step(STEP)
+		car.step(STEP)
+		check(car.active() and car.damage == 45.0, "car had not respawned before the check")
+		car.step(STEP)
+		check(fired.is_empty(), "fire held through wreck %d fired on the first active step" % i)
+		car.controls.fire_front = false
+		car.step(STEP)
+		car.controls.fire_front = true
+		car.step(STEP)
+		check(fired == ["rocket"], "a new fire press after wreck %d did not fire once" % i)
+	_drop(race)
+
+
 ## A laggard moved up behind the pack must not get a lap time for a lap it did not drive.
 func test_catch_up_does_not_time_laps() -> void:
 	var r := _race("greenfield")
