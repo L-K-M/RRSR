@@ -16,6 +16,7 @@ var _best_seen := {}   ## car instance id -> the best lap already seen, for the 
 var _best_flash := {}  ## car instance id -> seconds the best-lap flash still shows
 var _finish_banner := ""
 var _finish_time := 0.0
+var _final_lap_time := 0.0
 var _minimap: Minimap
 const PAUSE_ITEMS := ["RESUME", "RESTART RACE", "QUIT TO TITLE"]
 
@@ -41,8 +42,17 @@ func player_finished(car: Car) -> void:
 	_finish_time = 1.5
 
 
+func final_lap(car: Car) -> void:
+	Sfx.play("beep", -7.0, 1.45, 0.6)
+	if race.humans.size() == 1:
+		_final_lap_time = 1.5
+	else:
+		message("%s FINAL LAP" % car.driver.label(), UI.GOLD)
+
+
 func _process(dt: float) -> void:
 	_finish_time = maxf(0.0, _finish_time - dt)
+	_final_lap_time = maxf(0.0, _final_lap_time - dt)
 	for m in _messages:
 		m.t -= dt
 	_messages = _messages.filter(func(m): return m.t > 0.0)
@@ -186,6 +196,11 @@ func _on_draw() -> void:
 	# Countdown and finish.
 	if race.state == "countdown":
 		var n := ceili(-race.clock)
+		var lamp_pos := Vector2(size.x * 0.5 - 31.0, size.y * 0.5 - 67.0).floor()
+		ci.draw_rect(Rect2(lamp_pos, Vector2(62, 45)), UI.BG)
+		for i in 3:
+			var lamp := UI.GOLD if i <= 3 - n else Color("5d4328")
+			ci.draw_rect(Rect2(lamp_pos + Vector2(3 + 19 * i, 42), Vector2(18, 3)), lamp)
 		UI.text(ci, Vector2(0, size.y / 2.0 - 30), str(n), UI.L, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 		UI.text(ci, Vector2(0, size.y / 2.0 + 4), race.track.display_name.to_upper(), UI.M, UI.INK, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 		var tagline: String = race.track.data.get("tagline", "")
@@ -196,14 +211,18 @@ func _on_draw() -> void:
 		if not tagline.is_empty():
 			UI.text(ci, Vector2(0, size.y / 2.0 + 22), tagline.to_upper(), UI.S, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	elif _finish_time > 0.0:
-		var ink := Color(UI.GOLD, clampf(_finish_time * 3.0, 0.0, 1.0))
-		UI.text(ci, Vector2(0, size.y / 2.0 - 30), _finish_banner, UI.M, ink, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		_race_call(ci, size, _finish_banner, UI.INK, true)
+	elif _final_lap_time > 0.0:
+		_race_call(ci, size, "FINAL LAP", UI.GOLD, true)
 	elif race.clock < 1.0:
-		UI.text(ci, Vector2(0, size.y / 2.0 - 30), "GO!", UI.L, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		_race_call(ci, size, "GO!", Color("9df078"), false)
 	var y := size.y / 2.0 + 40
 	for m in _messages:
-		UI.text(ci, Vector2(0, y), m.text, UI.S, Color(m.color, clampf(m.t, 0.0, 1.0)), HORIZONTAL_ALIGNMENT_CENTER, size.x)
-		y += 11
+		var alpha := clampf(m.t, 0.0, 1.0)
+		var width := ceilf(UI.text_width(m.text)) + 12.0
+		ci.draw_rect(Rect2(Vector2((size.x - width) * 0.5, y - 10).floor(), Vector2(width, 13)), Color(UI.BG, 0.90 * alpha))
+		UI.text(ci, Vector2(0, y), m.text, UI.S, Color(m.color, alpha), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		y += 14
 	if _paused:
 		ci.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.6))
 		UI.text(ci, Vector2(0, size.y / 2.0 - 40), "PAUSED", UI.M, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
@@ -216,6 +235,23 @@ func _on_draw() -> void:
 				col = Color(UI.DIM, 0.4)
 			var label: String = ("> %s <" if i == _pause_index else "%s") % PAUSE_ITEMS[i]
 			UI.text(ci, Vector2(0, size.y / 2.0 - 8 + i * 14), label, UI.S, col, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+
+
+func _race_call(ci: Control, size: Vector2, label: String, ink: Color, checkered: bool) -> void:
+	var width := ceilf(UI.text_width(label, UI.M)) + 56.0
+	var at := Vector2((size.x - width) * 0.5, size.y * 0.5 - 58.0).floor()
+	var depth := 32.0
+	ci.draw_colored_polygon(PackedVector2Array([
+		at + Vector2(10, 0), at + Vector2(width, 0),
+		at + Vector2(width - 10, depth), at + Vector2(0, depth),
+	]), UI.BG)
+	ci.draw_rect(Rect2(at + Vector2(10, 0), Vector2(width - 10, 2)), ink)
+	if checkered:
+		for row in 2:
+			for column in 3:
+				var col := UI.INK if (row + column) % 2 == 0 else Color("4c5268")
+				ci.draw_rect(Rect2(at + Vector2(16 + column * 4, 12 + row * 4), Vector2(4, 4)), col)
+	UI.text(ci, at + Vector2(8 if checkered else 0, 23), label, UI.M, ink, HORIZONTAL_ALIGNMENT_CENTER, width)
 
 
 ## The circuit map, when the option is on: built once per race, then drawn with the cars and the view.
@@ -251,7 +287,8 @@ func _panel(ci: Control, at: Vector2, car: Car) -> void:
 	# lower places are plain ink, not the red an elimination would imply.
 	UI.text(ci, at + Vector2(7, 14), place, UI.M, UI.GOLD if car.place <= 3 else UI.INK)
 	var lap_text := "FINISHED" if car.finished else "LAP %d/%d" % [mini(car.lap + 1, race.laps), race.laps]
-	UI.text(ci, at + Vector2(52, 10), lap_text, UI.S, UI.INK)
+	var final_lap_now := not car.finished and race.laps > 1 and car.lap == race.laps - 1
+	UI.text(ci, at + Vector2(52, 10), lap_text, UI.S, UI.GOLD if final_lap_now else UI.INK)
 	# Damage bar
 	ci.draw_rect(Rect2(at + Vector2(52, 15), Vector2(84, 5)), Color(0.15, 0.15, 0.2))
 	var dmg := car.damage / 100.0
@@ -262,7 +299,7 @@ func _panel(ci: Control, at: Vector2, car: Car) -> void:
 		UI.text(ci, at + Vector2(7, 30), _lap_time(car), UI.S, UI.INK)
 	UI.text(ci, at + Vector2(7, 43), "LAST %s" % UI.time(car.last_lap), UI.S, UI.DIM)
 	if car.wreck_timer > 0.0:
-		UI.text(ci, at + Vector2(55, 30), "WRECKED", UI.S, UI.BAD, HORIZONTAL_ALIGNMENT_RIGHT, 81)
+		UI.text(ci, at + Vector2(55, 30), "WRECKED %ds" % ceili(car.wreck_timer), UI.S, UI.BAD, HORIZONTAL_ALIGNMENT_RIGHT, 81)
 	else:
 		UI.text(ci, at + Vector2(55, 30), "BEST %s" % UI.time(car.best_lap), UI.S, UI.GOLD if flash > 0.0 else UI.DIM, HORIZONTAL_ALIGNMENT_RIGHT, 81)
 	var a: Dictionary = d.ammo

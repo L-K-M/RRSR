@@ -506,6 +506,63 @@ func _drop(r: Race) -> void:
 	r.queue_free()
 
 
+func test_takedown_turbo_rewards_recent_hits() -> void:
+	var r := _race("greenfield")
+	r.state = "racing"
+	r.clock = 10.0
+	var attacker := r.cars[0]
+	var victim := r.cars[1]
+	victim.take_damage(200.0, attacker)
+	check(is_equal_approx(attacker.boost_timer, Race.TAKEDOWN_BOOST), "takedown did not award turbo")
+	check(attacker.wrecks_caused == 1 and not victim.active(), "takedown changed wreck credit")
+	victim.step(Car.WRECK_TIME)
+	attacker.boost_timer = 2.2
+	victim.take_damage(200.0, attacker)
+	check(is_equal_approx(attacker.boost_timer, 2.2), "takedown shortened a longer turbo")
+	victim.step(Car.WRECK_TIME)
+	attacker.boost_timer = 0.0
+	victim.take_damage(10.0, attacker)
+	r.clock += Race.TAKEDOWN_WINDOW + 0.1
+	victim._splash()
+	check(attacker.boost_timer == 0.0 and attacker.wrecks_caused == 3, "stale contact awarded turbo or lost wreck credit")
+	_drop(r)
+
+
+func test_clean_landings_reward_a_fast_aligned_jump() -> void:
+	var r := _race("greenfield")
+	r.state = "racing"
+	var t := r.track
+	var car := r.cars[0]
+	var o := t.length * 0.05
+	for attempt in ["clean", "wide", "slow", "sideways"]:
+		var lat := 0.0 if attempt != "wide" else t.half_width_at(o)
+		car.place_at(t.point_at(o) + t.right_at(o) * lat, t.heading_at(o), o)
+		var direction := t.right_at(o) if attempt == "sideways" else t.tangent_at(o)
+		car.velocity = direction * (90.0 if attempt == "slow" else car.max_speed)
+		car.launch(car.max_speed)
+		car._land()
+		var expected := Car.LANDING_BOOST if attempt == "clean" else 0.0
+		check(is_equal_approx(car.drift_boost, expected), "%s landing awarded the wrong turbo" % attempt)
+	_drop(r)
+
+
+func test_combat_wreck_splatters_stay_on_the_bridge() -> void:
+	var r := _race("pretzel_flyover")
+	r.effects_enabled = true
+	r.state = "racing"
+	var victim := r.cars[0]
+	var attacker := r.cars[1]
+	var o: float = (r.track.bridges[0].from + r.track.bridges[0].to) * 0.5
+	victim.place_at(r.track.point_at(o), r.track.heading_at(o), o)
+	victim.velocity = victim.forward() * 200.0
+	victim.take_damage(200.0, attacker)
+	var blood := r.particles_deck_air.particles.filter(func(p): return p.kind == ParticleFx.Kind.DROPLET)
+	check(not blood.is_empty() and blood[0].vel.dot(victim.forward()) > 0.0, "combat spray did not use the wreck's momentum")
+	check(not r.particles_deck.particles.is_empty(), "combat stain missing on the deck")
+	check(r.particles.particles.is_empty() and r.particles_air.particles.is_empty(), "bridge wreck splattered the road below")
+	_drop(r)
+
+
 ## Exercise the same throttle and brake samples the touch overlay sends, including its auto gas.
 func test_standing_start_window() -> void:
 	const DT := 1.0 / 60.0
@@ -2838,14 +2895,17 @@ func test_authored_supply_lines() -> void:
 func test_driver_seeks_a_live_box_on_its_own_approach() -> void:
 	var p := preload("res://src/race/pickups.gd").new()
 	p.boxes.assign([
-		{"offset": 998.0, "lane": 0.5, "cooldown": 3.0},
-		{"offset": 10.0, "lane": -0.6, "cooldown": 0.0},
-		{"offset": 10.0, "lane": 0.4, "cooldown": 0.0},
-		{"offset": 50.0, "lane": 0.6, "cooldown": 0.0}])
-	check(is_equal_approx(p.resupply_lane(990, 1000, 100, 0.55), 0.4), "missed live box across lap seam")
+		{"offset": 998.0, "lane": 0.5, "cooldown": 3.0, "item": "rocket"},
+		{"offset": 10.0, "lane": -0.6, "cooldown": 0.0, "item": "mine"},
+		{"offset": 10.0, "lane": 0.4, "cooldown": 0.0, "item": "mine"},
+		{"offset": 50.0, "lane": 0.6, "cooldown": 0.0, "item": "homing"}])
+	var stock := Catalog.START_AMMO.duplicate()
+	check(is_equal_approx(p.resupply_lane(990, 1000, 100, 0.55, stock), 0.6), "missed forward ammo past a closer mine")
+	stock.homing = Catalog.ITEMS.homing.max
+	check(is_equal_approx(p.resupply_lane(990, 1000, 100, 0.55, stock), 0.4), "missed usable box across lap seam")
 	p.boxes[2].cooldown = 3.0
-	check(is_equal_approx(p.resupply_lane(990, 1000, 100, 0.55), -0.6), "aimed at spent box")
-	check(is_equal_approx(p.resupply_lane(20, 1000, 15, -0.2), -0.2), "aimed behind or beyond approach")
+	check(is_equal_approx(p.resupply_lane(990, 1000, 100, 0.55, stock), -0.6), "aimed at spent box")
+	check(is_equal_approx(p.resupply_lane(20, 1000, 15, -0.2, stock), -0.2), "aimed behind or beyond approach")
 	p.free()
 
 
@@ -2854,6 +2914,7 @@ func test_supply_pickups_respawn_and_respect_capacity() -> void:
 	var car: Car = r.cars[0]
 	var pickup: Node2D = r.pickups
 	var box: Dictionary = pickup.boxes[0]
+	var payload: String = box.item
 	pickup.boxes[1].pos = box.pos
 	car.global_position = box.pos
 	var before: Dictionary = car.driver.ammo.duplicate()
@@ -2862,6 +2923,7 @@ func test_supply_pickups_respawn_and_respect_capacity() -> void:
 	for item in pickup.ITEMS:
 		gained += car.driver.ammo[item] - before[item]
 	check(gained == 1, "pickup did not grant exactly one item")
+	check(car.driver.ammo[payload] == before[payload] + 1, "pickup did not grant the displayed payload")
 	check(box.cooldown > 0.0, "pickup did not enter cooldown")
 	var once: Dictionary = car.driver.ammo.duplicate()
 	pickup.tick(1.0, [car])
@@ -2871,13 +2933,13 @@ func test_supply_pickups_respawn_and_respect_capacity() -> void:
 	car.global_position += Vector2(100, 100)
 	pickup.tick(0.0, [car])
 	check(box.cooldown == 0.0, "pickup did not respawn")
-	for item in pickup.ITEMS:
-		car.driver.ammo[item] = Catalog.ITEMS[item].max
+	check(box.item != payload, "respawn did not rotate the displayed payload")
+	car.driver.ammo[box.item] = Catalog.ITEMS[box.item].max
+	once = car.driver.ammo.duplicate()
+	pickup.boxes[1].pos += Vector2(100, 0)
 	car.global_position = box.pos
 	pickup.tick(0.0, [car])
-	check(box.cooldown == 0.0, "full inventory consumed a pickup")
-	for item in pickup.ITEMS:
-		check(car.driver.ammo[item] == Catalog.ITEMS[item].max, "pickup exceeded item capacity")
+	check(box.cooldown == 0.0 and car.driver.ammo == once, "full payload slot consumed a pickup")
 	_drop(r)
 
 
