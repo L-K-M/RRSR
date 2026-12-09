@@ -164,6 +164,8 @@ func _on_draw() -> void:
 	for car in race.humans:
 		var p: Vector2 = xf * car.global_position
 		var tag := car.driver.label()
+		if car.launch_start and race.clock < 0.9:
+			tag += " LAUNCH!"
 		if Rect2(Vector2.ZERO, size).grow(-6).has_point(p):
 			UI.text(ci, p + Vector2(-UI.text_width(tag) / 2.0, -car.size.y * race.camera.zoom.y * 0.6 - 4), tag, UI.S, car.driver.color)
 		else:
@@ -187,6 +189,10 @@ func _on_draw() -> void:
 		UI.text(ci, Vector2(0, size.y / 2.0 - 30), str(n), UI.L, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 		UI.text(ci, Vector2(0, size.y / 2.0 + 4), race.track.display_name.to_upper(), UI.M, UI.INK, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 		var tagline: String = race.track.data.get("tagline", "")
+		if n <= 2:
+			tagline = "Gas on green"
+			if Game.settings.get("touch_gas", true) and race.humans.any(func(c): return c.driver.device == "touch"):
+				tagline = "Hold brake, release on green" if race.humans.size() == 1 else "Gas on green / Auto gas: release brake"
 		if not tagline.is_empty():
 			UI.text(ci, Vector2(0, size.y / 2.0 + 22), tagline.to_upper(), UI.S, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	elif _finish_time > 0.0:

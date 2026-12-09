@@ -506,6 +506,40 @@ func _drop(r: Race) -> void:
 	r.queue_free()
 
 
+## Exercise the same throttle and brake samples the touch overlay sends, including its auto gas.
+func test_standing_start_window() -> void:
+	const DT := 1.0 / 60.0
+	for attempt in ["timed", "held", "braking", "late"]:
+		Game.humans.clear()
+		_human("touch")
+		var race := _race("greenfield")
+		var car := race.humans[0]
+		var slot := car.position
+		var launch_speeds: Array[float] = []
+		car.fired.connect(func(c: Car, kind: String):
+			if kind == "boost": launch_speeds.append(c.speed()))
+		race.clock = -DT * 1.5
+		Devices.touch.clear()
+		Devices.touch.throttle = 1.0 if attempt == "held" else 0.0
+		Devices.touch.brake = 0.0 if attempt == "held" else 1.0
+		race.step(DT)
+		check(car.position == slot and car.velocity == Vector2.ZERO, "car moved before green")
+		if attempt == "late":
+			while race.clock < Race.LAUNCH_WINDOW:
+				race.step(DT)
+		Devices.touch.throttle = 1.0
+		Devices.touch.brake = 1.0 if attempt == "braking" else 0.0
+		race.step(DT)
+		check(car.launch_start == (attempt == "timed"), "%s start bonus" % attempt)
+		if attempt == "timed":
+			check(launch_speeds.size() == 1 and launch_speeds[0] > car.max_speed * 0.2,
+				"timed start had no acceleration advantage")
+			race.step(DT)
+			check(launch_speeds.size() == 1, "start impulse repeated")
+		_drop(race)
+	Devices.touch.clear()
+
+
 func test_restart_restores_grid_ammo() -> void:
 	var human := _human("kb_a")
 	Game.start_season(0)
@@ -1394,6 +1428,40 @@ func test_dirt_slides_then_pavement_grips() -> void:
 	c._drive(0.1)
 	check(dirt_slide > absf(c.velocity.x) * 1.25, "dirt and pavement have too little grip difference")
 	c.free()
+
+
+const BRAKING_BOARD := preload("res://src/race/braking_boards.gd")
+
+
+func test_braking_boards_form_complete_approaches() -> void:
+	for id in ["greenfield", "frostbite", "scissor_junction"]:
+		var track := Track.new()
+		track.build(Track.load_file(id))
+		var boards := track.elevation.level(5.0).get_children().filter(func(n): return n.get_script() == BRAKING_BOARD)
+		check(boards.size() in [3, 6], "%s has an incomplete braking sequence" % id)
+		for i in boards.size():
+			var board: Node2D = boards[i]
+			check(board.stripes == 3 - i % 3, "%s boards count down in the wrong order" % id)
+			check(not track.inside_walls(board.position, -BRAKING_BOARD.HALF_DIAGONAL), "%s board in runoff" % id)
+			check(not track.on_water(board.position, BRAKING_BOARD.HALF_DIAGONAL), "%s board over water" % id)
+			check(not track.on_railway(board.position, BRAKING_BOARD.HALF_DIAGONAL), "%s board on railway" % id)
+		track.free()
+
+
+func test_windsocks_follow_local_crosswind() -> void:
+	for id in ["cloud_causeway", "storm_spire", "neon_skyway"]:
+		var track := Track.new()
+		track.build(Track.load_file(id))
+		var socks: Array = track.scenery._socks
+		check(socks.size() >= 3, "%s has too few visible wind stations" % id)
+		var clock := PI / 2.6
+		for sign_wanted in [1.0, -1.0]:
+			track.tick(clock)
+			for sock: Sprite2D in socks:
+				check(sock.flip_h == (sign_wanted < 0.0) and sock.scale.x > 1.4,
+					"%s sleeve faces the wrong way or hangs slack in a gust" % id)
+			clock = PI / 1.3
+		track.free()
 
 
 func test_world_physics_changes_are_track_specific() -> void:

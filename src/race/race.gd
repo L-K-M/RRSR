@@ -6,6 +6,7 @@ extends Node2D
 signal race_over(order: Array)
 
 const COUNTDOWN := 3.0
+const LAUNCH_WINDOW := 0.30     ## time after green to pick up the throttle
 const FINISH_WAIT := 6.0
 const OFFSCREEN_LIMIT := 3.0
 const CATCH_UP_GAP := 46.0      ## a laggard comes back this far behind a car on screen
@@ -59,6 +60,7 @@ func setup(track_id: String, order: Array[Driver], lap_count: int) -> void:
 	add_child(world)
 	track = Track.new()
 	track.build(Track.load_file(track_id))
+	track.set_start_lights(1)
 	world.add_child(track)
 	pickups = preload("res://src/race/pickups.gd").new()
 	pickups.setup(track)
@@ -155,13 +157,20 @@ func step(dt: float) -> void:
 	clock += dt
 	if not headless and not attract and state == "countdown" and ceili(-before) != ceili(-clock):
 		Sfx.play("go" if clock >= 0.0 else "beep")
+	if state == "countdown":
+		track.set_start_lights(4 - ceili(-clock) if clock < 0.0 else 0)
+	elif before < 1.0 and clock >= 1.0:
+		track.set_start_lights(-1)
 	if state == "countdown" and clock >= 0.0:
 		state = "racing"
 	for car in cars:
-		if state != "racing":
-			car.controls.clear()
-		elif car.driver.human and car.driver.device != "ai" and not Game.autopilot:
+		if state != "done" and not ai.has(car):
 			Devices.read(car.driver.device, car.controls)
+			if clock <= LAUNCH_WINDOW:
+				var auto_gas: bool = car.driver.device == "touch" and Game.settings.get("touch_gas", true)
+				car.sample_start(clock, auto_gas)
+		elif state != "racing":
+			car.controls.clear()
 		else:
 			ai[car].think(car, cars, dt)
 	if state != "countdown":
@@ -183,7 +192,10 @@ func step(dt: float) -> void:
 		_camera(dt)
 	if not headless and not attract:
 		for c in humans:
-			Sfx.engine_update(c, absf(c.speed()) / c.max_speed if c.active() else 0.0, state != "done")
+			var revs := absf(c.speed()) / c.max_speed if c.active() else 0.0
+			if state == "countdown":
+				revs = 0.65 * c.controls.throttle
+			Sfx.engine_update(c, revs, state != "done")
 
 
 func _laps_and_places() -> void:
