@@ -2,16 +2,21 @@
 
 Reviewed on 2026-12-09 at main revision `12e8676` with Godot 4.7.2 on macOS. The design target is a fast local arcade game for a solo driver or a couch of up to eight. The track should supply the spectacle, and the UI should tell each player where they are, what they can do, and what they are about to commit to. Keep the original circuits, pixel art, deliberately physical hazards and the short race-to-shop loop.
 
+A third review pass on 2026-12-09 (same revision `12e8676`, full tree read plus local runs; its working notes were kept in `tmp.md` and are folded into this document) produced six patches, listed under Evidence. Where they overlap the DeepSeek pass's open PRs #55 (minimap) and #56 (lap timer), keep one implementation and close the other.
+
 ## Evidence
 
 - Ran the game's two-keyboard Horizon cup walkthrough at 1280×720 and 1280×800. Both reached the podium. An absent output directory during the first run left the early 720p captures missing. The 800p run captured the full flow from title through podium. Inspected the title, join, car picker, garage, race, results, shop and podium. Captured eight-driver Greenfield Ring and Pretzel Flyover race frames at 1280×800.
 - The eight-car pack is readable at the grid. Once it spreads, tiny colored tags can be hard to match to cars, and center-screen pickup notices compete with the racing line. The overpass still reads clearly at race zoom. The shop makes prices legible but its quick exit and trade actions depend heavily on the bottom key legend.
 - The baseline compile, full unit suite and two-lap AI simulations across all 18 circuits passed. The flow and screenshots use autopilot for driving. Physical pads, handheld viewing distance, Android touch and VoiceOver were outside this run.
 - A second full read by DeepSeek V4.1 Flash on 2026-12-09 covered the same revision and ran the compile check, the unit suite and all 18 circuit sims green. It added the four open patches below and the smaller findings folded into the sections that follow.
+- The third pass (2026-12-09) read all of `src/`, the tests, the build/CI scripts and the design docs; ran `tools/check.sh` (COMPILE OK), `tests/unit.tscn` (125 tests, failures=0 after a fresh `--import` — earlier failures were only a stale local import cache), `tests/sim.tscn` (all 18 circuits finish) and `tests/flow.tscn` locally ([flow] DONE); screenshotted six circuits via `tests/shot.tscn` and every menu via the flow captures; and measured an 8-car Pretzel Flyover race with vsync off on the M4 Max: ~2-4 ms average frame, 250-470 fps, process time peaking ~8-16 ms when zoomed out, and one ~140 ms first frame while the track builds. No stutter on this machine; the per-frame script costs worth watching on phones are the life-layer redraws, the per-tick beacon redraw and the camera's per-frame array churn (see Performance).
 
 Six implementation patches from the second Mac review are tracked separately: [shop touch boundaries](https://github.com/L-K-M/RRSR/pull/41), [circuit names outside redraws](https://github.com/L-K-M/RRSR/pull/42), [results column alignment](https://github.com/L-K-M/RRSR/pull/43), [fresh flow screenshots](https://github.com/L-K-M/RRSR/pull/46), [valid preference ranges](https://github.com/L-K-M/RRSR/pull/50) and [touch input during pause](https://github.com/L-K-M/RRSR/pull/51). Their combined tree passed the unit suite and the rendered two-keyboard cup flow. To reproduce the stale screenshot failure, run the flow with `--disable-render-loop` and compare the last results, standings and podium images.
 
 Four more are open from the DeepSeek pass: [an optional minimap](https://github.com/L-K-M/RRSR/pull/55), [a live lap timer and best lap](https://github.com/L-K-M/RRSR/pull/56), [title menu and podium polish](https://github.com/L-K-M/RRSR/pull/57) and [an EFFECTS option](https://github.com/L-K-M/RRSR/pull/58). All four passed the compile check, the unit suite, the sim and the flow test.
+
+Six patches from the third pass, all with CI (compile + unit + sim + flow, exports) green at writing; the GLM review workflow was startup-failing repo-wide, so no automated review comments exist on them: [volume sliders and persistent fullscreen in Options](https://github.com/L-K-M/RRSR/pull/53), [a minimap in the race HUD](https://github.com/L-K-M/RRSR/pull/54), [a HOW TO PLAY screen](https://github.com/L-K-M/RRSR/pull/59), [small menu fixes (1 LAP, garage card taps, podium-coloured places)](https://github.com/L-K-M/RRSR/pull/60), [race feel (last lap time in the HUD panels, camera shake, FINISHED banner)](https://github.com/L-K-M/RRSR/pull/61) and [no held/wreck-time button press firing on respawn](https://github.com/L-K-M/RRSR/pull/62). PR #54 covers the minimap that #55 also proposes, and #61 the per-panel lap time that #56 also proposes — merge one of each pair.
 
 ### Live race measurement on macOS
 
@@ -40,7 +45,7 @@ Once timing and timeout rules are settled, compare a finish-gap column with a si
 
 ### Give disconnected seats an exit path outside a race
 
-The race pauses and accepts a replacement pad. Car choice, shop and press still wait for input from the owner of each seat, including one whose pad is gone. Reuse device connectivity and preserve the player's state through reconnection. Prototype a host-only recovery sheet which exposes reconnect, reassign and drop seat with an explicit confirmation when that seat would forfeit. Verify a fresh pad, the same pad returning with another ID, and a full eight-player lobby where a spare pad must never hijack a healthy seat.
+The race pauses and accepts a replacement pad. Car choice, shop and press still wait for input from the owner of each seat, including one whose pad is gone — in the press room only the interviewed player can answer at all, so a lost pad there stalls the season until one returns (the third pass hit the same wall). Reuse device connectivity and preserve the player's state through reconnection. Prototype a host-only recovery sheet which exposes reconnect, reassign and drop seat with an explicit confirmation when that seat would forfeit. Verify a fresh pad, the same pad returning with another ID, and a full eight-player lobby where a spare pad must never hijack a healthy seat.
 
 ### Separate shop navigation from irreversible actions on touch
 
@@ -48,19 +53,23 @@ The race pauses and accepts a replacement pad. Car choice, shop and press still 
 
 ### Give the garage a visible exit
 
-In `src/ui/garage.gd`, tapping the car details or the space outside the 108-car grid exits to the title. Prototype an explicit Back target in the existing footer. Keep stat bars inert and preserve directional browsing. Test the first and last cells and keyboard Back at 16:9 and 4:3. On a phone, check whether a new player can leave in one attempt without accidentally exiting while inspecting a car.
+In `src/ui/garage.gd`, tapping the car details or the space outside the 108-car grid used to exit to the title; PR #60 made only taps in the margins leave (the details card is now inert, unit-tested). Still open: prototype an explicit Back target in the existing footer. Keep stat bars inert and preserve directional browsing. Test the first and last cells and keyboard Back at 16:9 and 4:3. On a phone, check whether a new player can leave in one attempt without accidentally exiting while inspecting a car.
 
 ### Reconcile the old licence rules with the current cup format
 
-`DESIGN.md` and the current cup test guarantee a start in every round even after poor finishes. Trace live writers of `Driver.out` and the licence fields, their effects on the grid, HUD place colours and shop buy-back, and any saved-data dependencies. Decide which dormant branches can be retired together. Verify a last-place human reaches round four and that every qualifying-place indicator still reflects a rule in play. `Driver.car_value()` is likewise unused and can go with the licence fields.
+`DESIGN.md` and the current cup test guarantee a start in every round even after poor finishes. Nothing in gameplay ever writes `Driver.out` or spends `licence`, so the shop's NEW LICENCE row and `can_buy_licence` are dead branches (only tests reach them). PR #60 already removed the last misleading surface — `Game.qualify_count()` and the gold/red half-field HUD place colours; places 1-3 are gold (the podium that wins cars), the rest plain ink. Remaining: trace live writers of `Driver.out` and the licence fields, their effects on the grid and shop buy-back, and any saved-data dependencies; decide which dormant branches can be retired together. Verify a last-place human reaches round four. `Driver.car_value()` is likewise unused and can go with the licence fields.
 
-### Keep a wrecked car's held input from firing on respawn
+### ~~Keep a wrecked car's held input from firing on respawn~~ Done: PR #62
 
-`Car.step()` returns before `_prev.copy_from(controls)` while `wreck_timer > 0` and again once `finished`, so `_prev` keeps the inputs from before the wreck. A fire or item button pressed while the car is down reads as a fresh press on the first step after the respawn. Clear or refresh `_prev` in `_wreck` and on the finished path, and cover a held fire button and one pressed and released during the wreck. Low impact, one line, but a real input bug.
+`Car.step()` used to return before `_prev.copy_from(controls)` while `wreck_timer > 0` and once `finished`, so a fire or item button pressed while the car was down read as a fresh press on the first step after the respawn. `_prev` now follows the controls on both early-return paths; `test_held_fire_does_not_fire_after_respawn` covers a held button, a press during the wreck and a fresh press after the respawn (which still fires).
 
 ### Show provisional finishers and settle cup ties explicitly
 
-`Race.ranking()` combines finishers with unfinished racers ranked by distance, and Results prints a place and rewards for everyone. Keep the game's continued-participation rule, but label racers who did not cross as time-expired, with the same order the game awarded. For equal cup points, specify whether race wins, best finishes or a shared place decide the champion. Use the same rule in standings, podium and the prize-car award. Cover a two-way tie and an AI/human tie, including the last round.
+`Race.ranking()` combines finishers with unfinished racers ranked by distance, and Results prints a place and rewards for everyone. Keep the game's continued-participation rule, but label racers who did not cross as time-expired, with the same order the game awarded. For equal cup points, specify whether race wins, best finishes or a shared place decide the champion. Use the same rule in standings, podium and the prize-car award. Cover a two-way tie and an AI/human tie, including the last round. (Related small fix from the third pass: `Game.standings()` currently sorts by points only, so ties keep field order — a money-then-last-place tie-break is one line.)
+
+### Decide whether swapping cars is a free repair
+
+`shop.gd _buy_car` sets `d.damage = 0` on any purchase, and the trade-in can make a swap between equal-priced cars cost $0 — a free full repair that bypasses the REPAIR row. Either accept it as "a traded-in car arrives undamaged" and price the swap accordingly, or carry damage over and leave repair to the shop. Balance decision, not a crash; record the choice in DESIGN.md.
 
 ## Performance and presentation
 
@@ -78,7 +87,7 @@ The shop reconstructs every driver's rows and sorts eligible garage cars during 
 
 ### Stop redrawing scenery life when nothing visible moves
 
-`Life.advance` walks every group each process frame and queues a redraw on every layer, then `_draw_layer` skips the groups far from the camera. The skip keeps the draw cheap, but the walk and the redraw happen even when nothing on screen moved. Gate the redraw on a visible group having moved, and keep the walk to the groups near the camera. Verify animals still move and measure the frame cost on a dense themed track.
+`Life.advance` walks every group each process frame and queues a redraw on every layer, then `_draw_layer` skips the groups far from the camera. The skip keeps the draw cheap, but the walk and the redraw happen even when nothing on screen moved. Gate the redraw on a visible group having moved, and keep the walk to the groups near the camera. Verify animals still move and measure the frame cost on a dense themed track. Same class of fix, smaller: `Pickups.tick` redraws the whole beacon canvas item every physics tick for the bobbing animation (make the beacons small nodes that move instead), and `Race._camera` / `Race._laps_and_places` allocate filtered/sorted arrays every tick (nine cars, so cheap, but easy to make allocation-free).
 
 ### Reuse the tyre-mark wheel buffers
 
@@ -108,7 +117,7 @@ Try device-specific confirm hints alongside Leave. Check that a keyboard pair ca
 
 `Screen` draws nearly every menu and its hit targets on one Control. Prototype real focusable controls with the same pixel styling in Options first, retaining shared keyboard, pad and touch input. Check keyboard focus order and whether the platform exposes button names and values to VoiceOver on the shipped Godot build. Provide a static-menu option that freezes scroll and attract motion while preserving all text. Separately check standard macOS window behavior and Settings access, including Command-comma, focus loss during a race, reopening windowed mode and resizing on a Retina display. Keep native affordances at the window boundary and original game styling in the viewport.
 
-For audio, expose the existing music and effects gains independently in Options. Prototype stepped controls with an audible preview and a silent zero setting. Check that the current song responds without restarting, active and newly created engine loops inherit the effects level, and relaunch restores both preferences. Test step size with a keyboard, pad and touch. Opening Settings during a race should preserve pause ownership.
+For audio, expose the existing music and effects gains independently in Options. **Done: PR #53** added SFX/MUSIC VOLUME rows (0-10, wrapping so a touch tap reaches every step), an audible preview on the sfx row, a live music volume update without restart (`Sfx.refresh_volume`), and persisted fullscreen applied at boot. Still open: verify engine loops inherit the effects level, silent zero setting, step size with keyboard/pad/touch, and that opening Settings during a race preserves pause ownership.
 
 ### Plan a clean macOS download experience
 
@@ -150,4 +159,28 @@ The press room already has named characters. A named computer rival who taunts i
 
 ### Prototype optional split screen once the shared camera is stable
 
-Start with a two-player option. The simulation already separates itself from rendering, but `RaceCamera` frames one target box and `Elevation.set_camera()` currently has one projection centre. Prototype two render views driven by the same simulation without duplicating physics or scenery state. Test correct bridge occlusion, independent HUD ownership, pause behavior, frame costs and a player crossing from one area of the track to another. Use the shared camera as the default for couch groups. Expand beyond two split views only after play and performance checks.
+Start with a two-player option. The simulation already separates itself from rendering, but `RaceCamera` frames one target box and `Elevation.set_camera()` currently has one projection centre. Prototype two render views driven by the same simulation without duplicating physics or scenery state. Test correct bridge occlusion, independent HUD ownership, pause behavior, frame costs and a player crossing from one area of the track to another. Use the shared camera as the default for couch groups. Expand beyond two split views only after play and performance checks. (DESIGN.md already promises this as an option; the third pass confirmed it is still unimplemented.)
+
+### Add a one-line commentator ticker during the race
+
+The HUD message feed (`hud.message`) already prints pickups and wrecks at the centre. Feed it one-line race facts too — lead changes ("P2 TAKES THE LEAD"), a fastest lap from a lower place, a wreck streak — from data the race already records (`ranking()`, `best_lap`, `wrecks_caused`). Keep it to one line at a time and never during the countdown. Cheap, and makes the shared screen feel alive.
+
+### Name the driver who wrecked you on the results screen
+
+`Car.last_hit_by` already tracks who wrecked each car; the results screen could add a small "wrecked by X" note per human row (the most-wrecks bonus already names the leader of that table). Pairs with the named-rival idea and the press room's existing voice.
+
+### Remember the last quick-race circuit and let players name themselves
+
+Two one-line settings: store the last Quick Race circuit like `Garage.last_pick` for cars, and store a per-slot player name on the join screen (replacing PLAYER 1..8 in labels, standings and the press room). Both are `user://` config entries with the same wrong-type guards the settings loader already has.
+
+### Draw the countdown as lights
+
+The countdown is text-only ("3 2 1 GO!"). Three small lamps that light in turn (plus a green GO) read better at a glance at race zoom. Pure HUD drawing; keep the beeps.
+
+### Keep garage stats per car
+
+Show races/wins per car on the garage card (a small counter in `user://garage.cfg` next to `last`), so the collection screen tells a story. Cheap; pairs with the replay viewer below if lap times get recorded.
+
+### Prototype a replay viewer from the deterministic sim
+
+The race is fully deterministic (seeded RNGs, fixed 60 Hz step, and `test_effects_do_not_change_race` guards it). A "WATCH REPLAY" on the results screen could re-run the same seed headlessly and render it — same track, grid, seeds. Start by capturing the seed and inputs per race; verify the replay matches the sim tests before rendering anything.
