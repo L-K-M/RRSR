@@ -45,15 +45,20 @@ func _input(event: InputEvent) -> void:
 	# Match the coordinates used to draw the overlay, including its canvas transform.
 	var p: Vector2 = _canvas.make_input_local(event).position
 	var size := _canvas.get_viewport_rect().size
+	# The overlay stays live for the pause button. Other touches belong to the menu.
+	if get_tree().paused:
+		_fingers.erase(event.index)
+		_apply()
+		if event is InputEventScreenTouch and event.pressed and _button_at(p) == "pause":
+			_toggle_pause()
+		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			var role := "steer" if p.x < size.x * 0.45 else _button_at(p)
 			_fingers[event.index] = {"role": role, "x0": p.x, "y0": p.y, "x": p.x, "y": p.y}
 			_latch(role)
 			if role == "pause":
-				var hud = get_parent().hud
-				if hud != null:
-					hud.toggle_pause_from_touch()
+				_toggle_pause()
 		else:
 			_fingers.erase(event.index)
 	else:
@@ -68,6 +73,12 @@ func _input(event: InputEvent) -> void:
 				f.role = role
 	Devices.touch_active = true
 	_apply()
+
+
+func _toggle_pause() -> void:
+	var hud = get_parent().hud
+	if hud != null:
+		hud.toggle_pause_from_touch()
 
 
 func _latch(role: String) -> void:
