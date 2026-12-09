@@ -71,8 +71,12 @@ func _report() -> void:
 	var best := race.cars.map(func(c): return c.best_lap).filter(func(x): return x > 0.0)
 	best.sort()
 	var drifts: int = race.cars.reduce(func(n, c): return n + c.drift_boosts, 0)
-	print("     %s: train_hits=%d gate_block_ticks=%d crossing_meet_ticks=%d pad_boosts=%d drift_boosts=%d" % [t,
-		race.track.train_hits, race.track.gate_blocks, race.track.crossing_meets, race.track.pad_hits, drifts])
+	var branches: int = race.track.alternate_routes.reduce(func(n, route): return n + route.uses, 0)
+	var drops: int = race.track.drop_jumps.reduce(func(n, jump): return n + jump.drops, 0)
+	print(("     %s: train_hits=%d gate_block_ticks=%d crossing_meet_ticks=%d pad_boosts=%d "
+		+ "drift_boosts=%d branch_entries=%d drops=%d") % [
+		t, race.track.train_hits, race.track.gate_blocks, race.track.crossing_meets, race.track.pad_hits, drifts,
+		branches, drops])
 	print("%s %s: length=%d finished=%d/%d clock=%.1f best_lap=%s wrecks=%d times=%s" % [
 		"OK  " if ok else "FAIL", t, int(race.track.length), finished, race.cars.size(), race.clock,
 		"%.2f" % best[0] if not best.is_empty() else "-", stats.wrecks, ",".join(times)])

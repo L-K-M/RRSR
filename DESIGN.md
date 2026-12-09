@@ -84,6 +84,11 @@ a corner or the run-up to a jump; driving over it gives 0.9 s of boost. Bolder c
 Supply beacons occupy lines chosen for each course. A driver low on forward ammunition can peel out of the
 pack to rearm. Some ramps cover one lane, leaving the other available for a grounded pass or a pickup.
 A half-road boom can close one line through a corner while leaving the other open.
+Every circuit has a second road between two forks. Short, narrow roads reward a clean entry and merge.
+Loose surfaces change which cars can make up time, and some branches open and close on a timer.
+Clockwork Works and Photon Skyway have sequences of tight alternating bends. On Moonbase Circuit,
+Scissor Junction and Pretzel Flyover, a ramp jumps from one deck to another over an earlier stretch.
+A car that falls through the opening lands on the lower road and loses the progress between the two.
 docs/TRACK_DESIGN.md explains why tracks are built this way and what comes next.
 Worlds include the beach, Alps, heaven, hell, fantasy, oversized and miniaturized scenery, and a neon skyway.
 Some circuits add crosswinds or longer low-gravity jumps.

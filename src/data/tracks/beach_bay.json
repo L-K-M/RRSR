@@ -30,6 +30,9 @@
   {"at": 0.528, "lanes": [-0.58, 0.09]},
   {"at": 0.823, "lanes": [-0.56, 0.52]}
  ],
+ "routes": [
+  {"from": 0.339, "to": 0.451, "width": 46, "surface": "sand"}
+ ],
  "features": [
   {"type": "ramp", "at": 0.084, "side": "right"},
   {"type": "gate", "at": 0.62, "open": 4.0, "closed": 2.5, "phase": 1.0},

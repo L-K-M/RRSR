@@ -46,6 +46,14 @@ func think(car: Car, cars: Array, dt: float) -> void:
 	want = t.gate_lane_ahead(car.offset, look + 180.0, want)
 	var n := Vector2(-tan_now.y, tan_now.x)
 	var target := t.point_at(ahead) + Vector2(-t.tangent_at(ahead).y, t.tangent_at(ahead).x) * want * t.half_width_at(ahead)
+	var alternate := _alternate_target(car, look)
+	if alternate.is_finite():
+		target = alternate
+		bend = tan_now.angle_to(car.global_position.direction_to(target))
+	var jump := t.drop_jump_ahead(car.offset, look + 95.0)
+	if not jump.is_empty():
+		target = t.point_at(ahead)
+		bend = 0.0   # line up the deck before taking off, with no drift
 	var to := target - car.global_position
 	var diff := car.drive_forward().angle_to(to)
 	if reverse_time > 0.0:
@@ -65,7 +73,10 @@ func think(car: Car, cars: Array, dt: float) -> void:
 	if t.busy_crossing_ahead(car.offset, 90.0 + maxf(spd, 0.0) * 0.6) >= 0.0:
 		corner = minf(corner, car.max_speed * lerpf(0.55, 1.0, clampf(car.driver.aggression, 0.0, 1.0)))
 	# Closed gate or train ahead: stop short of it.
-	var stop := t.stop_ahead(car.offset, 150.0 + maxf(spd, 0.0) * 0.7)
+	var braking_distance := 150.0 + maxf(spd, 0.0) * 0.7
+	var stop := t.stop_ahead(car.offset, braking_distance)
+	if car.alternate_route != null:
+		stop = t.route_stop_ahead(car.alternate_route, car.global_position, braking_distance)
 	var waiting := false
 	if stop >= 0.0:
 		corner = minf(corner, maxf(0.0, (stop - 40.0) * 2.4))
@@ -98,6 +109,25 @@ func think(car: Car, cars: Array, dt: float) -> void:
 	if stuck_time > 1.1:
 		stuck_time = 0.0
 		reverse_time = 0.7
+
+
+func _alternate_target(car: Car, look: float) -> Vector2:
+	var route := car.alternate_route
+	if route != null:
+		var distance := route.along(car.global_position) + look
+		if distance >= route.length:
+			return car.track.point_at(route.exit + distance - route.length)
+		return route.start + route.direction * distance
+	if car.level > 0 or car.driver.aggression < 0.66:
+		return Vector2.INF
+	for option in car.track.alternate_routes:
+		var to_entry := option.entry - car.offset
+		if to_entry >= look or to_entry < -100.0:
+			continue
+		var gate_distance: float = maxf(to_entry, 0.0) + option.length * option.gate_fraction
+		if car.track.route_entry_open(option, gate_distance / maxf(car.speed(), 100.0) + 0.45):
+			return option.start + option.direction * clampf(look - to_entry, 0.0, option.length)
+	return Vector2.INF
 
 
 ## How far ahead of itself a driver at `speed` aims.

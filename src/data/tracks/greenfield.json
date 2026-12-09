@@ -41,6 +41,9 @@
   [0.91, 1.14],
   [1, 1]
  ],
+ "routes": [
+  {"from": 0.195, "to": 0.374, "width": 52, "surface": "dirt"}
+ ],
  "features": [
   {"type": "ramp", "at": 0.12, "side": "right"},
   {"type": "gate", "at": 0.45, "open": 3.5, "closed": 2.0, "phase": 0.0},

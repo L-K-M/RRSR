@@ -92,12 +92,35 @@ Without a side it spans the road. Reserve the full width for jumps where the lan
 On a gate the same field names the half of the road covered by the boom. A driver can take the open lane
 when the lamp flashes or gamble on reaching the short line before the boom drops.
 
+### Alternate roads and jumps over earlier roads
+
+Every track has a fork with a shorter road. A narrower asphalt or concrete branch costs room to pass and
+demands a sharper entry or merge. The dirt, grass, sand, snow and ice branches add a grip or speed trade-off,
+especially between road cars and off-road cars. Computer drivers sometimes try these routes. Progress
+between the forks uses the same scale on both roads, and reversing through either fork takes progress back.
+
+Dragonkeep, Ember Abyss, Clockwork Works and Sunset Harbor have timed booms on the branch itself. The main road
+remains open while the boom is down. The lamps flash before closing, and the boom waits for a car straddling it
+to clear. Drivers can take the opening or commit to the longer road.
+
+The elevated jumps on Moonbase Circuit, Scissor Junction and Pretzel Flyover use the open space over a road as
+the gap. A clean launch carries the car onto the next deck. A short or missed launch drops it onto the earlier
+stretch of the same lap. Clockwork Works uses tight reversals around the machinery, while Photon Skyway places
+its repeating S-curves after a long approach.
+
+Author a branch in `routes` with `from` and `to` as lap fractions, `width` in pixels and a `surface`. The two
+forks sit on the main centre line and the branch runs straight between them. Keep clearance from unrelated
+roads and put any `gate` wholly on the branch. Its `at` is a fraction of the branch length, with `open`,
+`closed` and `phase` in seconds. A bridge can use `jump` to cut an opening of that many pixels over the
+crossing and add a takeoff ramp. Put the upper arm later in the lap than the road below.
+
 ## Checklist for a new track
 
 - One signature moment (crossing, bridge, train, gate) and no more than three hazards in a lap.
 - The road contrasts with the verge and ground, and every hazard is visible before it matters.
 - A straight before every jump, and room after every hazard to recover.
 - An easy stretch where boosts and rockets are useful.
+- A clearly marked alternate road with a useful trade-off and supply stations on the main road.
 - Two boost pads on the riskier lines, on plain road (`test_boost_pads_lie_on_clear_road` checks this).
 - A crossing or flyover closes a loop of at least about 630 px of road either way round (more on a wider road), so
   that cars keep to their own road through it; building the track reports a shorter loop.
