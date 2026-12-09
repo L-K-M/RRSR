@@ -758,6 +758,63 @@ func test_touch_controls_use_overlay_coordinates() -> void:
 	Devices.touch.clear()
 
 
+func test_paused_touch_weapons_do_not_reach_physics() -> void:
+	var overlay: CanvasLayer = preload("res://src/race/touch_controls.gd").new()
+	add_child(overlay)
+	overlay._layout()
+	for role in ["fire_front", "fire_rear", "item"]:
+		var button: Dictionary = overlay._buttons.filter(func(b): return b.role == role)[0]
+		var tap := InputEventScreenTouch.new()
+		tap.position = button.pos
+		tap.pressed = true
+		get_tree().paused = true
+		overlay._input(tap)
+		get_tree().paused = false
+		var controls := Controls.new()
+		Devices.read("touch", controls)
+		check(not controls.get(role), "%s pressed during pause survived resume" % role)
+		tap.pressed = false
+		overlay._input(tap)
+	overlay.free()
+
+
+func test_pause_entry_discards_held_and_queued_touches() -> void:
+	_human("touch")
+	Game.start_quick("greenfield")
+	var race := Race.new()
+	add_child(race)
+	var overlays := race.get_children().filter(func(child): return child.get_script() == preload("res://src/race/touch_controls.gd"))
+	var overlay: CanvasLayer = overlays[0]
+	overlay._layout()
+	var fire: Dictionary = overlay._buttons.filter(func(b): return b.role == "fire_front")[0]
+	var pause: Dictionary = overlay._buttons.filter(func(b): return b.role == "pause")[0]
+	var tap := InputEventScreenTouch.new()
+	tap.position = fire.pos
+	tap.pressed = true
+	overlay._input(tap)
+	check(Devices.touch.fire_front and Devices.touch_presses.has("fire_front"), "fire was not set up")
+	race.hud._pause("kb_a")
+	check(not Devices.touch.fire_front and Devices.touch_presses.is_empty(), "pause left gameplay touch input active")
+
+	# The pause button still resumes. The old touch index must stay inert until a new press.
+	tap.index = 1
+	tap.position = pause.pos
+	overlay._input(tap)
+	check(not get_tree().paused, "touch pause button did not resume")
+	var drag := InputEventScreenDrag.new()
+	drag.position = fire.pos
+	overlay._input(drag)
+	var controls := Controls.new()
+	Devices.read("touch", controls)
+	check(not controls.fire_front, "a touch from before pause fired after resume")
+	tap.index = 0
+	tap.position = fire.pos
+	overlay._input(tap)
+	Devices.read("touch", controls)
+	check(controls.fire_front, "a fresh touch after resume did not fire")
+	race.free()
+
+
 func test_quick_touch_is_read_by_physics() -> void:
 	var t: CanvasLayer = preload("res://src/race/touch_controls.gd").new()
 	add_child(t)

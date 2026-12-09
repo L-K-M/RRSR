@@ -125,6 +125,7 @@ func setup(track_id: String, order: Array[Driver], lap_count: int) -> void:
 	add_child(hud)
 	if humans.any(func(c): return c.driver.device == "touch"):
 		var t := preload("res://src/race/touch_controls.gd").new()
+		hud.pause_entered.connect(t.clear_input)
 		add_child(t)
 
 
