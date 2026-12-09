@@ -288,10 +288,6 @@ static func most_hits(order: Array[Driver]) -> Driver:
 	return null if tie else best
 
 
-func qualify_count() -> int:
-	return ceili(field.filter(func(d): return not d.out).size() / 2.0)
-
-
 func next_round() -> bool:
 	## Returns false when the season is over.
 	round_index += 1

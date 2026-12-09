@@ -35,11 +35,17 @@ func _input_screen() -> void:
 func _on_tap(pos: Vector2) -> void:
 	var cell := ((pos - GRID_POS) / CELL).floor()
 	var i := int(cell.y) * COLS + int(cell.x)
-	if cell.x < 0 or cell.x >= COLS or cell.y < 0 or i >= _ids.size():
-		# Outside the grid: back to the title.
-		Game.goto("ui/title")
+	if cell.x >= 0 and cell.x < COLS and cell.y >= 0 and i < _ids.size():
+		sel = i
 		return
-	sel = i
+	# A tap on the details card does nothing; only a tap in the margins leaves the screen.
+	if not _card_rect(get_viewport_rect().size).has_point(pos):
+		Game.goto("ui/title")
+
+
+## The details card to the right of the grid (same rect as drawn).
+func _card_rect(size: Vector2) -> Rect2:
+	return Rect2(GRID_POS.x + COLS * CELL.x + 8, 40, size.x - (GRID_POS.x + COLS * CELL.x + 8) - 10, size.y - 62)
 
 
 func _draw_screen(size: Vector2) -> void:
@@ -55,7 +61,7 @@ func _draw_screen(size: Vector2) -> void:
 		draw_set_transform(cell.get_center(), 0.0, Vector2(sc, sc))
 		draw_texture(tex, -tex.get_size() / 2.0, Color.WHITE if Garage.is_unlocked(id) else Color(0, 0, 0, 0.7))
 		draw_set_transform(Vector2.ZERO)
-	var r := Rect2(GRID_POS.x + COLS * CELL.x + 8, 40, size.x - (GRID_POS.x + COLS * CELL.x + 8) - 10, size.y - 62)
+	var r := _card_rect(size)
 	panel(r)
 	var id: String = _ids[sel]
 	var c := Cars.get_car(id)

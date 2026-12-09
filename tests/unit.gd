@@ -279,6 +279,20 @@ func test_settings_type_check() -> void:
 	Game.settings = keep
 
 
+func test_garage_tap_targets() -> void:
+	var g: Control = preload("res://src/ui/garage.gd").new()
+	add_child(g)   # _ready calls _enter, which builds the roster
+	var size := Vector2(640, 360)
+	var card: Rect2 = g._card_rect(size)
+	check(card.position.x >= g.GRID_POS.x + g.COLS * g.CELL.x, "details card not right of the grid")
+	check(card.end.x <= size.x and card.end.y <= size.y, "details card leaves the view")
+	g._on_tap(g.GRID_POS + g.CELL * Vector2(2.5, 1.5))
+	check(g.sel == g.COLS + 2, "grid tap selected %d, not the tapped cell" % g.sel)
+	g._on_tap(card.get_center())
+	check(g.sel == g.COLS + 2, "a tap on the details card changed the selection (or left the screen)")
+	g.free()
+
+
 func test_eight_humans_join_and_ninth_is_refused() -> void:
 	check(Game.MAX_HUMANS == 8, "maximum is %d, not 8" % Game.MAX_HUMANS)
 	for i in 8:
