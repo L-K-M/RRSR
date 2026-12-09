@@ -1020,6 +1020,7 @@ func test_variable_width_controls_surface_and_joins_smoothly() -> void:
 	var t := Track.new()
 	var data := Track.load_file("greenfield")
 	data.sections = []
+	data.routes = []
 	t.build(data)
 	var narrow := t.length * 0.32
 	var wide := t.length * 0.5
@@ -1368,7 +1369,9 @@ func test_sky_roads_have_no_runoff() -> void:
 ## Unpaved sections run across the runoff out to the walls, and are not off the track there.
 func test_sections_reach_the_walls() -> void:
 	var t := Track.new()
-	t.build(Track.load_file("red_mesa"))
+	var data := Track.load_file("red_mesa")
+	data.routes = []   # measure the runoff of the unpaved section away from a fork
+	t.build(data)
 	var section: Dictionary = t.sections[0]
 	var o: float = (section.from + section.to) * 0.5
 	var lat := t.edge_reach(o, 1.0) - 6.0
@@ -2536,6 +2539,7 @@ func test_creek_runs_across_the_land() -> void:
 ## water stayed a strip with no creek.
 func test_creeks_keep_clear_wherever_their_gaps_are() -> void:
 	var base := Track.load_file("red_mesa")
+	base.routes = []   # these synthetic gaps may move into the middle of the fork
 	var layouts: Array = [[0.07, 0.45]]
 	for k in 18:
 		layouts.append([0.025 + 0.055 * k])
@@ -3217,14 +3221,104 @@ func test_offroad() -> void:
 	_drop(r)
 
 
+# --- Alternate roads and elevated jumps -----------------------------------------
+
+func test_each_course_has_a_driveable_alternate_road() -> void:
+	for id in Catalog.all_tracks():
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		check(not t.alternate_routes.is_empty(), "%s has no alternate road" % id)
+		for route in t.alternate_routes:
+			check(route.exit > route.entry and route.length > 0.0, "%s: invalid forks" % id)
+			check(not t._crosses_wall(route.start, route.end), "%s: wall across the branch" % id)
+			var mid := route.start.lerp(route.end, 0.5)
+			var o := t.offset_of(mid)
+			check(t.route_at(mid, o) == route, "%s: the middle of the branch is not driveable" % id)
+			check(t.surface_at(mid, o, t.lateral_of(mid, o), 0, route) == route.surface,
+				"%s: the branch does not have its authored surface" % id)
+			check(t.level_at(route.entry) == 0 and t.level_at(route.exit) == 0,
+				"%s: branch meets an elevated road" % id)
+			if not route.gate.is_empty():
+				var g := route.gate
+				check(not t._inside_main_walls(g.centre, -g.half), "%s: boom reaches the main road" % id)
+		t.free()
+
+
+func test_alternate_road_progress_is_reversible() -> void:
+	var r := _race("greenfield")
+	var t := r.track
+	var car: Car = r.cars[0]
+	var route: AlternateRoute = t.alternate_routes[0]
+	car.place_at(route.start, t.heading_at(route.entry), route.entry)
+	car.race_distance = route.entry + t.length
+	for i in 101:
+		car.global_position = route.start.lerp(route.end, i / 100.0)
+		car._track_progress()
+		check(is_equal_approx(car.race_distance, t.length + car.offset), "progress on the branch changed laps")
+	check(absf(car.race_distance - (t.length + route.exit)) < 1.0, "branch did not count its full distance")
+	for i in 101:
+		car.global_position = route.end.lerp(route.start, i / 100.0)
+		car._track_progress()
+	check(absf(car.race_distance - (t.length + route.entry)) < 1.0, "reversing gave progress")
+	_drop(r)
+
+
+func test_timed_route_closes_its_own_entrance() -> void:
+	var t := Track.new()
+	t.build(Track.load_file("castle_keep"))
+	var route: AlternateRoute = t.alternate_routes[0]
+	var g := route.gate
+	var approach := route.direction * 15.0
+	t.time = -g.phase
+	t.tick(0.0)
+	check(t.route_entry_open(route, 0.5), "branch should be open")
+	check(not t.blocks_shot(g.centre - approach, g.centre + approach), "open boom blocks the branch")
+	t.tick(g.open + 0.1)
+	check(not t.route_entry_open(route, 0.0), "branch should be shut")
+	check(t.blocks_shot(g.centre - approach, g.centre + approach), "shut boom does not block the branch")
+	var until_open: float = g.closed
+	t.tick(until_open)
+	check(t.route_entry_open(route, 0.5), "branch did not reopen")
+	t.free()
+
+
+func test_jump_can_clear_or_fall_to_an_earlier_road() -> void:
+	for id in ["lunar_loop", "scissor_junction", "pretzel_flyover"]:
+		var r := _race(id)
+		var t := r.track
+		var car: Car = r.cars[0]
+		check(t.drop_jumps.size() == 1, "%s lacks its elevated jump" % id)
+		var jump := t.drop_jumps[0]
+		var takeoff: float = jump.from - 17.0
+		car.place_at(t.point_at(takeoff), t.heading_at(takeoff), takeoff)
+		car.race_distance = takeoff + t.length
+		car.velocity = car.forward() * 255.0
+		car.launch(255.0)
+		for step in 100:
+			car.step(1.0 / 60.0)
+		check(jump.drops == 0 and car.race_distance > t.length + jump.to,
+			"%s: a centred jump at race speed did not clear the deck" % id)
+		var lip: float = jump.from - 2.0
+		car.place_at(t.point_at(lip), t.heading_at(lip), lip)
+		car.race_distance = 2.0 * t.length + lip
+		car.velocity = car.forward() * 75.0
+		for step in 12:
+			car.step(1.0 / 60.0)
+		check(jump.drops == 1 and car.level == 0, "%s: running off the lip did not land below" % id)
+		check(absf(car.offset - jump.below) < 80.0, "%s: car did not land on the earlier arm" % id)
+		check(absf(car.race_distance - (2.0 * t.length + car.offset)) < 1.0,
+			"%s: falling changes the lap count or gives progress" % id)
+		_drop(r)
+
+
 # --- Crossings ------------------------------------------------------------------
 
-## The figure of eight crosses itself once; the other tracks never do.
+## Pretzel retains an at-grade crossing alongside its two elevated crossings.
 func test_crossings_found() -> void:
 	for id in Catalog.all_tracks():
 		var t := Track.new()
 		t.build(Track.load_file(id))
-		var want: int = {"scissor_junction": 1, "pretzel_flyover": 2}.get(id, 0)
+		var want: int = 1 if id == "pretzel_flyover" else 0
 		check(t.crossings.size() == want, "%s has %d crossings" % [id, t.crossings.size()])
 		t.free()
 
@@ -3260,7 +3354,7 @@ func test_crossing_loops_are_long_enough() -> void:
 
 ## No wall across either road of a crossing, but the walls are still there away from it.
 func test_crossing_roads_open() -> void:
-	var r := _race("scissor_junction")
+	var r := _race("pretzel_flyover")
 	var t := r.track
 	var c: Dictionary = t.crossings[0]
 	var segs := t._wall_segments
@@ -3278,7 +3372,7 @@ func test_crossing_roads_open() -> void:
 ## Around a crossing the walls hug the verge, so the runoff of one road never opens onto the other.
 func test_crossing_walls_hug_the_verge() -> void:
 	var t := Track.new()
-	t.build(Track.load_file("scissor_junction"))
+	t.build(Track.load_file("pretzel_flyover"))
 	var c: Dictionary = t.crossings[0]
 	for at in [c.a, c.b]:
 		for d in [-t.crossing_clearance(), 0.0, t.crossing_clearance()]:
@@ -3293,7 +3387,7 @@ func test_crossing_walls_hug_the_verge() -> void:
 
 ## A car driving through the crossing stays on its own road (the global closest point would jump to the other).
 func test_car_keeps_its_road_in_crossing() -> void:
-	var r := _race("scissor_junction")
+	var r := _race("pretzel_flyover")
 	var t := r.track
 	var car: Car = r.cars[0]
 	var c: Dictionary = t.crossings[0]
@@ -3314,7 +3408,7 @@ func test_car_keeps_its_road_in_crossing() -> void:
 
 ## A car that turns onto the other road follows it from there, and the switch adds no distance.
 func test_switch_road_adds_no_distance() -> void:
-	var r := _race("scissor_junction")
+	var r := _race("pretzel_flyover")
 	var t := r.track
 	var car: Car = r.cars[0]
 	var c: Dictionary = t.crossings[0]
@@ -3332,7 +3426,7 @@ func test_switch_road_adds_no_distance() -> void:
 
 ## The other road of a crossing is road, not verge or runoff, for a car on this one: no off-track slowdown.
 func test_crossing_surface() -> void:
-	var r := _race("scissor_junction")
+	var r := _race("pretzel_flyover")
 	var t := r.track
 	var c: Dictionary = t.crossings[0]
 	var p := t.point_at(c.b + 50.0)
@@ -3352,7 +3446,7 @@ func test_crossing_surface() -> void:
 
 ## Wrecked and caught-up cars are never put back in a crossing, where the cross traffic would hit them.
 func test_no_respawn_in_crossing() -> void:
-	var r := _race("scissor_junction")
+	var r := _race("pretzel_flyover")
 	var t := r.track
 	var c: Dictionary = t.crossings[0]
 	for at in [c.a, c.b]:
@@ -3364,7 +3458,7 @@ func test_no_respawn_in_crossing() -> void:
 
 ## The warning lamps flash for the road that has traffic coming on the other one, and careful drivers slow.
 func test_crossing_warning() -> void:
-	var r := _race("scissor_junction")
+	var r := _race("pretzel_flyover")
 	var t := r.track
 	var c: Dictionary = t.crossings[0]
 	for car in r.cars:
@@ -3390,11 +3484,11 @@ func _overpass(r: Race) -> Array:
 	return [ov.upper, low]
 
 
-## The flyover passes over one road (an overpass, not a crossing); the other two meetings are crossings.
+## Pretzel has a continuous flyover, a jump and an at-grade crossing.
 func test_overpass_found() -> void:
 	var r := _race("pretzel_flyover")
 	var t := r.track
-	check(t.overpasses.size() == 1 and t.crossings.size() == 2, "%d overpasses, %d crossings" % [t.overpasses.size(), t.crossings.size()])
+	check(t.overpasses.size() == 2 and t.crossings.size() == 1, "%d overpasses, %d crossings" % [t.overpasses.size(), t.crossings.size()])
 	var p := _overpass(r)
 	check(t.level_at(p[0]) == 1 and t.level_at(p[1]) == 0, "levels %d/%d" % [t.level_at(p[0]), t.level_at(p[1])])
 	check(not t.near_crossing(p[0]) and not t.near_crossing(p[1]), "overpass treated as a crossing")

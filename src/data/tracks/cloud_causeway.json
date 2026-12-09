@@ -34,6 +34,9 @@
   {"at": 0.492, "lanes": [0.6]},
   {"at": 0.735, "lanes": [-0.56, 0.27]}
  ],
+ "routes": [
+  {"from": 0.219, "to": 0.319, "width": 44, "surface": "packed_snow"}
+ ],
  "features": [
   {"type": "gate", "at": 0.463, "open": 3.0, "closed": 3.0, "phase": 0.5, "side": "right"},
   {"type": "boost", "at": 0.426, "lat": 15},

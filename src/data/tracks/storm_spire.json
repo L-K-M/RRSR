@@ -31,6 +31,9 @@
   {"at": 0.489, "lanes": [-0.53, 0.06, 0.62]},
   {"at": 0.763, "lanes": [0.13, 0.61]}
  ],
+ "routes": [
+  {"from": 0.315, "to": 0.441, "width": 46, "surface": "dirt"}
+ ],
  "features": [
   {"type": "ramp", "at": 0.276, "side": "right"},
   {"type": "train", "at": 0.64, "period": 10.5, "phase": 5.0, "speed": 270, "cars": 4},

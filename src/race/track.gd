@@ -197,12 +197,15 @@ var normals := PackedVector2Array()
 var bounds := Rect2()
 var patches: Array[Dictionary] = []    ## {surface, pos, radius, ttl}
 var sections: Array[Dictionary] = []   ## full-width surface stretches along the centre line
+var alternate_routes: Array[AlternateRoute] = []
+var _route_gates: Array[Dictionary] = []
 var ramps: Array[Dictionary] = []      ## {from, to, lanes}: lateral bounds in shares of road half-width
 var gaps: Array[Dictionary] = []       ## {from, to}
 var gates: Array[Dictionary] = []    ## {at, open, closed, phase, shut, body, shape, bar, lights}
 var trains: Array[Dictionary] = []   ## {at, period, phase, speed, cars, reach, head, node, lights, hit}
 var crossings: Array[Dictionary] = []  ## {pos, a, b, busy_a, busy_b, lamps}: the centre line passes `pos` at offsets a < b
 var pads: Array[Dictionary] = []      ## {from, to, lat, level, centre, turn, node}: boost pads
+var drop_jumps: Array[Dictionary] = []   ## {from, to, below}: opening in an elevated road over an earlier arm
 var bridges: Array[Dictionary] = []   ## {from, to, rail_segments}: raised road (level 1)
 var overpasses: Array[Dictionary] = []  ## {pos, a, b, upper}: crossings where a bridge passes over the other road
 var _rail_segments := PackedVector2Array()   ## pairs of points: every bridge rail, which only bridge shots meet
@@ -289,12 +292,16 @@ func build(d: Dictionary) -> void:
 				trains.append({"at": o, "period": float(f.get("period", 9.0)), "phase": float(f.get("phase", 0.0)),
 					"speed": float(f.get("speed", 260.0)), "cars": int(f.get("cars", 3)), "head": -INF, "hit": {}})
 			"bridge":
-				bridges.append({"from": o, "to": o + float(f.get("len", 400))})
+				bridges.append({"from": o, "to": o + float(f.get("len", 400)),
+					"jump_length": float(f.get("jump", 0.0))})
 			"boost":
 				pads.append({"from": o - PAD_LENGTH / 2.0, "to": o + PAD_LENGTH / 2.0, "lat": float(f.get("lat", 0)), "level": 0})
 	for pad in pads:
 		_place_pad(pad)
 	_split_overpasses()
+	_build_drop_jumps()
+	for spec: Dictionary in data.get("routes", []):
+		alternate_routes.append(AlternateRoute.new(self, spec))
 	_compute_walls()
 	_build_ground()
 	# On the ground, under everything else: the road crosses each creek at its gap. Each keeps clear of the ones
@@ -315,8 +322,10 @@ func build(d: Dictionary) -> void:
 	scenery = preload("res://src/race/themed_scenery.gd").new()
 	scenery.setup(self)
 	add_child(scenery)
+	_build_route_roads()
 	_build_road()
 	_build_features()
+	_tick_gates()
 	_build_pads(0)   # before the patch layer, so oil dropped on a pad shows on it
 	_patch_layer = Node2D.new()
 	add_child(_patch_layer)
@@ -638,9 +647,9 @@ func lateral_of(pos: Vector2, o: float) -> float:
 
 
 ## The surface at `pos` for a car on `level` (1 on a bridge deck, which is paved from rail to rail).
-func surface_at(pos: Vector2, o: float, lat: float, level := 0) -> String:
+func surface_at(pos: Vector2, o: float, lat: float, level := 0, route: AlternateRoute = null) -> String:
 	# Gaps first: an oil slick dropped over the water must not bridge it.
-	if is_gap(o, lat):
+	if route == null and is_gap(o, lat):
 		return "gap"
 	for p in patches:
 		if p.level != level:
@@ -651,6 +660,8 @@ func surface_at(pos: Vector2, o: float, lat: float, level := 0) -> String:
 		var reach := patch_reach(p, (pos - p.pos).angle())
 		if d2 < reach * reach:
 			return p.surface
+	if route != null and absf(lat) > half_width_at(o):
+		return route.surface
 	if level > 0:
 		return road_surface
 	# Off this stretch but maybe on the other road of a crossing.
@@ -745,6 +756,10 @@ func off_track(o: float, lat: float, pos := Vector2.INF) -> bool:
 ## bend, where the walls swing in, this takes in a little ground beyond the drawn wall: fine for keeping
 ## scenery clear, but shots must use blocks_shot, which tests the drawn walls.
 func inside_walls(pos: Vector2, margin := 0.0) -> bool:
+	return _inside_main_walls(pos, margin) or _on_alternate(pos, AlternateRoute.SHOULDER - margin)
+
+
+func _inside_main_walls(pos: Vector2, margin: float) -> bool:
 	var o := offset_of(pos)
 	var lat := lateral_of(pos, o)
 	return absf(lat) + margin <= edge_reach(o, lat)
@@ -823,7 +838,7 @@ func _train_near(tr: Dictionary) -> bool:
 
 
 func gap_ahead(o: float, ahead: float) -> bool:
-	for g in gaps:
+	for g in gaps + drop_jumps:
 		var d := fposmod(g.from - o, length)
 		if d < ahead:
 			return true
@@ -834,6 +849,9 @@ func gap_ahead(o: float, ahead: float) -> bool:
 ## 320 px before a gap to its far edge moves past the gap.
 ## A car is never put back in a crossing, where the cross traffic would hit it: it goes back to just before it.
 func safe_respawn(o: float) -> float:
+	for jump in drop_jumps:
+		if _in_span(o, jump.from - 160.0, jump.to + 16.0):
+			return fposmod(jump.from - 190.0, length)
 	for g in gaps:
 		if _in_span(o, g.from - 320.0, g.to):
 			return fposmod(g.to + 36.0, length)
@@ -843,6 +861,41 @@ func safe_respawn(o: float) -> float:
 			if absf(_signed_gap(o, at)) < clear:
 				return fposmod(at - clear - 8.0, length)
 	return o
+
+
+func _build_drop_jumps() -> void:
+	for bridge in bridges:
+		if bridge.jump_length <= 0.0:
+			continue
+		for crossing in overpasses:
+			if not _in_span(crossing.upper, bridge.from, bridge.to):
+				continue
+			if crossing.upper != crossing.b:
+				push_error("%s: jump must cross an earlier road" % id)
+				continue
+			var from: float = crossing.b - bridge.jump_length * 0.5
+			var to: float = crossing.b + bridge.jump_length * 0.5
+			var jump := {"from": from, "to": to, "below": crossing.a, "drops": 0}
+			bridge["jump"] = jump
+			drop_jumps.append(jump)
+			ramps.append({"from": from - 20.0, "to": from, "lanes": Vector2(-1, 1)})
+			break
+
+
+## Aim at the centre of the takeoff before making the jump. Steering inputs
+## during a flight do not change its trajectory.
+func drop_jump_ahead(o: float, ahead: float) -> Dictionary:
+	for jump in drop_jumps:
+		if fposmod(jump.from - o, length) <= ahead:
+			return jump
+	return {}
+
+
+func drop_jump_at(o: float) -> Dictionary:
+	for jump in drop_jumps:
+		if _in_span(o, jump.from, jump.to):
+			return jump
+	return {}
 
 
 ## Half the length of road that a crossing covers, measured along either stretch.
@@ -886,7 +939,7 @@ func blocks_shot(a: Vector2, b: Vector2, level := 0) -> bool:
 		return false
 	if _crosses_wall(a, b):
 		return true
-	for g in gates:
+	for g in gates + _route_gates:
 		if not g.shut or not g.has("centre"):
 			continue
 		var along: Vector2 = g.across.orthogonal()
@@ -1066,6 +1119,8 @@ func _compute_walls() -> void:
 			grid[key] = PackedInt32Array()
 		grid[key].append(j)
 	var guards: Array[Vector2] = []
+	for route in alternate_routes:
+		guards.append(Vector2(route.entry - FEATURE_GUARD, route.exit + FEATURE_GUARD))
 	for g in gaps:
 		guards.append(Vector2(g.from - FEATURE_GUARD, g.to + FEATURE_GUARD))
 	for g in gates:
@@ -1105,9 +1160,8 @@ func _compute_walls() -> void:
 	# File the walls' segments now: the scenery is placed against them before the walls are built.
 	_wall_segments = PackedVector2Array()
 	_wall_cells = {}
-	for side in [1.0, -1.0]:
-		for run in _wall_runs(side):
-			_index_wall(run.points, run.closed)
+	for run in _wall_runs(1.0) + _wall_runs(-1.0) + _route_wall_runs():
+		_index_wall(run.points, run.closed)
 
 
 ## How far beyond the road edge (up to `most`) the wall at sample `i` may stand before it gets as close to
@@ -1148,7 +1202,8 @@ func _wall_runs(side: float) -> Array[Dictionary]:
 	for i in n:
 		var o := float(i) * length / n
 		points[i] = centre[i] + normals[i] * side * (half_width_at(o) + m[i])
-		keep[i] = level_at(o) == 0 and (crossings.is_empty() or not _near_other_road(points[i], o, verge - 2.0))
+		keep[i] = (level_at(o) == 0 and not _on_alternate(points[i], AlternateRoute.SHOULDER - 2.0)
+			and (crossings.is_empty() or not _near_other_road(points[i], o, verge - 2.0)))
 	return _runs(points, keep)
 
 
@@ -1220,6 +1275,74 @@ func _build_side_section(section: Dictionary) -> void:
 	_patch_layer.add_child(_textured_strip(inner, outer, Art.tex(section.surface), false))
 
 
+func _on_alternate(pos: Vector2, margin: float) -> bool:
+	for route in alternate_routes:
+		if route.contains(pos, margin):
+			return true
+	return false
+
+
+## Capture a branch only beyond the edge of the main lane and close to the
+## corresponding part of the lap. Once on it, only its forks lead back out.
+func route_at(pos: Vector2, main_offset: float) -> AlternateRoute:
+	if absf(lateral_of(pos, main_offset)) <= half_width_at(main_offset):
+		return null
+	for route in alternate_routes:
+		if (main_offset >= route.entry - 50.0 and main_offset <= route.exit + 50.0
+				and route.contains(pos, AlternateRoute.SHOULDER)):
+			return route
+	return null
+
+
+func route_entry_open(route: AlternateRoute, arrival: float) -> bool:
+	return route.gate.is_empty() or (not route.gate.shut and _gate_closes_in(route.gate) > arrival)
+
+
+func _route_wall_runs() -> Array[Dictionary]:
+	var runs: Array[Dictionary] = []
+	for route in alternate_routes:
+		var n := Vector2(-route.direction.y, route.direction.x)
+		var count := ceili(route.length / STEP)
+		for side in [-1.0, 1.0]:
+			var run := PackedVector2Array()
+			for i in count + 1:
+				var p: Vector2 = (route.start.lerp(route.end, float(i) / count)
+					+ n * side * (route.half_width + AlternateRoute.SHOULDER))
+				if not _inside_main_walls(p, 2.0):
+					run.append(p)
+				else:
+					if run.size() > 1:
+						runs.append({"points": run, "closed": false})
+					run = PackedVector2Array()
+			if run.size() > 1:
+				runs.append({"points": run, "closed": false})
+	return runs
+
+
+func _build_route_roads() -> void:
+	for route in alternate_routes:
+		var n := Vector2(-route.direction.y, route.direction.x)
+		var side := n * (route.half_width + AlternateRoute.SHOULDER)
+		var edge_l := PackedVector2Array([route.start + side, route.end + side])
+		var edge_r := PackedVector2Array([route.start - side, route.end - side])
+		var road := _textured_strip(edge_l, edge_r, Art.tex(route.surface), false)
+		road.modulate = road_tint() if route.surface == road_surface else Color.WHITE
+		add_child(road)
+		# Reflective chevrons face the direction of traffic at both forks.
+		for fraction: float in [0.13, 0.2, 0.8, 0.87]:
+			var p := route.start.lerp(route.end, fraction)
+			var o := offset_of(p)
+			if absf(lateral_of(p, o)) <= half_width_at(o):
+				continue
+			var arrow := PackedVector2Array([p - route.direction * 4.0 + n * 9.0,
+				p + route.direction * 5.0, p - route.direction * 4.0 - n * 9.0])
+			add_child(_edge_line(arrow, null, Color("fff0ae"), 3.0, false))
+		if not route.gate.is_empty():
+			var at: Vector2 = route.start.lerp(route.end, route.gate_fraction)
+			_build_boom(route.gate, at, n, side.length(), 0)
+			_route_gates.append(route.gate)
+
+
 func _build_road() -> void:
 	var outer := PackedVector2Array()
 	var inner := PackedVector2Array()
@@ -1234,20 +1357,43 @@ func _build_road() -> void:
 			var width := half_width_at(float(i) * length / centre.size())
 			lo.append(centre[i] + normals[i] * width)
 			li.append(centre[i] - normals[i] * width)
-		add_child(_textured_strip(outer, lo, Art.tex(verge_surface)))
-		add_child(_textured_strip(li, inner, Art.tex(verge_surface)))
+		_ground_road_strips(outer, lo, verge_surface, Color.WHITE)
+		_ground_road_strips(li, inner, verge_surface, Color.WHITE)
 	var l := PackedVector2Array()
 	var r := PackedVector2Array()
 	for i in centre.size():
 		var width := half_width_at(float(i) * length / centre.size())
 		l.append(centre[i] + normals[i] * width)
 		r.append(centre[i] - normals[i] * width)
-	var road := _textured_strip(l, r, Art.tex(road_surface))
-	road.modulate = road_tint()
-	add_child(road)
+	_ground_road_strips(l, r, road_surface, road_tint())
 	for c in crossings:
 		_build_box_junction(c)
 	_build_kerbs()
+
+
+## Leave the lower road visible through a hole in the deck and its base mesh.
+func _ground_road_strips(left: PackedVector2Array, right: PackedVector2Array, surface: String, tint: Color) -> void:
+	if drop_jumps.is_empty():
+		var road := _textured_strip(left, right, Art.tex(surface))
+		road.modulate = tint
+		add_child(road)
+		return
+	var l := PackedVector2Array()
+	var r := PackedVector2Array()
+	var n := left.size()
+	var seam := roundi(float(drop_jumps[0].from + drop_jumps[0].to) * 0.5 / length * n)
+	for k in n + 1:
+		var i := (seam + k) % n
+		if not drop_jump_at(float(i) * length / n).is_empty():
+			if l.size() > 1:
+				var strip := _textured_strip(l, r, Art.tex(surface), false)
+				strip.modulate = tint
+				add_child(strip)
+			l.clear()
+			r.clear()
+		else:
+			l.append(left[i])
+			r.append(right[i])
 
 
 ## Along each edge of a paved road a painted line, and kerbs through the bends on both sides, in the colours of the
@@ -1304,7 +1450,9 @@ func _paved_edge(side: float) -> Array[Dictionary]:
 	for i in centre.size():
 		var o := float(i) * length / centre.size()
 		var width := half_width_at(o)
-		var unpaved := not crossings.is_empty() and _near_other_road(centre[i] + normals[i] * side * (width - 2.0), o, 2.0)
+		var edge_point: Vector2 = centre[i] + normals[i] * side * (width - 2.0)
+		var unpaved := (not drop_jump_at(o).is_empty() or _on_alternate(edge_point, -2.0)
+			or (not crossings.is_empty() and _near_other_road(edge_point, o, 2.0)))
 		# A step short of a section the road is already breaking up into it (SurfaceDressing), so the paint ends there.
 		for section in sections:
 			if section.side != 0.0:
@@ -1390,7 +1538,7 @@ func _build_walls() -> void:
 	# still in the sun.
 	var shadows := Node2D.new()
 	add_child(shadows)
-	for run in _wall_runs(1.0) + _wall_runs(-1.0):
+	for run in _wall_runs(1.0) + _wall_runs(-1.0) + _route_wall_runs():
 		var points: PackedVector2Array = run.points
 		wall_lines.append(points + PackedVector2Array([points[0]]) if run.closed else points)
 		if run.closed:
@@ -1454,26 +1602,41 @@ func bridge_rail(b: Dictionary, o: float) -> float:
 
 ## Deck (concrete with the road on it), its shadow on the ground, and rails that only bridge cars hit.
 func _build_bridge(b: Dictionary) -> void:
-	var span: float = fposmod(b.to - b.from, length)
+	var from: float = b.from - STEP
+	var to: float = b.to + STEP
+	b["rail_segments"] = PackedVector2Array()
+	if b.has("jump"):
+		_build_deck(b, from, b.jump.from)
+		_build_deck(b, b.jump.to, to)
+		for lip: float in [b.jump.from, b.jump.to]:
+			var edge := right_at(lip) * half_width_at(lip)
+			var stripe := _edge_line(PackedVector2Array([point_at(lip) - edge, point_at(lip) + edge]),
+				Art.tex("kerb"), Color("ffd57d"), 5.0, false)
+			stripe.z_index = DECK_Z + 1
+			add_child(stripe)
+	else:
+		_build_deck(b, from, to)
+
+
+func _build_deck(b: Dictionary, from: float, to: float) -> void:
 	var deck_l := PackedVector2Array()
 	var deck_r := PackedVector2Array()
 	var road_l := PackedVector2Array()
 	var road_r := PackedVector2Array()
 	var rails := [PackedVector2Array(), PackedVector2Array()]
-	var d := -STEP
-	while d <= span + STEP + 0.1:
-		var o: float = b.from + d
+	var count := ceili((to - from) / 4.0)
+	for i in count + 1:
+		var o := lerpf(from, to, float(i) / count)
 		var c := point_at(o)
 		var n := right_at(o)
 		var w := half_width_at(o)
-		var rail := bridge_rail(b, clampf(d, 0.0, span) + b.from)
+		var rail := bridge_rail(b, clampf(o, b.from, b.to))
 		deck_l.append(c + n * (rail + 4.0))
 		deck_r.append(c - n * (rail + 4.0))
 		road_l.append(c + n * w)
 		road_r.append(c - n * w)
 		rails[0].append(c + n * rail)
 		rails[1].append(c - n * rail)
-		d += 4.0
 	var shadow := _textured_strip(deck_l, deck_r, Art.tex("concrete"), false)
 	shadow.position = Vector2(8, 12)
 	shadow.modulate = Color(0, 0, 0, 0.45)
@@ -1510,7 +1673,7 @@ func _build_bridge(b: Dictionary) -> void:
 		w.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 		w.z_index = DECK_Z
 		add_child(w)
-	b["rail_segments"] = segs
+	b.rail_segments.append_array(segs)
 	_rail_segments.append_array(segs)
 	var shape := ConcavePolygonShape2D.new()
 	shape.segments = segs
@@ -1599,6 +1762,10 @@ func _build_gate(g: Dictionary) -> void:
 	if g.side != 0:
 		half *= 0.5
 		c += n * half * g.side
+	_build_boom(g, c, n, half, g.side)
+
+
+func _build_boom(g: Dictionary, c: Vector2, n: Vector2, half: float, gate_side: int) -> void:
 	var body := StaticBody2D.new()
 	body.collision_layer = 1
 	body.collision_mask = 0
@@ -1621,7 +1788,7 @@ func _build_gate(g: Dictionary) -> void:
 	add_child(bar)
 	var lights: Array = []
 	for side in [-1.0, 1.0]:
-		if g.side != 0 and g.side != side:
+		if gate_side != 0 and gate_side != side:
 			continue   # a half-road boom pivots from the shoulder
 		var post := Polygon2D.new()
 		var p: Vector2 = c + n * (half + 6.0) * side
@@ -1643,7 +1810,7 @@ func _build_gate(g: Dictionary) -> void:
 
 
 func _tick_gates() -> void:
-	for g in gates:
+	for g in gates + _route_gates:
 		if not g.has("shape"):
 			continue
 		var cycle: float = g.open + g.closed
@@ -1836,6 +2003,7 @@ func _build_features() -> void:
 		var lanes: Vector2 = r.lanes * half_width_at(o)
 		s.position = point_at(o) + right_at(o) * (lanes.x + lanes.y) * 0.5
 		s.rotation = heading_at(o)
+		s.z_index = DECK_Z + 1 if level_at(o) > 0 else 0
 		var ts := s.texture.get_size()
 		s.scale = Vector2((lanes.y - lanes.x) / ts.x, (r.to - r.from) / ts.y)
 		add_child(s)

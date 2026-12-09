@@ -41,10 +41,14 @@
   [0.84, 1.22],
   [1, 1]
  ],
+ "routes": [
+  {"from": 0.367, "to": 0.501, "width": 50, "surface": "asphalt"}
+ ],
  "features": [
   {"type": "ramp", "at": 0.12},
   {"type": "boost", "at": 0.52, "lat": 16},
-  {"type": "boost", "at": 0.61, "lat": -12}
+  {"type": "boost", "at": 0.61, "lat": -12},
+  {"type": "bridge", "at": 0.878, "len": 410, "jump": 78}
  ],
  "patches": [
   {

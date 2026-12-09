@@ -68,6 +68,7 @@ var best_lap := 0.0
 var finished := false
 var finish_time := 0.0
 var place := 0
+var alternate_route: AlternateRoute
 var airborne := 0.0
 var level := 0            ## 0 on the ground, 1 on a bridge (Track.level_at)
 var air_total := 0.0
@@ -152,6 +153,7 @@ func place_at(pos: Vector2, h: float, o := NAN) -> void:
 	heading = h
 	rotation = h
 	velocity = Vector2.ZERO
+	alternate_route = null
 	offset = track.offset_of(pos) if is_nan(o) else fposmod(o, track.length)
 	lateral = track.lateral_of(pos, offset)
 	drift_dir = 0
@@ -539,12 +541,17 @@ func launch(strength: float) -> void:
 		return
 	var jump_scale := clampf(float(track.data.get("jump_scale", 1.0)), 0.5, 1.5) if track != null else 1.0
 	air_total = clampf(strength / 420.0, 0.35, AIR_TIME_MAX) * jump_scale
+	# The elevated ramp gives more hang time before reaching the lower road.
+	if level > 0 and not track.drop_jump_ahead(offset, 22.0).is_empty():
+		air_total += 0.28
 	airborne = air_total
 	_set_layers()
 
 
 func _land() -> void:
 	airborne = 0.0
+	if _fall_to_lower_road():
+		return
 	_set_layers()
 	body.scale = shadow.scale
 	if track.is_gap(offset, lateral):
@@ -554,14 +561,51 @@ func _land() -> void:
 		race.landing(global_position, velocity, track.surface_at(global_position, offset, lateral, level), level)
 
 
+## The opening belongs to the upper road until the car comes down. Project
+## onto the known lower arm, never the nearest unrelated piece of track.
+func _fall_to_lower_road() -> bool:
+	if level == 0:
+		return false
+	var jump := track.drop_jump_at(offset)
+	if jump.is_empty():
+		return false
+	var lower := track.offset_near(global_position, jump.below)
+	var lat := track.lateral_of(global_position, lower)
+	var width := track.half_width_at(lower) - size.x * 0.5
+	var landing := track.point_at(lower) + track.right_at(lower) * clampf(lat, -width, width)
+	var landing_speed := minf(80.0, velocity.length() * 0.55)
+	jump.drops += 1
+	race_distance -= fposmod(offset - lower, track.length)
+	place_at(landing, track.heading_at(lower), lower)
+	velocity = track.tangent_at(lower) * landing_speed
+	airborne = 0.0
+	_set_layers()
+	body.scale = shadow.scale
+	surface = track.surface_at(global_position, offset, lateral)
+	off_track = false
+	if race != null:
+		race.landing(global_position, velocity, surface, level)
+	return true
+
+
 func _splash() -> void:
 	take_damage(200.0, last_hit_by)
 
 
 func _track_progress() -> void:
 	var o := track.offset_near(global_position, offset)
+	if alternate_route != null:
+		if not alternate_route.contains(global_position, AlternateRoute.SHOULDER + 8.0):
+			alternate_route = null
+		else:
+			o = alternate_route.offset_at(global_position)
+	elif level == 0 and airborne <= 0.0:
+		alternate_route = track.route_at(global_position, o)
+		if alternate_route != null:
+			o = alternate_route.offset_at(global_position)
+			alternate_route.uses += 1
 	var lat := track.lateral_of(global_position, o)
-	if absf(lat) > track.half_width_at(o) + track.verge + 12.0 and track.near_crossing(offset):
+	if alternate_route == null and absf(lat) > track.half_width_at(o) + track.verge + 12.0 and track.near_crossing(offset):
 		# Turned or knocked onto the other road of a crossing: follow that one from now on. The switch itself
 		# adds no distance, so a race is always the same distance of road driven whichever way a car goes,
 		# and a detour that comes back to its own road costs only the time.
@@ -580,8 +624,10 @@ func _track_progress() -> void:
 		_set_layers()
 	var on_pad := false
 	if airborne <= 0.0:
-		surface = track.surface_at(global_position, offset, lateral, level)
-		off_track = level == 0 and track.off_track(offset, lateral, global_position)
+		if _fall_to_lower_road():
+			return
+		surface = track.surface_at(global_position, offset, lateral, level, alternate_route)
+		off_track = alternate_route == null and level == 0 and track.off_track(offset, lateral, global_position)
 		if surface == "gap":
 			_on_pad = false
 			_splash()
@@ -592,7 +638,7 @@ func _track_progress() -> void:
 				track.pad_hits += 1
 				fired.emit(self, "boost")
 			boost_timer = maxf(boost_timer, Track.PAD_BOOST)
-		var ramp := track.ramp_at(offset, lateral)
+		var ramp := alternate_route == null and track.ramp_at(offset, lateral)
 		if ramp and speed() > 110.0:
 			launch(speed())
 	_on_pad = on_pad

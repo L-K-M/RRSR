@@ -45,6 +45,9 @@
   [0.81, 1.19],
   [1, 1]
  ],
+ "routes": [
+  {"from": 0.335, "to": 0.462, "width": 52, "surface": "sand"}
+ ],
  "features": [
   {"type": "ramp", "at": 0.07},
   {"type": "gap", "at": 0.07, "skip": 44, "len": 58},

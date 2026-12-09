@@ -48,6 +48,9 @@
   [0.89, 1.19],
   [1, 1]
  ],
+ "routes": [
+  {"from": 0.387, "to": 0.46, "width": 46, "surface": "ice"}
+ ],
  "features": [
   {"type": "ramp", "at": 0.285, "side": "right"},
   {"type": "train", "at": 0.68, "period": 9.0, "phase": 2.0, "speed": 260, "cars": 3},

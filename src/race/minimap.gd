@@ -11,10 +11,12 @@ const OUTLINE_POINTS := 140   ## maximum number of samples in the drawn centre l
 const WIDTH := 78.0             ## the map's size on screen, in viewport pixels
 const HEIGHT := 58.0
 
+var routes: Array[AlternateRoute] = []
 var outline := PackedVector2Array()   ## the centre line, thinned, in world pixels
 var bounds := Rect2()                 ## the outline's bounds grown by the road's half width
 var start := Vector2.ZERO             ## the start line's middle, in world pixels
 var start_dir := Vector2.UP           ## along the road at the start
+var jump_marks: Array[PackedVector2Array] = []
 var gap_marks: Array[PackedVector2Array] = []   ## the two ends of each water gap
 var crossing_marks := PackedVector2Array()      ## the middle of each crossing
 var half := 0.0                       ## the widest half width, the margin around the outline
@@ -34,11 +36,14 @@ func setup(track: Track) -> void:
 		lo = lo.min(p)
 		hi = hi.max(p)
 		half = maxf(half, track.half_width_at(float(i) / n * track.length))
+	routes = track.alternate_routes
 	bounds = Rect2(lo, hi - lo).grow(half + 4.0)
 	start = track.point_at(0.0)
 	start_dir = track.tangent_at(0.0)
 	for g in track.gaps:
 		gap_marks.append(PackedVector2Array([track.point_at(g.from), track.point_at(g.to)]))
+	for jump in track.drop_jumps:
+		jump_marks.append(PackedVector2Array([track.point_at(jump.from), track.point_at(jump.to)]))
 	for c in track.crossings:
 		crossing_marks.append(c.pos)
 
@@ -76,8 +81,21 @@ func draw_map(ci: CanvasItem, box: Rect2, cars: Array[Car], view: Rect2, beacons
 		line.append(project(p, area))
 	line.append(line[0])
 	ci.draw_polyline(line, Color(0.74, 0.78, 0.88, 0.9), 1.5, true)
+	for route in routes:
+		var color := Color("eec57b")
+		if not route.gate.is_empty() and route.gate.shut:
+			color = Color("d4847b")
+			var boom := route.start.lerp(route.end, route.gate_fraction)
+			ci.draw_line(project(route.start, area), project(boom, area), color, 1.0, true)
+			var crossbar := route.direction.orthogonal() * 38.0
+			ci.draw_line(project(boom - crossbar, area), project(boom + crossbar, area), color, 2.0)
+		else:
+			ci.draw_line(project(route.start, area), project(route.end, area), color, 1.0, true)
 	for mark in gap_marks:
 		ci.draw_line(project(mark[0], area), project(mark[1], area), Color(0.35, 0.6, 0.9, 0.95), 2.0)
+	for mark in jump_marks:
+		for end in mark:
+			ci.draw_circle(project(end, area), 1.25, Color("b4e6ff"))
 	for at in crossing_marks:
 		ci.draw_arc(project(at, area), 2.5, 0, TAU, 8, UI.GOLD)
 	var across := start_dir.orthogonal() * half

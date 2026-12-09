@@ -28,7 +28,7 @@
  ],
  "supply_lines": [
   {"at": 0.055, "lanes": [-0.55, 0.48]},
-  {"at": 0.26, "lanes": [-0.61, 0.05, 0.6]},
+  {"at": 0.305, "lanes": [-0.61, 0.05, 0.6]},
   {"at": 0.685, "lanes": [0.57]},
   {"at": 0.955, "lanes": [-0.57, 0.24]}
  ],
@@ -43,11 +43,15 @@
   [0.9, 0.92],
   [1, 1]
  ],
+ "routes": [
+  {"from": 0.379, "to": 0.464, "width": 42, "surface": "concrete"}
+ ],
  "features": [
   {"type": "bridge", "at": 0.0954, "len": 520},
   {"type": "ramp", "at": 0.36},
   {"type": "boost", "at": 0.17, "lat": 0},
-  {"type": "boost", "at": 0.64, "lat": 12}
+  {"type": "boost", "at": 0.64, "lat": 12},
+  {"type": "bridge", "at": 0.781, "len": 400, "jump": 84}
  ],
  "patches": [
   {
