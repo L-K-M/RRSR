@@ -48,7 +48,7 @@ A scratch benchmark scene (not in the repository) ran a rendered eight-car race 
 | Mate XT | `12e8676` | Fae Woods | 16.71 ms | 16.69 ms | 18.94 ms | 20.13 ms | 59.8 |
 | Mate XT | `12e8676` | Pretzel Flyover | 16.71 ms | 16.71 ms | 19.14 ms | 20.25 ms | 59.9 |
 
-The Deck holds its 90 Hz refresh on all three circuits. An earlier Deck run on `12e8676` matched these figures within 0.5 ms at every percentile. The phone holds about 60 fps, with p99 intervals of 20 to 21 ms. The phone was not available to repeat the run on `2ac1113`. These runs cover only the full pack with effects on.
+The intervals are between process frames, not presented frames. The Deck averages about 90 fps on all three circuits, the rate of its 90 Hz display, while its p95 and p99 intervals reach 14 to 17 ms. An earlier Deck run on `12e8676` matched these figures within 0.5 ms at every percentile. The phone averages about 60 fps, with p99 intervals of 20 to 21 ms. The phone was not available to repeat the run on `2ac1113`. These runs cover only the full pack with effects on.
 
 ## Correctness and interaction
 
