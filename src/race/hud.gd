@@ -125,8 +125,8 @@ func _input(event: InputEvent) -> void:
 		for i in PAUSE_ITEMS.size():
 			if _row_rect(i, size).has_point(event.position):
 				_pause_index = i
-				_choose(i)
 				get_viewport().set_input_as_handled()
+				_choose(i)
 				return
 
 
