@@ -1,7 +1,7 @@
 extends Screen
 ## Title: CUPS, QUICK RACE, GARAGE, OPTIONS, CREDITS, QUIT. A computer race runs behind it.
 
-const ITEMS := ["CUPS", "QUICK RACE", "GARAGE", "OPTIONS", "CREDITS", "QUIT"]
+const ITEMS := ["CUPS", "QUICK RACE", "GARAGE", "OPTIONS", "CREDITS", "HOW TO PLAY", "QUIT"]
 var sel := 0
 var _attract: SubViewport
 
@@ -31,7 +31,7 @@ func _start_attract() -> void:
 
 
 func _items() -> Array:
-	return ITEMS if not OS.has_feature("mobile") and not OS.has_feature("web") else ITEMS.slice(0, 5)
+	return ITEMS if not OS.has_feature("mobile") and not OS.has_feature("web") else ITEMS.slice(0, 6)
 
 
 func _input_screen() -> void:
@@ -57,6 +57,8 @@ func _input_screen() -> void:
 			Game.goto("ui/options")
 		"CREDITS":
 			Game.goto("ui/credits")
+		"HOW TO PLAY":
+			Game.goto("ui/help")
 		"QUIT":
 			get_tree().quit()
 
