@@ -80,7 +80,7 @@ func _choose(i: int) -> void:
 		0:
 			if _lost_controller() == "":
 				_resume()
-		1: Game.goto("race/race")
+		1: race.restart()
 		2: Game.goto("ui/title")
 
 
@@ -93,8 +93,8 @@ func _input(event: InputEvent) -> void:
 		for i in PAUSE_ITEMS.size():
 			if _row_rect(i, size).has_point(event.position):
 				_pause_index = i
-				_choose(i)
 				get_viewport().set_input_as_handled()
+				_choose(i)
 				return
 
 
