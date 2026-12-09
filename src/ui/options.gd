@@ -1,5 +1,7 @@
 extends Screen
-## Options: laps, field size, rumble, touch auto-gas, fullscreen. Saved to user://settings.cfg.
+## Race, sound and display settings. Saved to user://settings.cfg.
+
+const VOLUME_STEPS := 10
 
 var sel := 0
 
@@ -11,6 +13,8 @@ func _items() -> Array:
 		"CARS IN A RACE: %d" % s.cars,
 		"RUMBLE: %s" % ("ON" if s.rumble else "OFF"),
 		"TOUCH AUTO GAS: %s" % ("ON" if s.touch_gas else "OFF"),
+		"MUSIC: %d%%" % roundi(float(s.music) * 100.0),
+		"SOUND EFFECTS: %d%%" % roundi(float(s.sfx) * 100.0),
 	]
 	if not OS.has_feature("mobile"):
 		items.append("FULLSCREEN: %s" % ("ON" if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else "OFF"))
@@ -51,10 +55,18 @@ func _input_screen() -> void:
 		1: s.cars = wrapi(int(s.cars) + dir, 2, Game.MAX_HUMANS + 2)
 		2: s.rumble = not s.rumble
 		3: s.touch_gas = not s.touch_gas
-		4:
-			if items.size() == 6:
+		4: _adjust_volume("music", dir)
+		5: _adjust_volume("sfx", dir)
+		6:
+			if not OS.has_feature("mobile"):
 				var fs := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if fs else DisplayServer.WINDOW_MODE_FULLSCREEN)
+
+
+func _adjust_volume(key: String, dir: int) -> void:
+	var step := roundi(clampf(float(Game.settings[key]), 0.0, 1.0) * VOLUME_STEPS)
+	Game.settings[key] = float(wrapi(step + dir, 0, VOLUME_STEPS + 1)) / VOLUME_STEPS
+	Sfx.apply_volumes()
 
 
 func _draw_screen(size: Vector2) -> void:
