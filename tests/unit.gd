@@ -3546,3 +3546,22 @@ func test_quitting_leaks_nothing() -> void:
 	for line in "".join(out).split("\n"):
 		if "leaked at exit" in line or "still in use at exit" in line:
 			check(false, "on quitting: %s" % line.strip_edges())
+
+
+# --- Lap timing -----------------------------------------------------------------
+
+## The lap-time formatter: two decimals, and a dash before any lap is set.
+func test_lap_time_format() -> void:
+	check(UI.time(0.0) == "--.--", "no lap time should read as --.--, got %s" % UI.time(0.0))
+	check(UI.time(23.456) == "23.46", "23.456 should read as 23.46, got %s" % UI.time(23.456))
+	check(UI.time(9.5) == "9.50", "9.5 should read as 9.50, got %s" % UI.time(9.5))
+
+
+## A new best is the first lap or a faster one, never a slower one or a cleared one.
+func test_new_best_lap_detection() -> void:
+	check(not Car.is_new_best(0.0, 0.0), "no lap is not a new best")
+	check(Car.is_new_best(0.0, 22.1), "the first lap is a new best")
+	check(Car.is_new_best(22.1, 21.9), "a faster lap is a new best")
+	check(not Car.is_new_best(22.1, 22.1), "an equal lap is not a new best")
+	check(not Car.is_new_best(22.1, 23.0), "a slower lap is not a new best")
+	check(not Car.is_new_best(22.1, 0.0), "a cleared lap is not a new best")

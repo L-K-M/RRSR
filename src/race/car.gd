@@ -208,6 +208,11 @@ func active() -> bool:
 	return wreck_timer <= 0.0
 
 
+## Whether `now` is a new personal best lap given the previous best `prev` (0: none yet).
+static func is_new_best(prev: float, now: float) -> bool:
+	return now > 0.0 and (prev <= 0.0 or now < prev - 0.0001)
+
+
 func step(dt: float) -> void:
 	_count_down(dt)
 	if wreck_timer > 0.0:

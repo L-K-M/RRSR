@@ -60,6 +60,11 @@ static func money(n: int) -> String:
 	return ("-" if n < 0 else "") + "$" + s + out
 
 
+## A lap time to two decimals, or "--.--" before one has been set.
+static func time(t: float) -> String:
+	return "%.2f" % t if t > 0.0 else "--.--"
+
+
 static func theme() -> Theme:
 	var t := Theme.new()
 	t.default_font = font()
