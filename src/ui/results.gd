@@ -1,8 +1,8 @@
 extends Screen
 ## Race results: finishing order, prize money, points, and race bonuses.
 
-var _track_name := ""
 var _notes: Array[Dictionary] = []
+var _track_name := ""
 
 
 func _enter() -> void:
