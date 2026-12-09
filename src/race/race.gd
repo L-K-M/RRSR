@@ -43,6 +43,7 @@ var effects_enabled := true:
 
 var _car_layer: Node2D
 var _weapon_layer: Node2D
+var _starting_ammo := {}  # Driver -> ammo at the start of the current attempt
 
 
 func _ready() -> void:
@@ -89,6 +90,7 @@ func setup(track_id: String, order: Array[Driver], lap_count: int) -> void:
 	world.add_child(particles_deck_air)
 	for i in order.size():
 		var d := order[i]
+		_starting_ammo[d] = d.ammo.duplicate()
 		var car := Car.new()
 		_car_layer.add_child(car)
 		car.setup(d, track, self)
@@ -124,6 +126,16 @@ func setup(track_id: String, order: Array[Driver], lap_count: int) -> void:
 	if humans.any(func(c): return c.driver.device == "touch"):
 		var t := preload("res://src/race/touch_controls.gd").new()
 		add_child(t)
+
+
+func restart() -> void:
+	_restore_starting_ammo()
+	Game.goto("race/race")
+
+
+func _restore_starting_ammo() -> void:
+	for driver: Driver in _starting_ammo:
+		driver.ammo = _starting_ammo[driver].duplicate()
 
 
 func racing() -> bool:

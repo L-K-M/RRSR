@@ -384,6 +384,26 @@ func _drop(r: Race) -> void:
 	r.queue_free()
 
 
+func test_restart_restores_grid_ammo() -> void:
+	var human := _human("kb_a")
+	Game.start_season(0)
+	var rival := Game.field[1]
+	human.ammo.rocket = 6   # purchases before the race are part of the starting inventory
+	rival.ammo.mine = 5
+	var race := Race.new()
+	race.headless = true
+	add_child(race)
+	race.setup("greenfield", Game.grid_order(), 3)
+	for attempt in 2:
+		human.ammo.rocket -= 1
+		human.ammo.homing += 1
+		rival.ammo.mine -= 1
+		race._restore_starting_ammo()
+		check(human.ammo.rocket == 6 and human.ammo.homing == 0, "restart kept the human's ammo changes")
+		check(rival.ammo.mine == 5, "restart kept the rival's ammo changes")
+	_drop(race)
+
+
 ## A laggard moved up behind the pack must not get a lap time for a lap it did not drive.
 func test_catch_up_does_not_time_laps() -> void:
 	var r := _race("greenfield")
