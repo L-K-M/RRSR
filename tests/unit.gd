@@ -3761,3 +3761,21 @@ func test_quitting_leaks_nothing() -> void:
 	for line in "".join(out).split("\n"):
 		if "leaked at exit" in line or "still in use at exit" in line:
 			check(false, "on quitting: %s" % line.strip_edges())
+
+
+# --- Effects --------------------------------------------------------------------
+
+## With the EFFECTS option off, a race builds with particles, tyre marks and scenery life
+## switched off, which is what a low-power device wants. The default is on.
+func test_effects_option_turns_effects_off() -> void:
+	check(Game.settings.get("effects", true), "effects should default to on")
+	Game.settings.effects = false
+	Game.humans.clear()
+	Game.start_quick("greenfield")
+	var r := Race.new()
+	add_child(r)   # not headless: the setting is what decides
+	check(not r.effects_enabled, "a race built with effects off still has them on")
+	check(not r.particles.active, "particles stayed active")
+	check(not r.track.life.active, "scenery life stayed active")
+	_drop(r)
+	Game.settings.effects = true
