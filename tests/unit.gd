@@ -3310,6 +3310,14 @@ func test_each_course_has_a_driveable_alternate_road() -> void:
 		var t := Track.new()
 		t.build(Track.load_file(id))
 		check(not t.alternate_routes.is_empty(), "%s has no alternate road" % id)
+		var markings := t._patch_layer.get_children().filter(func(node: Node): return node is RouteDressing)
+		check(markings.size() == t.alternate_routes.size(), "%s has unmarked branches" % id)
+		for i in markings.size():
+			var marking: RouteDressing = markings[i]
+			var branch := t.alternate_routes[i]
+			var lead := fposmod(branch.entry - marking.approach_offset, t.length)
+			check(is_finite(marking.approach_offset) and lead >= 51.0 and lead <= 145.0,
+				"%s: no usable advance marker before the fork" % id)
 		for route in t.alternate_routes:
 			check(route.exit > route.entry and route.length > 0.0, "%s: invalid forks" % id)
 			check(not t._crosses_wall(route.start, route.end), "%s: wall across the branch" % id)
@@ -3350,20 +3358,46 @@ func test_timed_route_closes_its_own_entrance() -> void:
 	t.build(Track.load_file("castle_keep"))
 	var route: AlternateRoute = t.alternate_routes[0]
 	var g := route.gate
+	var marking: RouteDressing = g.turnoff
 	var approach := route.direction * 15.0
 	t.time = -g.phase
 	t.tick(0.0)
 	check(t.route_entry_open(route, 0.5), "branch should be open")
+	check(marking.gate_state == RouteDressing.GateState.OPEN, "turnoff should show an open branch")
 	check(not t.blocks_shot(g.centre - approach, g.centre + approach), "open boom blocks the branch")
-	t.tick(g.open + 0.1)
+	t.tick(g.open - 0.5)
+	check(not g.shut and marking.gate_state == RouteDressing.GateState.CLOSING,
+		"turnoff should warn before the boom closes")
+	t.tick(0.6)
 	check(not t.route_entry_open(route, 0.0), "branch should be shut")
+	check(marking.gate_state == RouteDressing.GateState.CLOSED, "turnoff should show a closed branch")
 	check(is_equal_approx(t.route_stop_ahead(route, g.centre - 6.0 * approach, 160.0), 90.0),
 		"driver on the branch cannot see the closed boom")
 	check(t.blocks_shot(g.centre - approach, g.centre + approach), "shut boom does not block the branch")
 	var until_open: float = g.closed
 	t.tick(until_open)
 	check(t.route_entry_open(route, 0.5), "branch did not reopen")
+	check(marking.gate_state == RouteDressing.GateState.OPEN, "turnoff did not clear after reopening")
 	t.free()
+
+
+func test_main_road_supplies_offer_an_alternative_to_the_shortcut() -> void:
+	for id in ["greenfield", "red_mesa", "castle_keep", "inferno_caldera", "enchanted_wood", "sunset_harbor"]:
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var route := t.alternate_routes[0]
+		var supply := preload("res://src/race/pickups.gd").new()
+		supply.setup(t)
+		var rows := supply.boxes.filter(func(box: Dictionary) -> bool:
+			return box.offset > route.entry + 100.0 and box.offset < route.exit - 100.0)
+		check(not rows.is_empty(), "%s: no supplies on the longer road" % id)
+		for box in rows:
+			var lane: float = box.lane * t.half_width_at(box.offset)
+			check(not route.contains(box.pos, 20.0), "%s: can collect the main-road box from the branch" % id)
+			check(t.surface_at(box.pos, box.offset, lane) == t.road_surface and not t.ramp_at(box.offset, lane),
+				"%s: long-road supplies conflict with a surface transition or ramp" % id)
+		supply.free()
+		t.free()
 
 
 func test_jump_can_clear_or_fall_to_an_earlier_road() -> void:

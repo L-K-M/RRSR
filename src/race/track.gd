@@ -329,7 +329,6 @@ func build(d: Dictionary) -> void:
 	_build_route_roads()
 	_build_road()
 	_build_features()
-	_tick_gates()
 	_build_pads(0)   # before the patch layer, so oil dropped on a pad shows on it
 	_patch_layer = Node2D.new()
 	add_child(_patch_layer)
@@ -338,6 +337,13 @@ func build(d: Dictionary) -> void:
 	wear.build(self)
 	_patch_layer.add_child(wear)
 	_build_patches()
+	for route in alternate_routes:
+		var turnoff := RouteDressing.new()
+		turnoff.build(self, route)
+		_patch_layer.add_child(turnoff)
+		if not route.gate.is_empty():
+			route.gate["turnoff"] = turnoff
+	_tick_gates()
 	# Over the unpaved stretches and patches it dresses, under the oil dropped during the race.
 	dressing = SurfaceDressing.new()
 	dressing.build(self)
@@ -1372,21 +1378,16 @@ func _build_route_roads() -> void:
 		var edge_r := PackedVector2Array([route.start - side, route.end - side])
 		if environment.is_empty():
 			var road := _textured_strip(edge_l, edge_r, Art.tex(route.surface), false)
-			road.modulate = road_tint() if route.surface == road_surface else Color.WHITE
+			if data.get("theme", "") == "sci_fi":
+				# The service deck uses the same panel joints but the skyway's dark alloy.
+				road.modulate = Color("627c98")
+			elif route.surface == road_surface:
+				road.modulate = road_tint()
 			add_child(road)
 		else:
 			if data.get("theme", "") == "heaven":
 				add_child(_textured_strip(edge_l, edge_r, Art.tex("snow_crust"), false))
 			CourseEnvironment.draw_branch(self, route)
-		# Reflective chevrons face the direction of traffic at both forks.
-		for fraction: float in [0.13, 0.2, 0.8, 0.87]:
-			var p := route.start.lerp(route.end, fraction)
-			var o := offset_of(p)
-			if absf(lateral_of(p, o)) <= half_width_at(o):
-				continue
-			var arrow := PackedVector2Array([p - route.direction * 4.0 + n * 9.0,
-				p + route.direction * 5.0, p - route.direction * 4.0 - n * 9.0])
-			add_child(_edge_line(arrow, null, Color("fff0ae"), 3.0, false))
 		if not route.gate.is_empty():
 			var at: Vector2 = route.start.lerp(route.end, route.gate_fraction)
 			_build_boom(route.gate, at, n, side.length(), 0)
@@ -1983,6 +1984,8 @@ func _tick_gates() -> void:
 		(g.shape as CollisionShape2D).disabled = not want
 		(g.bar as Line2D).modulate = Color(1, 1, 1, 1.0) if want else Color(1, 1, 1, 0.18)
 		var warn: bool = not want and _gate_closes_in(g) < 1.0
+		if g.has("turnoff"):
+			(g.turnoff as RouteDressing).set_gate_state(want, warn)
 		for lamp in g.lights:
 			(lamp as Polygon2D).color = Color("ff3030") if want or (warn and int(time * 6.0) % 2 == 0) else Color("40d050")
 
