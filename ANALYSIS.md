@@ -7,8 +7,11 @@ Reviewed on 2026-12-09 at main revision `12e8676` with Godot 4.7.2 on macOS. The
 - Ran the game's two-keyboard Horizon cup walkthrough at 1280×720 and 1280×800. Both reached the podium. An absent output directory during the first run left the early 720p captures missing. The 800p run captured the full flow from title through podium. Inspected the title, join, car picker, garage, race, results, shop and podium. Captured eight-driver Greenfield Ring and Pretzel Flyover race frames at 1280×800.
 - The eight-car pack is readable at the grid. Once it spreads, tiny colored tags can be hard to match to cars, and center-screen pickup notices compete with the racing line. The overpass still reads clearly at race zoom. The shop makes prices legible but its quick exit and trade actions depend heavily on the bottom key legend.
 - The baseline compile, full unit suite and two-lap AI simulations across all 18 circuits passed. The flow and screenshots use autopilot for driving. Physical pads, handheld viewing distance, Android touch and VoiceOver were outside this run.
+- A second full read by DeepSeek V4.1 Flash on 2026-12-09 covered the same revision and ran the compile check, the unit suite and all 18 circuit sims green. It added the four open patches below and the smaller findings folded into the sections that follow.
 
 Six implementation patches from the second Mac review are tracked separately: [shop touch boundaries](https://github.com/L-K-M/RRSR/pull/41), [circuit names outside redraws](https://github.com/L-K-M/RRSR/pull/42), [results column alignment](https://github.com/L-K-M/RRSR/pull/43), [fresh flow screenshots](https://github.com/L-K-M/RRSR/pull/46), [valid preference ranges](https://github.com/L-K-M/RRSR/pull/50) and [touch input during pause](https://github.com/L-K-M/RRSR/pull/51). Their combined tree passed the unit suite and the rendered two-keyboard cup flow. To reproduce the stale screenshot failure, run the flow with `--disable-render-loop` and compare the last results, standings and podium images.
+
+Four more are open from the DeepSeek pass: [an optional minimap](https://github.com/L-K-M/RRSR/pull/55), [a live lap timer and best lap](https://github.com/L-K-M/RRSR/pull/56), [title menu and podium polish](https://github.com/L-K-M/RRSR/pull/57) and [an EFFECTS option](https://github.com/L-K-M/RRSR/pull/58). All four passed the compile check, the unit suite, the sim and the flow test.
 
 ### Live race measurement on macOS
 
@@ -49,7 +52,11 @@ In `src/ui/garage.gd`, tapping the car details or the space outside the 108-car 
 
 ### Reconcile the old licence rules with the current cup format
 
-`DESIGN.md` and the current cup test guarantee a start in every round even after poor finishes. Trace live writers of `Driver.out` and the licence fields, their effects on the grid, HUD place colours and shop buy-back, and any saved-data dependencies. Decide which dormant branches can be retired together. Verify a last-place human reaches round four and that every qualifying-place indicator still reflects a rule in play.
+`DESIGN.md` and the current cup test guarantee a start in every round even after poor finishes. Trace live writers of `Driver.out` and the licence fields, their effects on the grid, HUD place colours and shop buy-back, and any saved-data dependencies. Decide which dormant branches can be retired together. Verify a last-place human reaches round four and that every qualifying-place indicator still reflects a rule in play. `Driver.car_value()` is likewise unused and can go with the licence fields.
+
+### Keep a wrecked car's held input from firing on respawn
+
+`Car.step()` returns before `_prev.copy_from(controls)` while `wreck_timer > 0` and again once `finished`, so `_prev` keeps the inputs from before the wreck. A fire or item button pressed while the car is down reads as a fresh press on the first step after the respawn. Clear or refresh `_prev` in `_wreck` and on the finished path, and cover a held fire button and one pressed and released during the wreck. Low impact, one line, but a real input bug.
 
 ### Show provisional finishers and settle cup ties explicitly
 
@@ -68,6 +75,14 @@ Use the printed timing sheet for standings, the pit board for in-race updates an
 ### Cut repeated work from the shop
 
 The shop reconstructs every driver's rows and sorts eligible garage cars during input and again when drawing. Profile the row and garage work at eight seats and 108 unlocked cars before caching further. If it matters, invalidate per-driver rows on a purchase, sale, car change, licence change or redisplay when the garage changes. Confirm prices, available rows and selected state still update on the same frame.
+
+### Stop redrawing scenery life when nothing visible moves
+
+`Life.advance` walks every group each process frame and queues a redraw on every layer, then `_draw_layer` skips the groups far from the camera. The skip keeps the draw cheap, but the walk and the redraw happen even when nothing on screen moved. Gate the redraw on a visible group having moved, and keep the walk to the groups near the camera. Verify animals still move and measure the frame cost on a dense themed track.
+
+### Reuse the tyre-mark wheel buffers
+
+`Car._update_visuals` calls `TyreMarks.lay` every physics step, which calls `Car.rear_wheels()` and allocates a fresh `PackedVector2Array`; eight cars at 60 Hz is about a thousand short-lived arrays a second. Keep a reusable buffer per car, or have `TyreMarks.lay` read the two wheel positions into caller-owned storage. While there, change `TyreMarks._Stream.add`'s `get_child(0).free()` to `queue_free()`, since it drops a canvas item mid-frame. Confirm the marks are pixel-identical before and after.
 
 ### Make the title interactive before starting the demo
 
@@ -124,6 +139,14 @@ Playtest who gets to start the rematch and which action initially has focus. Exe
 ### Continue a cup between sessions
 
 A four-race cup with eight players can outlast a sitting. Save a versioned checkpoint at completed intermissions with the next race, cumulative points, cars, inventory, cash and completed rewards. Keep transient race physics outside the save. Identify seats by slot and rejoin their devices on resume. Make Continue Cup explicit and handle a missing or invalid save with a direct explanation. Use the same checkpoint before and after app restart in tests. Verify a crash during a save cannot duplicate prizes or erase the previous good checkpoint.
+
+### Vary the weather and the light
+
+Every race looks the same. A light rain or snow layer with a small grip change, or a dusk tint, would add variety cheaply because `Track.SURFACES` already models grip. Prototype one weather per world, keep the deterministic RNG and replay intact, and check that the low-resolution art still reads at race zoom.
+
+### Give the cup a named rival
+
+The press room already has named characters. A named computer rival who taunts in the press room and races a car one class above the player would make a four-race cup feel personal. Prototype one rival per cup, seeded from the season, with a fixed name and colour, and keep the existing difficulty and car-class matching underneath.
 
 ### Prototype optional split screen once the shared camera is stable
 
