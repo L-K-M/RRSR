@@ -4,6 +4,8 @@ extends Node
 const SAVE_PATH := "user://settings.cfg"
 ## Maximum local humans in one race: two keyboard layouts, joypads and one touch player.
 const MAX_HUMANS := 8
+const MAX_LAPS := 9
+const MAX_CARS := MAX_HUMANS + 1
 ## The full name (the project name, used for files and folders, is the short "RRSR").
 const TITLE := "RRSR: Radical Ramming Speed Racing"
 
@@ -334,9 +336,10 @@ func _load_settings(path := SAVE_PATH) -> void:
 		return
 	for k in settings:
 		var v = cfg.get_value("settings", k, settings[k])
-		# Ignore values of the wrong type (hand-edited or damaged file); numbers may be int or float.
-		var want := typeof(settings[k])
-		if typeof(v) == want:
+		if typeof(v) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(v)):
+			match k:
+				"laps": settings[k] = int(clampf(v, 1, MAX_LAPS))
+				"cars": settings[k] = int(clampf(v, 2, MAX_CARS))
+				"sfx", "music": settings[k] = clampf(v, 0.0, 1.0)
+		elif typeof(v) == TYPE_BOOL and typeof(settings[k]) == TYPE_BOOL:
 			settings[k] = v
-		elif want in [TYPE_INT, TYPE_FLOAT] and typeof(v) in [TYPE_INT, TYPE_FLOAT]:
-			settings[k] = int(v) if want == TYPE_INT else float(v)
