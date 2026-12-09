@@ -384,6 +384,33 @@ func _drop(r: Race) -> void:
 	r.queue_free()
 
 
+## The HUD shows each player's last lap time: it is recorded on a fully driven lap only.
+func test_last_lap_time_is_recorded() -> void:
+	var r := _race("greenfield")
+	var L := r.track.length
+	r.state = "racing"
+	var car: Car = r.cars[0]
+	check(car.last_lap == 0.0, "last_lap set before the first lap")
+	r.clock = 30.0
+	car.lap_start = 30.0
+	car.race_distance = L + 1.0
+	r.clock = 52.5
+	r._laps_and_places()
+	check(car.lap == 1, "lap not counted")
+	check(is_equal_approx(car.last_lap, 22.5), "last lap %.2f, not 22.50" % car.last_lap)
+	check(is_equal_approx(car.best_lap, 22.5), "the first driven lap is the best lap")
+	# A catch-up skip counts the lap but records no time for it.
+	car.race_distance = L * 1.995 + 46.0
+	var lag: Car = r.cars[1]
+	lag.place_at(r.track.point_at(L * 0.995 + 46.0), 0.0)
+	lag.race_distance = L * 1.995 + 46.0
+	lag.respawn_behind(car, Race.CATCH_UP_GAP)
+	r._laps_and_places()
+	check(lag.lap == 1, "skipped lap not counted (lap %d)" % lag.lap)
+	check(lag.last_lap == 0.0, "a catch-up set a last lap (%.2f)" % lag.last_lap)
+	_drop(r)
+
+
 ## A laggard moved up behind the pack must not get a lap time for a lap it did not drive.
 func test_catch_up_does_not_time_laps() -> void:
 	var r := _race("greenfield")

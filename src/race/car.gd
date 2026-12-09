@@ -63,6 +63,7 @@ var race_distance := 0.0  ## total distance driven along the track (laps * lengt
 var lap := 0
 var lap_start := 0.0
 var lap_timed := true     ## false after a catch-up move: the lap was not all driven, so it is not timed
+var last_lap := 0.0       ## seconds of the last fully driven lap (0 before the first)
 var best_lap := 0.0
 var finished := false
 var finish_time := 0.0

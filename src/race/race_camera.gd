@@ -10,6 +10,12 @@ const LOOK := 0.32   ## seconds of look-ahead
 
 var targets: Array = []   ## Car
 var _zoom := 1.0
+var _shake := 0.0         ## visual jolt on explosions and wrecks; decays in frame_targets, never in the sim
+
+
+## Add a jolt (capped); the camera shakes this much and settles over about half a second.
+func add_shake(amount: float) -> void:
+	_shake = minf(_shake + amount, 12.0)
 
 
 func frame_targets(dt: float, instant := false) -> Array:
@@ -44,6 +50,13 @@ func frame_targets(dt: float, instant := false) -> Array:
 	_zoom = lerpf(_zoom, z, k)
 	zoom = Vector2(_zoom, _zoom)
 	global_position = global_position.lerp(box.get_center(), kp)
+	# The shake rides on the camera offset, so the position the race reads stays exact.
+	if _shake > 0.05:
+		offset = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * _shake
+		_shake = move_toward(_shake, 0.0, dt * 26.0)
+	else:
+		_shake = 0.0
+		offset = Vector2.ZERO
 	return dropped
 
 

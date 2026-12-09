@@ -180,8 +180,10 @@ func _laps_and_places() -> void:
 		var lap_now := int(floor(car.race_distance / track.length))
 		if lap_now > car.lap:
 			var t := clock - car.lap_start
-			if car.lap_timed and lap_now == car.lap + 1 and (car.best_lap == 0.0 or t < car.best_lap):
-				car.best_lap = t
+			if car.lap_timed and lap_now == car.lap + 1:
+				car.last_lap = t
+				if car.best_lap == 0.0 or t < car.best_lap:
+					car.best_lap = t
 			car.lap_timed = true
 			car.lap = lap_now
 			car.lap_start = clock
@@ -294,6 +296,7 @@ func spawn_weapon(car: Car, kind: String) -> void:
 func explode(pos: Vector2, radius: float, dmg: float, by: Car, spin: bool, level := 0) -> void:
 	_fx(level, true).explosion(pos)
 	_sound("boom", pos)
+	_shake_near(pos, 8.0)
 	for car in cars:
 		if not car.active() or car.airborne > 0.0 or car.level != level:
 			continue
@@ -348,10 +351,23 @@ func _step_fx(dt: float) -> void:
 func _on_wrecked(car: Car, by: Car) -> void:
 	_fx(car.level, true).wreck(car.global_position, car.velocity)
 	_sound("splash" if car.surface == "gap" else "wreck", car.global_position)
+	_shake_near(car.global_position, 6.0)
 	if car.driver.human:
 		Devices.rumble(car.driver.device, 0.8, 1.0, 0.6)
 	if hud != null and (car.driver.human or (by != null and by.driver.human)):
 		hud.message("%s WRECKED%s" % [car.driver.label(), "" if by == null else " BY " + by.driver.label()], car.driver.color)
+
+
+## A camera jolt for something violent at `pos`, scaled by how close a human car is.
+## Visual only: the shake never feeds back into the simulation.
+func _shake_near(pos: Vector2, amount: float) -> void:
+	if camera == null or humans.is_empty():
+		return
+	var d_min := INF
+	for c in humans:
+		d_min = minf(d_min, c.global_position.distance_to(pos))
+	if d_min < 420.0:
+		camera.add_shake(amount * clampf(1.0 - d_min / 420.0, 0.0, 1.0))
 
 
 func _on_fired(car: Car, kind: String) -> void:
@@ -379,5 +395,7 @@ func _exit_tree() -> void:
 func _on_bumped(car: Car, strength: float) -> void:
 	if strength > 110.0:
 		_sound("bump", car.global_position, -6.0)
+	if strength > 220.0:
+		_shake_near(car.global_position, 3.0)
 	if car.driver.human:
 		Devices.rumble(car.driver.device, clampf(strength / 300.0, 0.1, 0.6), 0.0, 0.12)

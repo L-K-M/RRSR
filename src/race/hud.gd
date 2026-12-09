@@ -175,13 +175,15 @@ func _on_draw() -> void:
 			UI.text(ci, Vector2(0, size.y / 2.0 - 8 + i * 14), label, UI.S, col, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 
 
+const PANEL_W := 132.0   ## room for the place, lap + last-lap time, damage bar and ammo row
+
 ## Corner position for a player slot. Extra slots stack inward without covering the centre of the screen.
 func _panel_position(slot: int, size: Vector2) -> Vector2:
 	var side := slot % 2
 	var rank := slot / 2
 	var top := rank % 2 == 0
 	var extra := rank / 2 == 1
-	var x := 4.0 + side * (size.x - 128.0)
+	var x := 4.0 + side * (size.x - PANEL_W - 4.0)
 	var y := 4.0 if top else size.y - 44.0
 	if extra:
 		y += 44.0 if top else -44.0
@@ -190,16 +192,18 @@ func _panel_position(slot: int, size: Vector2) -> Vector2:
 
 func _panel(ci: Control, at: Vector2, car: Car) -> void:
 	var d := car.driver
-	ci.draw_rect(Rect2(at, Vector2(120, 40)), UI.PANEL)
+	ci.draw_rect(Rect2(at, Vector2(PANEL_W, 40)), UI.PANEL)
 	ci.draw_rect(Rect2(at, Vector2(3, 40)), d.color)
 	var place := UI.ordinal(car.place)
 	UI.text(ci, at + Vector2(7, 14), place, UI.M, UI.GOLD if car.place <= Game.qualify_count() else UI.BAD)
 	var lap_text := "FINISHED" if car.finished else "LAP %d/%d" % [mini(car.lap + 1, race.laps), race.laps]
 	UI.text(ci, at + Vector2(52, 10), lap_text, UI.S, UI.INK)
+	if car.last_lap > 0.0 and not car.finished:
+		UI.text(ci, at + Vector2(PANEL_W - 6.0, 10), "%.2f" % car.last_lap, UI.S, UI.DIM, HORIZONTAL_ALIGNMENT_RIGHT, 70.0)
 	# Damage bar
-	ci.draw_rect(Rect2(at + Vector2(52, 14), Vector2(64, 5)), Color(0.15, 0.15, 0.2))
+	ci.draw_rect(Rect2(at + Vector2(52, 14), Vector2(72, 5)), Color(0.15, 0.15, 0.2))
 	var dmg := car.damage / 100.0
-	ci.draw_rect(Rect2(at + Vector2(52, 14), Vector2(64 * dmg, 5)), Color.GREEN.lerp(Color.RED, dmg))
+	ci.draw_rect(Rect2(at + Vector2(52, 14), Vector2(72 * dmg, 5)), Color.GREEN.lerp(Color.RED, dmg))
 	if car.wreck_timer > 0.0:
 		UI.text(ci, at + Vector2(52, 19), "WRECKED", UI.S, UI.BAD)
 	var a: Dictionary = d.ammo
