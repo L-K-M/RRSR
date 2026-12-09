@@ -114,6 +114,15 @@ roads and put any `gate` wholly on the branch. Its `at` is a fraction of the bra
 `closed` and `phase` in seconds. A bridge can use `jump` to cut an opening of that many pixels over the
 crossing and add a takeoff ramp. Put the upper arm later in the lap than the road below.
 
+### Finding the road in the scenery
+
+An environmental course uses `env_course` to choose a worn surface, a bank material, and a palette of solid
+fixtures. An empty `surface` exposes the table beneath the cars. `fixtures` lists sprite and size pairs that
+the builder places along the bank. Optional `landmarks` place a larger object in the apron at a lap fraction
+and on one side of the trail. The builder rejects footprints that cover a driving lane or a fork. Keep
+hazards legible with the existing lamps, chevrons, jump lips and surface changes. Use scenery size, silhouettes
+and clusters to cue the next bend at the shared camera's zoom.
+
 ## Checklist for a new track
 
 - One signature moment (crossing, bridge, train, gate) and no more than three hazards in a lap.

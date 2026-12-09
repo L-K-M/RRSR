@@ -94,5 +94,10 @@
    "tanker",
    "marshal"
   ]
+ },
+ "env_course": {
+  "surface": "gravel",
+  "rim": "hardpan",
+  "fixtures": [["cactus", 44], ["deadtree", 58], ["boulder", 52], ["watertank", 52], ["shed", 64]]
  }
 }

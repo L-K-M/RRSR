@@ -85,5 +85,10 @@
   [0.843, 1.19],
   [0.983, 0.91],
   [1, 0.91]
- ]
+ ],
+ "env_course": {
+  "surface": "regolith",
+  "rim": "regolith",
+  "fixtures": [["boulder", 52], ["lander", 56], ["dish", 60], ["habitat", 96], ["solar", 72]]
+ }
 }

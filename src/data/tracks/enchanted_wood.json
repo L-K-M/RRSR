@@ -58,5 +58,10 @@
   [0.72, 0.81],
   [0.87, 1.12],
   [1, 1]
- ]
+ ],
+ "env_course": {
+  "surface": "dirt",
+  "rim": "grass_lush",
+  "fixtures": [["tree", 64], ["toadstool", 52], ["boulder", 52], ["crystals", 48], ["stump", 40]]
+ }
 }

@@ -71,16 +71,17 @@ func build(track: Track) -> void:
 	_road = TyreMarks.Survey.new(track, 0)
 	var surface := track.road_surface
 	if surface in TyreMarks.PAVED:
-		if surface == "asphalt":
-			_lay_repairs()
-		_lay_cracks(surface == "asphalt")
+		if track.environment.is_empty():
+			if surface == "asphalt":
+				_lay_repairs()
+			_lay_cracks(surface == "asphalt")
 		_lay_marbles()
 		_lay_oil()
 	else:
 		_lay_puddles_and_stones(surface)
 	if track.runoff > 0.0:
 		_lay_run_wide()
-	if surface == "concrete":
+	if surface == "concrete" and track.environment.is_empty():
 		_lay_slab_wear()
 	if not _patch_tris.is_empty():
 		add_child(GroundMesh.triangles(track, _patch_tris, Art.tex("asphalt_patch"), track.road_tint()))

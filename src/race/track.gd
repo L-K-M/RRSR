@@ -188,6 +188,9 @@ var verge := 22.0
 var road_surface := "asphalt"
 var verge_surface := "grass"
 var runoff := RUNOFF
+var environment: Dictionary = {}
+var course_fixtures: Array[Dictionary] = []  ## boundary props with solid footprints
+var _fixture_shapes: Dictionary = {}         ## opaque outlines, in source sprite pixels
 var wall_margins: Array[PackedFloat32Array] = []   ## per centre sample, right then left: wall distance from the road edge
 var _wall_segments := PackedVector2Array()   ## pairs of points: the drawn walls, as shots must meet them
 var _wall_cells := {}                         ## grid cell -> indices into _wall_segments
@@ -244,6 +247,7 @@ static func load_file(track_id: String) -> Dictionary:
 
 func build(d: Dictionary) -> void:
 	data = d
+	environment = d.get("env_course", {})
 	id = d.get("id", "")
 	display_name = d.get("name", id)
 	half_width = float(d.get("width", 72)) / 2.0
@@ -672,7 +676,7 @@ func surface_at(pos: Vector2, o: float, lat: float, level := 0, route: Alternate
 	var section := section_at(o, lat)
 	if not section.is_empty():
 		return section
-	if absf(lat) <= width:
+	if absf(lat) <= width or (is_table_course() and absf(lat) <= edge_reach(o, lat)):
 		return road_surface
 	if absf(lat) <= width + verge:
 		return verge_surface
@@ -749,7 +753,12 @@ func off_track(o: float, lat: float, pos := Vector2.INF) -> bool:
 		var at := _stretch_at(pos, o, lat)
 		o = at.x
 		lat = at.y
-	return absf(lat) > half_width_at(o) + verge + 2.0 and section_at(o, lat).is_empty()
+	var limit := edge_reach(o, lat) if is_table_course() else half_width_at(o) + verge
+	return absf(lat) > limit + 2.0 and section_at(o, lat).is_empty()
+
+
+func is_table_course() -> bool:
+	return not environment.is_empty() and data.get("theme", "") in ["tiny", "toys"]
 
 
 ## Inside the walls (with `margin` to spare), measured from the nearest stretch of road. On the inside of a
@@ -1153,6 +1162,10 @@ func _compute_walls() -> void:
 			var o := i * step
 			var w := half_width_at(o)
 			var most := least + runoff
+			if not environment.is_empty() and absf(_signed_gap(o, 0.0)) > 320.0:
+				var phase := TAU * i / n
+				var scallop := 0.13 * sin(phase * 7.0 + side) + 0.1 * sin(phase * 13.0 - side)
+				most = least + runoff * (0.77 + scallop)
 			for g in guards:
 				if _in_span(o, g.x, g.y):
 					most = least
@@ -1215,7 +1228,10 @@ func _wall_runs(side: float) -> Array[Dictionary]:
 		points[i] = centre[i] + normals[i] * side * (half_width_at(o) + m[i])
 		keep[i] = (level_at(o) == 0 and not _on_alternate(points[i], AlternateRoute.SHOULDER - 2.0)
 			and (crossings.is_empty() or not _near_other_road(points[i], o, verge - 2.0)))
-	return _runs(points, keep)
+	var runs := _runs(points, keep)
+	for run in runs:
+		run["side"] = side
+	return runs
 
 
 ## Splits a line of one point per centre sample into runs at the samples not kept, dropping points that fold
@@ -1266,6 +1282,14 @@ func _build_ground() -> void:
 	terrain = Terrain.new(self, r, drawn, ground_look.texture, ground_look.scale, ground_look.tint)
 	ground_look.material = terrain.material
 	g.material = terrain.material
+	if is_table_course():
+		var material := ShaderMaterial.new()
+		material.shader = preload("res://src/race/course_surface.gdshader")
+		material.set_shader_parameter("material_kind", 1 if theme == "tiny" else 0)
+		g.texture = null
+		g.modulate = Color.WHITE
+		g.material = material
+		ground_look.material = material
 	add_child(g)
 	# What lies on the ground, laid once the scenery stands, under all the rest.
 	cover = GroundCover.new()
@@ -1333,10 +1357,10 @@ func _route_wall_runs() -> Array[Dictionary]:
 					run.append(p)
 				else:
 					if run.size() > 1:
-						runs.append({"points": run, "closed": false})
+						runs.append({"points": run, "closed": false, "side": side})
 					run = PackedVector2Array()
 			if run.size() > 1:
-				runs.append({"points": run, "closed": false})
+				runs.append({"points": run, "closed": false, "side": side})
 	return runs
 
 
@@ -1346,9 +1370,14 @@ func _build_route_roads() -> void:
 		var side := n * (route.half_width + AlternateRoute.SHOULDER)
 		var edge_l := PackedVector2Array([route.start + side, route.end + side])
 		var edge_r := PackedVector2Array([route.start - side, route.end - side])
-		var road := _textured_strip(edge_l, edge_r, Art.tex(route.surface), false)
-		road.modulate = road_tint() if route.surface == road_surface else Color.WHITE
-		add_child(road)
+		if environment.is_empty():
+			var road := _textured_strip(edge_l, edge_r, Art.tex(route.surface), false)
+			road.modulate = road_tint() if route.surface == road_surface else Color.WHITE
+			add_child(road)
+		else:
+			if data.get("theme", "") == "heaven":
+				add_child(_textured_strip(edge_l, edge_r, Art.tex("snow_crust"), false))
+			CourseEnvironment.draw_branch(self, route)
 		# Reflective chevrons face the direction of traffic at both forks.
 		for fraction: float in [0.13, 0.2, 0.8, 0.87]:
 			var p := route.start.lerp(route.end, fraction)
@@ -1365,6 +1394,15 @@ func _build_route_roads() -> void:
 
 
 func _build_road() -> void:
+	if not environment.is_empty():
+		var theme: String = data.get("theme", "")
+		if theme == "heaven":
+			_ground_road_strips(_offset_loop(1.0, verge + WALL_GAP, false),
+				_offset_loop(-1.0, verge + WALL_GAP, false), "snow_crust", Color("ccdfeb"))
+		var surface: String = environment.surface
+		if not surface.is_empty():
+			CourseEnvironment.draw_trail(self, surface)
+		return
 	var outer := PackedVector2Array()
 	var inner := PackedVector2Array()
 	for i in centre.size():
@@ -1559,7 +1597,8 @@ func _build_walls() -> void:
 	# still in the sun.
 	var shadows := Node2D.new()
 	add_child(shadows)
-	for run in _wall_runs(1.0) + _wall_runs(-1.0) + _route_wall_runs():
+	var main_runs := _wall_runs(1.0) + _wall_runs(-1.0)
+	for run in main_runs + _route_wall_runs():
 		var points: PackedVector2Array = run.points
 		wall_lines.append(points + PackedVector2Array([points[0]]) if run.closed else points)
 		if run.closed:
@@ -1577,6 +1616,9 @@ func _build_walls() -> void:
 			var cs := CollisionShape2D.new()
 			cs.shape = shape
 			body.add_child(cs)
+		if not environment.is_empty():
+			CourseEnvironment.draw_rim(self, run, environment.rim)
+			continue
 		if neon:
 			add_child(_edge_line(points, null, NEON_WALL, WALL_WIDTH, run.closed))
 			continue
@@ -1593,8 +1635,96 @@ func _build_walls() -> void:
 			var shade := lerpf(PROP_BASE_SHADE, 1.0, t) if j < slices else 1.0
 			elevation.level(height * t).add_child(_edge_line(points, wall_tex, Color(shade, shade, shade), width,
 				run.closed))
+	if not environment.is_empty():
+		_build_course_fixtures(body, main_runs)
 	for b in bridges:
 		_build_bridge(b)
+
+
+## Some rocks, furniture and machinery stand proud of the bank. Their feet
+## shape the runoff and stop both cars and shots.
+func _build_course_fixtures(body: StaticBody2D, runs: Array[Dictionary]) -> void:
+	var layer := Node2D.new()
+	add_child(layer)
+	var fixtures: Array = environment.fixtures
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(id + "/course fixtures")
+	var grid := {}
+	var table := is_table_course()
+	# Hand-placed landmarks sit on the apron so they affect a racing line even
+	# where the terrain bank is farther away.
+	for spec: Array in environment.get("landmarks", []):
+		var o := float(spec[0]) * length
+		var side := float(spec[1])
+		var outward := right_at(o) * side
+		var reach := maxf(half_width_at(o) + 26.0, edge_reach(o, side) - 30.0)
+		var point := point_at(o) + outward * reach
+		_place_course_fixture(body, layer, grid, point, tangent_at(o), outward, spec[2], float(spec[3]), rng)
+	for run in runs:
+		var line: PackedVector2Array = run.points
+		var side: float = run.side
+		var left := rng.randf_range(100.0, 180.0)
+		for i in range(1, line.size() - 1):
+			left -= line[i].distance_to(line[i - 1])
+			if left > 0.0:
+				continue
+			var along := line[i - 1].direction_to(line[i + 1])
+			var outward := Vector2(-along.y, along.x) * side
+			var spec: Array = fixtures[rng.randi_range(0, fixtures.size() - 1)]
+			if not run.closed and (line[i].distance_to(line[0]) < 66.0 or line[i].distance_to(line[-1]) < 66.0):
+				continue
+			var size := rng.randf_range(0.84, 1.12) * float(spec[1])
+			_place_course_fixture(body, layer, grid, line[i], along, outward, spec[0], size, rng)
+			left = rng.randf_range(95.0, 196.0) if table else rng.randf_range(174.0, 285.0)
+
+
+func _place_course_fixture(body: StaticBody2D, layer: Node2D, grid: Dictionary, edge: Vector2,
+		along: Vector2, outward: Vector2, kind: String, size: float, rng: RandomNumberGenerator) -> void:
+	var half := _box_half(kind, size)
+	var turn := along.angle() + (PI * 0.5 if half.y > half.x else 0.0) + rng.randf_range(-0.24, 0.24)
+	var o := offset_of(edge)
+	if absf(_signed_gap(o, 0.0)) < 280.0:
+		return
+	var radius := _reach_along(kind, size, turn, outward)
+	var room := edge.distance_to(point_at(o)) - half_width_at(o)
+	var inset := minf(radius * 0.57, maxf(room - 13.0, 0.0))
+	var pos := edge + outward * (radius * 0.83 - inset)
+	if _crowded(grid, pos, size * 0.85) or on_railway(pos, radius + 4.0) or on_water(pos, size * 0.5):
+		return
+	var tex := Art.tex(kind)
+	var size_px := tex.get_size()
+	var scale := size / maxf(size_px.x, size_px.y)
+	var outlines: Array[PackedVector2Array] = []
+	for contour in _fixture_contours(kind, tex):
+		var outline := PackedVector2Array()
+		for v in contour:
+			var point := pos + ((v - size_px * 0.5) * scale).rotated(turn)
+			var nearest := offset_of(point)
+			if point.distance_to(point_at(nearest)) < half_width_at(nearest) + 8.0 or _on_alternate(point, 5.0):
+				return
+			outline.append(point)
+		outlines.append(outline)
+	if outlines.is_empty():
+		return
+	for outline in outlines:
+		var cp := CollisionPolygon2D.new()
+		cp.polygon = outline
+		body.add_child(cp)
+		_index_wall(outline, true)
+	_place_prop(layer, grid, kind, pos, size, turn, true)
+	course_fixtures[-1]["outlines"] = outlines
+
+
+## Trace what is actually opaque in the sprite. Detached pieces (like blocks
+## or crates next to each other) keep the gaps between their footprints.
+func _fixture_contours(kind: String, tex: Texture2D) -> Array[PackedVector2Array]:
+	if not _fixture_shapes.has(kind):
+		var pixels := tex.get_image()
+		var mask := BitMap.new()
+		mask.create_from_image_alpha(pixels, 0.6)
+		var contours := mask.opaque_to_polygons(Rect2i(Vector2i.ZERO, pixels.get_size()), 2.5)
+		_fixture_shapes[kind] = contours.filter(func(p): return p.size() >= 3 and not Geometry2D.triangulate_polygon(p).is_empty())
+	return _fixture_shapes[kind]
 
 
 ## How wide this track's walls are drawn: WALL_WIDTHS for a soft wall, else WALL_WIDTH, as is a neon world's line
@@ -2027,6 +2157,8 @@ func _build_features() -> void:
 		s.z_index = DECK_Z + 1 if level_at(o) > 0 else 0
 		var ts := s.texture.get_size()
 		s.scale = Vector2((lanes.y - lanes.x) / ts.x, (r.to - r.from) / ts.y)
+		if is_table_course():
+			CourseEnvironment.add_table_ramp(self, s, o, lanes)
 		add_child(s)
 	for g in gaps:
 		var l := PackedVector2Array()
@@ -2097,6 +2229,8 @@ func _build_decor() -> void:
 	var layer := Node2D.new()
 	add_child(layer)
 	var grid := {}
+	for fixture in course_fixtures:
+		_note_prop(grid, fixture.pos, fixture.size)
 	_build_landmarks(layer, rng, grid)
 	if count <= 0:
 		return
@@ -2870,7 +3004,8 @@ func _box_half(kind: String, size: float) -> Vector2:
 	return tex.get_size() * (size / maxf(tex.get_size().x, tex.get_size().y)) * 0.5
 
 
-func _place_prop(layer: Node2D, grid: Dictionary, kind: String, p: Vector2, size: float, turn: float) -> void:
+func _place_prop(layer: Node2D, grid: Dictionary, kind: String, p: Vector2, size: float,
+		turn: float, boundary := false) -> void:
 	var tex: Texture2D = Art.tex(kind)
 	var k := size / maxf(tex.get_size().x, tex.get_size().y)
 	var shape: Array = PROP_SHAPES.get(kind, [])
@@ -2895,7 +3030,8 @@ func _place_prop(layer: Node2D, grid: Dictionary, kind: String, p: Vector2, size
 	if height > 0.0:
 		_raise(s, String(shape[0]), height, size)
 	_note_prop(grid, p, size)
-	props.append({"kind": kind, "pos": p, "size": size, "height": height, "turn": turn})
+	var list := course_fixtures if boundary else props
+	list.append({"kind": kind, "pos": p, "size": size, "height": height, "turn": turn})
 
 
 func _note_prop(grid: Dictionary, p: Vector2, size: float) -> void:
