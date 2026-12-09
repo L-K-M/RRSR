@@ -16,15 +16,18 @@ const AIR_TIME_MAX := 0.9
 const WRECK_TIME := 3.0
 const REVERSE_SPEED := 90.0
 const BRAKE_DECEL := 520.0
+const STEER_FADE_START := 100.0
+const STEER_FADE_END := 280.0
+const STEER_FAST_SCALE := 0.55
 ## Drifting: hold the drift control while steering at speed. The car holds a sliding arc in that direction
 ## (steering into it tightens the arc, steering out widens it), and the longer the slide, the hotter the
 ## sparks. Letting go of the control at a spark tier gives a short boost; braking or slowing ends it for nothing.
 const DRIFT_START_SPEED := 120.0
 const DRIFT_KEEP_SPEED := 85.0
 const DRIFT_START_STEER := 0.35
-const DRIFT_TURN_WIDE := 0.10     ## arc turn rate relative to full steering
+const DRIFT_TURN_WIDE := 0.10     ## arc turn rate relative to the base steering rate
 const DRIFT_TURN_NEUTRAL := 0.52
-const DRIFT_TURN_TIGHT := 1.42
+const DRIFT_TURN_TIGHT := 0.82
 const DRIFT_TIERS: Array[float] = [0.55, 1.5, 2.4]      ## seconds of charge for each spark tier
 const DRIFT_BOOSTS: Array[float] = [0.45, 0.85, 1.3]    ## boost seconds for each tier
 const DRIFT_BOOST_SPEED := 1.2
@@ -271,18 +274,19 @@ func _drive(dt: float) -> void:
 	elif drift_boost > 0.0:
 		top *= DRIFT_BOOST_SPEED
 		boost_accel = DRIFT_BOOST_ACCEL
-	# Steering: needs speed, reverses when going backwards, a bit slower at full speed.
-	var steer := c.steer
-	if spin_timer > 0.0:
-		steer = 1.0
 	var grip_now: float = grip * s.grip
 	var speed_k := clampf(absf(vf) / 70.0, 0.0, 1.0) * lerpf(1.0, 0.8, clampf(absf(vf) / max_speed, 0.0, 1.0))
-	var turn := steer * steer_rate * speed_k * (1.0 if vf >= -5.0 else -1.0)
+	var base_turn := steer_rate * speed_k
+	var turn: float
 	if drift_dir != 0:
 		var into := c.steer * drift_dir
 		var arc := lerpf(DRIFT_TURN_NEUTRAL, DRIFT_TURN_WIDE, -into) if into < 0.0 \
 			else lerpf(DRIFT_TURN_NEUTRAL, DRIFT_TURN_TIGHT, into)
-		turn = drift_dir * steer_rate * speed_k * arc
+		turn = drift_dir * base_turn * arc
+	else:
+		# Grip turns open up as forward speed rises. Slow down or drift to hold a tighter line.
+		var road_scale := lerpf(1.0, STEER_FAST_SCALE, smoothstep(STEER_FADE_START, STEER_FADE_END, vf))
+		turn = c.steer * base_turn * road_scale * (1.0 if vf >= -5.0 else -1.0)
 	if spin_timer > 0.0:
 		turn = 9.0
 	var old_yaw := _drift_yaw

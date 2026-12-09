@@ -3060,6 +3060,30 @@ func _drive_for(c: Car, secs: float) -> void:
 		c._drive(1.0 / 60.0)
 
 
+func test_normal_steering_needs_a_slower_entry_for_tight_turns() -> void:
+	var turns: Array[float] = []
+	for speed in [90.0, 300.0]:
+		var c := _drifter(speed)
+		c.controls.drift = false
+		c.controls.throttle = speed / c.max_speed
+		_drive_for(c, 0.75)
+		turns.append(rad_to_deg(Vector2.UP.angle_to(c.velocity)))
+		c.free()
+	check(turns[0] > 100.0, "slow steering lost its tight turn: %.1f degrees" % turns[0])
+	check(turns[1] < 65.0, "full-speed steering took a tight turn: %.1f degrees" % turns[1])
+
+
+func test_full_steering_drift_takes_a_tight_bend_without_doubling_back() -> void:
+	var c := _drifter(300.0)
+	_drive_for(c, 0.75)
+	var turn := rad_to_deg(Vector2.UP.angle_to(c.velocity))
+	var nose := rad_to_deg(Vector2.UP.angle_to(c.forward()))
+	check(turn > 80.0 and turn < 105.0, "tight drift missed the right-angle exit: %.1f degrees" % turn)
+	check(nose > turn and nose < 140.0, "tight drift over-rotated the nose: %.1f degrees" % nose)
+	check(c.drift_dir == 1 and c.speed() > 295.0, "the tight drift did not carry speed")
+	c.free()
+
+
 ## Holding drift while steering at speed slides the car into the turn; the longer the slide, the higher the
 ## spark tier, and letting go cashes the tier in as a boost.
 func test_drift_charges_and_pays_a_boost() -> void:

@@ -25,7 +25,8 @@ everybody in view. No names, characters, tracks, graphics, sounds or music from 
 ## Cars and handling
 
 - Arcade physics with a fixed 60 Hz step: throttle, brake/reverse, speed-dependent steering, lateral grip that
-  depends on the surface (asphalt, dirt, grass, snow, ice, shallow water, oil).
+  depends on the surface (asphalt, dirt, grass, snow, ice, shallow water, oil). At racing speed ordinary
+  steering takes a wider line. Slow down for a tight bend or drift to keep more speed through it.
 - Drifting: hold the drift control and steer into a bend at speed. The car hops into a slide and points its
   nose inward as it carries speed around the bend. Ease off the steering for a sweeping arc, steer into
   the slide to tighten it, or countersteer to widen it. The slide keeps its direction until you let go.
