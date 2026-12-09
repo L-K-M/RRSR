@@ -2478,17 +2478,17 @@ func test_course_fixtures_have_playable_footprints() -> void:
 		check(t.course_fixtures.size() >= 8, "%s: only %d objects define the course" % [id, t.course_fixtures.size()])
 		var bodies: Array[Node] = t.get_children().filter(func(n): return n is StaticBody2D)
 		for fixture in t.course_fixtures:
-			var outline: PackedVector2Array = fixture.outline
-			var at: Vector2 = fixture.pos
-			var span: Vector2 = at.direction_to(outline[0]) * (at.distance_to(outline[0]) + 8.0)
-			check(t.blocks_shot(at + span, at), "%s: rockets pass through %s" % [id, fixture.kind])
-			var solid := bodies.any(func(body): return body.get_children().any(
-				func(shape): return shape is CollisionPolygon2D and shape.polygon == outline))
-			check(solid, "%s: %s has no car collision shape" % [id, fixture.kind])
-			for p in outline:
-				var o := t.offset_of(p)
-				check(p.distance_to(t.point_at(o)) >= t.half_width_at(o) + 7.0,
-					"%s: %s blocks the driving lane" % [id, fixture.kind])
+			for outline: PackedVector2Array in fixture.outlines:
+				var edge := (outline[0] + outline[1]) * 0.5
+				var normal := (outline[0] - outline[1]).normalized().orthogonal() * 3.0
+				check(t.blocks_shot(edge - normal, edge + normal), "%s: rockets pass through %s" % [id, fixture.kind])
+				var solid := bodies.any(func(body): return body.get_children().any(
+					func(shape): return shape is CollisionPolygon2D and shape.polygon == outline))
+				check(solid, "%s: %s has no car collision shape" % [id, fixture.kind])
+				for p in outline:
+					var o := t.offset_of(p)
+					check(p.distance_to(t.point_at(o)) >= t.half_width_at(o) + 7.0,
+						"%s: %s blocks the driving lane" % [id, fixture.kind])
 		t.free()
 	check(environmental * 2 > Catalog.all_tracks().size(), "environmental courses are not the majority")
 

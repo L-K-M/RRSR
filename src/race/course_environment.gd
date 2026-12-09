@@ -19,7 +19,7 @@ static func draw_trail(track: Track, surface: String) -> void:
 			var reach := minf(track.edge_reach(o, side) - 3.0, track.half_width_at(o) + wobble)
 			inner.append(track.centre[i])
 			outer.append(track.centre[i] + track.normals[i] * side * reach)
-		_alpha_band(track, inner, outer, Art.tex(surface), TRAIL_TINT, true, track.drop_jumps)
+		_alpha_band(track, inner, outer, Art.tex(surface), TRAIL_TINT, true, true)
 
 
 static func draw_rim(track: Track, run: Dictionary, surface: String) -> void:
@@ -74,7 +74,7 @@ static func draw_branch(track: Track, route: AlternateRoute) -> void:
 ## Colour and UVs are explicit so the grain follows the world and the edges
 ## fade at the same rate at every camera zoom.
 static func _alpha_band(track: Track, inner: PackedVector2Array, outer: PackedVector2Array,
-		tex: Texture2D, tint: Color, closed: bool, holes: Array[Dictionary] = []) -> void:
+		tex: Texture2D, tint: Color, closed: bool, cut_jumps := false) -> void:
 	var points := PackedVector2Array()
 	var colors := PackedColorArray()
 	var uvs := PackedVector2Array()
@@ -83,8 +83,11 @@ static func _alpha_band(track: Track, inner: PackedVector2Array, outer: PackedVe
 	var size := tex.get_size()
 	for i in (n if closed else n - 1):
 		var j := (i + 1) % n
-		if not holes.is_empty() and not track.drop_jump_at((i + 0.5) * track.length / n).is_empty():
-			continue
+		if cut_jumps and not track.drop_jumps.is_empty():
+			var from := float(i) * track.length / n
+			var to := float(i + 1) * track.length / n
+			if track.drop_jumps.any(func(jump): return from < jump.to and to > jump.from):
+				continue
 		var a := inner[i]
 		var b := outer[i]
 		var c := inner[j]

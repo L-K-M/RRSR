@@ -190,6 +190,7 @@ var verge_surface := "grass"
 var runoff := RUNOFF
 var environment: Dictionary = {}
 var course_fixtures: Array[Dictionary] = []  ## boundary props with solid footprints
+var _fixture_shapes: Dictionary = {}         ## opaque outlines, in source sprite pixels
 var wall_margins: Array[PackedFloat32Array] = []   ## per centre sample, right then left: wall distance from the road edge
 var _wall_segments := PackedVector2Array()   ## pairs of points: the drawn walls, as shots must meet them
 var _wall_cells := {}                         ## grid cell -> indices into _wall_segments
@@ -1690,19 +1691,40 @@ func _place_course_fixture(body: StaticBody2D, layer: Node2D, grid: Dictionary, 
 	var pos := edge + outward * (radius * 0.83 - inset)
 	if _crowded(grid, pos, size * 0.85) or on_railway(pos, radius + 4.0) or on_water(pos, size * 0.5):
 		return
-	var outline := PackedVector2Array()
-	for v in _disc(1.0):
-		var point := pos + (v * half * 0.82).rotated(turn)
-		var nearest := offset_of(point)
-		if point.distance_to(point_at(nearest)) < half_width_at(nearest) + 8.0 or _on_alternate(point, 5.0):
-			return
-		outline.append(point)
-	var cp := CollisionPolygon2D.new()
-	cp.polygon = outline
-	body.add_child(cp)
-	_index_wall(outline, true)
+	var tex := Art.tex(kind)
+	var size_px := tex.get_size()
+	var scale := size / maxf(size_px.x, size_px.y)
+	var outlines: Array[PackedVector2Array] = []
+	for contour in _fixture_contours(kind, tex):
+		var outline := PackedVector2Array()
+		for v in contour:
+			var point := pos + ((v - size_px * 0.5) * scale).rotated(turn)
+			var nearest := offset_of(point)
+			if point.distance_to(point_at(nearest)) < half_width_at(nearest) + 8.0 or _on_alternate(point, 5.0):
+				return
+			outline.append(point)
+		outlines.append(outline)
+	if outlines.is_empty():
+		return
+	for outline in outlines:
+		var cp := CollisionPolygon2D.new()
+		cp.polygon = outline
+		body.add_child(cp)
+		_index_wall(outline, true)
 	_place_prop(layer, grid, kind, pos, size, turn, true)
-	course_fixtures[-1]["outline"] = outline
+	course_fixtures[-1]["outlines"] = outlines
+
+
+## Trace what is actually opaque in the sprite. Detached pieces (like blocks
+## or crates next to each other) keep the gaps between their footprints.
+func _fixture_contours(kind: String, tex: Texture2D) -> Array[PackedVector2Array]:
+	if not _fixture_shapes.has(kind):
+		var pixels := tex.get_image()
+		var mask := BitMap.new()
+		mask.create_from_image_alpha(pixels, 0.6)
+		var contours := mask.opaque_to_polygons(Rect2i(Vector2i.ZERO, pixels.get_size()), 2.5)
+		_fixture_shapes[kind] = contours.filter(func(p): return p.size() >= 3 and not Geometry2D.triangulate_polygon(p).is_empty())
+	return _fixture_shapes[kind]
 
 
 ## How wide this track's walls are drawn: WALL_WIDTHS for a soft wall, else WALL_WIDTH, as is a neon world's line
