@@ -20,8 +20,8 @@ In fresh processes on an M4 Max at a 1280×800 window, the probe measured synchr
 | Greenfield Ring | Off | 151 ms | 204 ms | 5.11 ms | 12.87 ms | 13.16 ms |
 | Pretzel Flyover | On | 202 ms | 255 ms | 7.27 ms | 11.00 ms | 11.27 ms |
 | Pretzel Flyover | Off | 200 ms | 243 ms | 6.29 ms | 12.98 ms | 13.21 ms |
-| Kitchen Chaos | On | 104 ms | 143 ms | 6.83 ms | 13.46 ms | 13.82 ms |
-| Kitchen Chaos | Off | 99 ms | 141 ms | 11.63 ms | 12.91 ms | 13.10 ms |
+| Countertop Dash | On | 104 ms | 143 ms | 6.83 ms | 13.46 ms | 13.82 ms |
+| Countertop Dash | Off | 99 ms | 141 ms | 11.63 ms | 12.91 ms | 13.10 ms |
 
 Each run recorded 1,081 intervals and none exceeded 25 ms. The effects toggle covered particles, tyre marks and scenery life. These are application frame intervals from one short run of each case with concurrent machine load. Repeat at a controlled refresh rate before drawing conclusions about display presentation or the effect of any one layer. The three sampled circuits reached a first draw roughly 0.14 to 0.26 seconds after starting race setup. Profile that transition before cutting scenery for sustained frame rate.
 
