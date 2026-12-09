@@ -35,6 +35,21 @@ Each run recorded 1,081 intervals and none exceeded 25 ms. The effects toggle co
 
 A separate 60-race-second Red Mesa sample on baseline `12e8676` used eight computer-driven human seats, one rival, seed 73513, GL Compatibility, dummy audio and a 1280×720 window. The M4 Max recorded 5,788 intervals between draw callbacks. Median was 8.56 ms, p95 13.31 ms and p99 13.89 ms. Ten exceeded 16.67 ms and six exceeded 33.33 ms. The largest callback gap was 8.28 s. Scene entry to first draw took 329 ms. Window visibility and OS scheduling were uncontrolled. Repeat in the foreground with separate physics, process and render traces to determine what happened during the long gap.
 
+### Live race measurement on the Deck and a phone
+
+A scratch benchmark scene (not in the repository) ran a rendered eight-car race on each circuit, with one seat on autopilot and touch controls on for Android. It warmed up for 4 s and then recorded 20 s of frame intervals at the default display and VSync settings. On the Steam Deck it ran full screen at 1280×800 in the foreground of the Steam session, with a 640×400 viewport and GL Compatibility on Mesa radeonsi. On the Huawei Mate XT it ran in the foreground with a 797×360 viewport on a 2232×1008 display, using OpenGL ES 3.2 Compatibility on the Maleoon 910.
+
+| Device | Build | Circuit | Mean | p50 | p95 | p99 | FPS |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Steam Deck | `2ac1113` | Greenfield Ring | 11.11 ms | 11.06 ms | 14.83 ms | 15.45 ms | 90.0 |
+| Steam Deck | `2ac1113` | Fae Woods | 11.24 ms | 11.12 ms | 15.60 ms | 17.02 ms | 89.0 |
+| Steam Deck | `2ac1113` | Pretzel Flyover | 11.11 ms | 11.10 ms | 14.02 ms | 14.31 ms | 90.0 |
+| Mate XT | `12e8676` | Greenfield Ring | 15.44 ms | 16.21 ms | 18.98 ms | 21.00 ms | 64.8 |
+| Mate XT | `12e8676` | Fae Woods | 16.71 ms | 16.69 ms | 18.94 ms | 20.13 ms | 59.8 |
+| Mate XT | `12e8676` | Pretzel Flyover | 16.71 ms | 16.71 ms | 19.14 ms | 20.25 ms | 59.9 |
+
+The Deck holds its 90 Hz refresh on all three circuits. An earlier Deck run on `12e8676` matched these figures within 0.5 ms at every percentile. The phone holds about 60 fps, with p99 intervals of 20 to 21 ms. The phone was not available to repeat the run on `2ac1113`. These runs cover only the full pack with effects on.
+
 ## Correctness and interaction
 
 ### Record close finishes in crossing order
@@ -75,7 +90,7 @@ In `src/ui/garage.gd`, tapping the car details or the space outside the 108-car 
 
 ### Measure transition stalls and live frame pacing
 
-The title starts a full `Race` under a SubViewport, and every race synchronously builds terrain, patches, props, elevation and life in `Track.build()`. Existing headless unit timings for combinations of track builds reach several seconds in this run. Those timings include assertions and concurrent machine load. Repeat the initial measurements above with fresh-process and warm-run timings per track, separately measuring JSON/curve and wall building, terrain/scenery building, first rendered frame and first responsive menu frame. Then sample render/physics frame times (median, p95, p99) during a full eight-car pack and a spread pack, with and without scenery life and particles, on the Mac and Deck or a phone. Use Greenfield, Pretzel Flyover and a dense themed track. Preserve race replay results when changing visuals. Compare measured savings with the proposed 16.7 ms budget for 60 fps.
+The title starts a full `Race` under a SubViewport, and every race synchronously builds terrain, patches, props, elevation and life in `Track.build()`. Existing headless unit timings for combinations of track builds reach several seconds in this run. Those timings include assertions and concurrent machine load. Repeat the initial measurements above with fresh-process and warm-run timings per track, separately measuring JSON/curve and wall building, terrain/scenery building, first rendered frame and first responsive menu frame. Then sample render/physics frame times (median, p95, p99) during a full eight-car pack and a spread pack, with and without scenery life and particles, on the Mac and Deck or a phone. The device runs above cover the full pack with effects on. The spread pack and the runs without life and particles remain. Use Greenfield, Pretzel Flyover and a dense themed track. Preserve race replay results when changing visuals. Compare measured savings with the proposed 16.7 ms budget for 60 fps.
 
 ### Design the menus around the paddock
 
