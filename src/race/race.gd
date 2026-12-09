@@ -12,6 +12,7 @@ const OFFSCREEN_LIMIT := 3.0
 const CATCH_UP_GAP := 46.0      ## a laggard comes back this far behind a car on screen
 const TAKEDOWN_BOOST := 1.15
 const TAKEDOWN_WINDOW := 3.0    ## credit a follow-up crash only shortly after the attack
+const MAYHEM_REFILL := 4.0
 
 var track: Track
 var world: Node2D
@@ -30,6 +31,7 @@ var state := "countdown"         ## countdown, racing, done
 var clock := -COUNTDOWN
 var frame := 0
 var laps := 4
+var quick_rules := Game.QuickRules.CLASSIC
 var finish_order: Array[Car] = []
 var end_timer := -1.0
 var headless := false            ## tests: no camera, HUD or scene change
@@ -65,7 +67,11 @@ func setup(track_id: String, order: Array[Driver], lap_count: int) -> void:
 	track.set_start_lights(1)
 	world.add_child(track)
 	pickups = preload("res://src/race/pickups.gd").new()
-	pickups.setup(track)
+	quick_rules = Game.quick_rules if Game.quick else Game.QuickRules.CLASSIC
+	match quick_rules:
+		Game.QuickRules.STOCK: pickups.setup(track, ["boost"])
+		Game.QuickRules.MAYHEM: pickups.setup(track, pickups.ITEMS, MAYHEM_REFILL)
+		_: pickups.setup(track)
 	pickups.collected.connect(_on_pickup)
 	world.add_child(pickups)
 	_weapon_layer = Node2D.new()

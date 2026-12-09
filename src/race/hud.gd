@@ -196,6 +196,9 @@ func _on_draw() -> void:
 	# Countdown and finish.
 	if race.state == "countdown":
 		var n := ceili(-race.clock)
+		if race.quick_rules != Game.QuickRules.CLASSIC:
+			var rules: String = Game.QuickRules.keys()[race.quick_rules]
+			UI.text(ci, Vector2(0, size.y / 2.0 - 76), rules, UI.S, UI.INK, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 		var lamp_pos := Vector2(size.x * 0.5 - 31.0, size.y * 0.5 - 67.0).floor()
 		ci.draw_rect(Rect2(lamp_pos, Vector2(62, 45)), UI.BG)
 		for i in 3:

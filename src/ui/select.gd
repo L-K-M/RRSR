@@ -1,10 +1,18 @@
 extends Screen
-## Cup selection, or paged circuit selection for a quick race.
+## Cup selection, or paged circuit and rules selection for a quick race.
+
+const RULE_NAMES := ["CLASSIC", "STOCK", "MAYHEM"]
+const RULE_DESCRIPTIONS := [
+	"STANDARD COMBAT AND SUPPLIES",
+	"NO WEAPONS. TURBO SUPPLIES.",
+	"MORE AMMO, RAM PLATES, FASTER REFILLS",
+]
 
 var sel := 0
 const PAGE_SIZE := 8
 var _tracks := Catalog.all_tracks()
 var _track_names := {}
+var _rules_row := Rect2()
 
 
 func _labels() -> Array:
@@ -23,6 +31,11 @@ func _input_screen() -> void:
 	var items := _labels()
 	var r := nav(items.size(), sel)
 	sel = r[0]
+	if Game.quick:
+		if Devices.any_just_pressed("left") != "":
+			_select_rules(Game.quick_rules - 1)
+		elif Devices.any_just_pressed("right") != "":
+			_select_rules(Game.quick_rules + 1)
 	var tap := take_tap()
 	if tap >= 0:
 		if Game.quick:
@@ -42,22 +55,36 @@ func _input_screen() -> void:
 		Game.goto("ui/join")
 	elif r[1] == "accept":
 		if Game.quick:
-			Game.start_quick(_tracks[sel])
+			Game.start_quick(_tracks[sel], Game.quick_rules)
 		else:
 			Game.start_season(sel)
 		Game.goto("ui/cars")
 
 
 func _draw_screen(size: Vector2) -> void:
-	title("CHOOSE A CIRCUIT" if Game.quick else "CHOOSE A CUP")
 	if Game.quick:
+		title("CHOOSE A CIRCUIT", 22)
+		_rules_row = Rect2((size.x - 420.0) / 2.0, 38, 420, 28)
+		var width := _rules_row.size.x / RULE_NAMES.size()
+		for i in RULE_NAMES.size():
+			var tab := Rect2(_rules_row.position + Vector2(i * width, 0), Vector2(width - 2, _rules_row.size.y))
+			var selected := i == Game.quick_rules
+			draw_rect(tab, UI.GOLD if selected else UI.PANEL)
+			var label: String = RULE_NAMES[i]
+			if selected:
+				label = "<  %s  >" % label
+				draw_string(UI.font(), tab.position + Vector2(0, 18), label, HORIZONTAL_ALIGNMENT_CENTER, tab.size.x, UI.S, UI.BG)
+			else:
+				UI.text(self, tab.position + Vector2(0, 18), label, UI.S, UI.INK, HORIZONTAL_ALIGNMENT_CENTER, tab.size.x)
+		centre(RULE_DESCRIPTIONS[Game.quick_rules], 82, UI.INK)
 		var start := int(sel / PAGE_SIZE) * PAGE_SIZE
 		var items := _labels().slice(start, mini(start + PAGE_SIZE, _tracks.size()))
 		items.append("< PREVIOUS PAGE")
 		items.append("NEXT PAGE >")
-		_rows = menu(items, sel - start, 65.0, 420.0)
-		centre("CIRCUITS %d-%d OF %d" % [start + 1, mini(start + PAGE_SIZE, _tracks.size()), _tracks.size()], 258, UI.DIM)
+		_rows = menu(items, sel - start, 94.0, 420.0)
+		centre("CIRCUITS %d-%d OF %d" % [start + 1, mini(start + PAGE_SIZE, _tracks.size()), _tracks.size()], 279, UI.DIM)
 	else:
+		title("CHOOSE A CUP")
 		_rows = menu(_labels(), sel, 90.0, 420.0)
 	if not Game.quick:
 		var s: Dictionary = Catalog.SERIES[sel]
@@ -68,3 +95,20 @@ func _draw_screen(size: Vector2) -> void:
 		centre(" > ".join(names.slice(2, 4)), 242, UI.INK)
 	var laps: int = int(Game.settings.laps)
 	centre("%d PLAYER%s  -  %d CARS  -  %d LAP%s" % [Game.humans.size(), "" if Game.humans.size() == 1 else "S", maxi(int(Game.settings.cars), Game.humans.size() + 1), laps, "" if laps == 1 else "S"], size.y - 24, UI.DIM)
+
+
+## The rules row has its own hit area so circuit and page tap indexes stay unchanged.
+func _on_tap(pos: Vector2) -> void:
+	if not Game.quick or not _rules_row.has_point(pos):
+		return
+	var fraction := (pos.x - _rules_row.position.x) / _rules_row.size.x
+	_select_rules(floori(fraction * RULE_NAMES.size()))
+	accept_event()
+
+
+func _select_rules(index: int) -> void:
+	var rules := posmod(index, RULE_NAMES.size()) as Game.QuickRules
+	if Game.quick_rules == rules:
+		return
+	Game.quick_rules = rules
+	Sfx.play("move", -6.0)
