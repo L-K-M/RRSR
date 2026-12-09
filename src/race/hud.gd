@@ -1,6 +1,8 @@
 extends CanvasLayer
-## Race HUD: countdown, a panel per human (place, lap, damage, ammo), arrows to players off screen,
-## short messages, the pause menu.
+## Race HUD: countdown, a panel per human (place, lap, damage, lap time, ammo), arrows to players off
+## screen, short messages, the pause menu.
+
+const PANEL := Vector2(144.0, 63.0)   ## a player's panel, and the step between stacked panels
 
 signal pause_entered
 
@@ -10,6 +12,10 @@ var _messages: Array[Dictionary] = []
 var _paused := false
 var _pause_index := 0
 var _pause_device := ""
+var _best_seen := {}   ## car instance id -> the best lap already seen, for the new-best flash
+var _best_flash := {}  ## car instance id -> seconds the best-lap flash still shows
+var _finish_banner := ""
+var _finish_time := 0.0
 const PAUSE_ITEMS := ["RESUME", "RESTART RACE", "QUIT TO TITLE"]
 
 
@@ -29,12 +35,35 @@ func message(s: String, c: Color) -> void:
 		_messages.pop_front()
 
 
+func player_finished(car: Car) -> void:
+	_finish_banner = "%s FINISHED" % car.driver.label()
+	_finish_time = 1.5
+
+
 func _process(dt: float) -> void:
+	_finish_time = maxf(0.0, _finish_time - dt)
 	for m in _messages:
 		m.t -= dt
 	_messages = _messages.filter(func(m): return m.t > 0.0)
+	for id in _best_flash:
+		_best_flash[id] = maxf(0.0, _best_flash[id] - dt)
+	_track_best_laps()
 	_pause_input()
 	_draw_node.queue_redraw()
+
+
+## A driver's first lap or a faster one is a personal best: flash their time and, for a human,
+## say so. The stored best updates either way, so only a real improvement flashes.
+func _track_best_laps() -> void:
+	for car in race.humans:
+		var id := car.get_instance_id()
+		var prev := float(_best_seen.get(id, 0.0))
+		if not Car.is_new_best(prev, car.best_lap):
+			continue
+		if prev > 0.0:
+			_best_flash[id] = 2.0
+			message("%s BEST LAP %s" % [car.driver.label(), UI.time(car.best_lap)], car.driver.color)
+		_best_seen[id] = car.best_lap
 
 
 func _pause_input() -> void:
@@ -158,6 +187,9 @@ func _on_draw() -> void:
 		var tagline: String = race.track.data.get("tagline", "")
 		if not tagline.is_empty():
 			UI.text(ci, Vector2(0, size.y / 2.0 + 22), tagline.to_upper(), UI.S, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	elif _finish_time > 0.0:
+		var ink := Color(UI.GOLD, clampf(_finish_time * 3.0, 0.0, 1.0))
+		UI.text(ci, Vector2(0, size.y / 2.0 - 30), _finish_banner, UI.M, ink, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	elif race.clock < 1.0:
 		UI.text(ci, Vector2(0, size.y / 2.0 - 30), "GO!", UI.L, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	var y := size.y / 2.0 + 40
@@ -184,17 +216,17 @@ func _panel_position(slot: int, size: Vector2) -> Vector2:
 	var rank := slot / 2
 	var top := rank % 2 == 0
 	var extra := rank / 2 == 1
-	var x := 4.0 + side * (size.x - 128.0)
-	var y := 4.0 if top else size.y - 44.0
+	var x := 4.0 if side == 0 else size.x - PANEL.x - 4.0
+	var y := 4.0 if top else size.y - PANEL.y - 4.0
 	if extra:
-		y += 44.0 if top else -44.0
+		y += (PANEL.y + 4.0) if top else -(PANEL.y + 4.0)
 	return Vector2(x, y)
 
 
 func _panel(ci: Control, at: Vector2, car: Car) -> void:
 	var d := car.driver
-	ci.draw_rect(Rect2(at, Vector2(120, 40)), UI.PANEL)
-	ci.draw_rect(Rect2(at, Vector2(3, 40)), d.color)
+	ci.draw_rect(Rect2(at, PANEL), UI.PANEL)
+	ci.draw_rect(Rect2(at, Vector2(3, PANEL.y)), d.color)
 	var place := UI.ordinal(car.place)
 	# Gold for the podium: the places that win cars. Nobody is eliminated mid-cup, so the
 	# lower places are plain ink, not the red an elimination would imply.
@@ -202,16 +234,30 @@ func _panel(ci: Control, at: Vector2, car: Car) -> void:
 	var lap_text := "FINISHED" if car.finished else "LAP %d/%d" % [mini(car.lap + 1, race.laps), race.laps]
 	UI.text(ci, at + Vector2(52, 10), lap_text, UI.S, UI.INK)
 	# Damage bar
-	ci.draw_rect(Rect2(at + Vector2(52, 14), Vector2(64, 5)), Color(0.15, 0.15, 0.2))
+	ci.draw_rect(Rect2(at + Vector2(52, 15), Vector2(84, 5)), Color(0.15, 0.15, 0.2))
 	var dmg := car.damage / 100.0
-	ci.draw_rect(Rect2(at + Vector2(52, 14), Vector2(64 * dmg, 5)), Color.GREEN.lerp(Color.RED, dmg))
+	ci.draw_rect(Rect2(at + Vector2(52, 15), Vector2(84 * dmg, 5)), Color.GREEN.lerp(Color.RED, dmg))
+	# The current lap time, flashing gold when it is a new personal best, and the best so far.
+	var flash := float(_best_flash.get(car.get_instance_id(), 0.0))
+	if not car.finished:
+		UI.text(ci, at + Vector2(7, 30), _lap_time(car), UI.S, UI.INK)
+	UI.text(ci, at + Vector2(7, 43), "LAST %s" % UI.time(car.last_lap), UI.S, UI.DIM)
 	if car.wreck_timer > 0.0:
-		UI.text(ci, at + Vector2(52, 19), "WRECKED", UI.S, UI.BAD)
+		UI.text(ci, at + Vector2(55, 30), "WRECKED", UI.S, UI.BAD, HORIZONTAL_ALIGNMENT_RIGHT, 81)
+	else:
+		UI.text(ci, at + Vector2(55, 30), "BEST %s" % UI.time(car.best_lap), UI.S, UI.GOLD if flash > 0.0 else UI.DIM, HORIZONTAL_ALIGNMENT_RIGHT, 81)
 	var a: Dictionary = d.ammo
 	var x := at.x + 7
 	for k in ["rocket", "mine", "homing", "oil", "boost"]:
 		if a[k] <= 0 and k != "rocket" and k != "mine":
 			continue
-		ci.draw_texture_rect(Art.tex("icon_" + k), Rect2(x, at.y + 25, 10, 10), false, Color(1, 1, 1, 1.0 if a[k] > 0 else 0.35))
-		UI.text(ci, Vector2(x + 11, at.y + 34), str(a[k]), UI.S, UI.INK if a[k] > 0 else UI.DIM)
+		ci.draw_texture_rect(Art.tex("icon_" + k), Rect2(x, at.y + 48, 10, 10), false, Color(1, 1, 1, 1.0 if a[k] > 0 else 0.35))
+		UI.text(ci, Vector2(x + 11, at.y + 57), str(a[k]), UI.S, UI.INK if a[k] > 0 else UI.DIM)
 		x += 22
+
+
+## The current lap timer shows a dash before the start and until an interrupted lap is complete.
+func _lap_time(car: Car) -> String:
+	if race.clock < 0.0 or not car.lap_timed:
+		return UI.time(0.0)
+	return UI.time(race.clock - car.lap_start)

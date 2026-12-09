@@ -582,6 +582,33 @@ func test_catch_up_does_not_time_laps() -> void:
 	_drop(r)
 
 
+## The HUD shows each player's last lap time: it is recorded on a fully driven lap only.
+func test_last_lap_time_is_recorded() -> void:
+	var r := _race("greenfield")
+	var L := r.track.length
+	r.state = "racing"
+	var car: Car = r.cars[0]
+	check(car.last_lap == 0.0, "last_lap set before the first lap")
+	r.clock = 30.0
+	car.lap_start = 30.0
+	car.race_distance = L + 1.0
+	r.clock = 52.5
+	r._laps_and_places()
+	check(car.lap == 1, "lap not counted")
+	check(is_equal_approx(car.last_lap, 22.5), "last lap %.2f, not 22.50" % car.last_lap)
+	check(is_equal_approx(car.best_lap, 22.5), "the first driven lap is the best lap")
+	# A catch-up skip counts the lap but records no time for it.
+	car.race_distance = L * 1.995 + 46.0
+	var lag: Car = r.cars[1]
+	lag.place_at(r.track.point_at(L * 0.995 + 46.0), 0.0)
+	lag.race_distance = L * 1.995 + 46.0
+	lag.respawn_behind(car, Race.CATCH_UP_GAP)
+	r._laps_and_places()
+	check(lag.lap == 1, "skipped lap not counted (lap %d)" % lag.lap)
+	check(lag.last_lap == 0.0, "a catch-up set a last lap (%.2f)" % lag.last_lap)
+	_drop(r)
+
+
 ## The catch-up never moves a car backwards (a kept car can be behind a dropped one).
 func test_catch_up_never_backwards() -> void:
 	var r := _race("greenfield")
@@ -3793,3 +3820,22 @@ func test_effects_option_turns_effects_off() -> void:
 	check(not r.track.life.active, "scenery life stayed active")
 	_drop(r)
 	Game.settings.effects = true
+
+
+# --- Lap timing -----------------------------------------------------------------
+
+## The lap-time formatter: two decimals, and a dash before any lap is set.
+func test_lap_time_format() -> void:
+	check(UI.time(0.0) == "--.--", "no lap time should read as --.--, got %s" % UI.time(0.0))
+	check(UI.time(23.456) == "23.46", "23.456 should read as 23.46, got %s" % UI.time(23.456))
+	check(UI.time(9.5) == "9.50", "9.5 should read as 9.50, got %s" % UI.time(9.5))
+
+
+## A new best is the first lap or a faster one, never a slower one or a cleared one.
+func test_new_best_lap_detection() -> void:
+	check(not Car.is_new_best(0.0, 0.0), "no lap is not a new best")
+	check(Car.is_new_best(0.0, 22.1), "the first lap is a new best")
+	check(Car.is_new_best(22.1, 21.9), "a faster lap is a new best")
+	check(not Car.is_new_best(22.1, 22.1), "an equal lap is not a new best")
+	check(not Car.is_new_best(22.1, 23.0), "a slower lap is not a new best")
+	check(not Car.is_new_best(22.1, 0.0), "a cleared lap is not a new best")
