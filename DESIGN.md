@@ -145,7 +145,7 @@ Some circuits add crosswinds or longer low-gravity jumps.
   runs into one sinks into it a little. Such dressing reuses each surface's own texture and tint, so the palettes
   and the pixel size stay as they are. The road shows the races run on it: asphalt is mended in darker patches,
   sealed with tar, where it breaks up in the braking zones and through the apexes of the sharpest bends, and
-  cracks where it is oldest; concrete cracks too; rubber worn off the tyres lies off the line on the outside of
+  cracks where it is oldest; concrete shows cracked, chipped and stained slabs; rubber worn off the tyres lies off the line on the outside of
   the bends, and oil under the grid and where cars brake hardest. A dirt road holds puddles in its wheel tracks
   and a snow road ice, with stones pushed to their edges, and where cars have run wide out of a sharp bend their
   ruts cross the verge into the runoff and come back, with turf torn up on grass.

@@ -136,10 +136,11 @@ func _land(track: Track) -> PackedFloat32Array:
 	reach.resize(n)
 	reach.fill(-INF)
 	var samples := track.centre.size()
+	var wall_width := track.wall_width()
 	for i in samples:
 		var o := float(i) / samples * track.length
 		for side: float in [-1.0, 1.0]:
-			var wall := track.point_at(o) + track.right_at(o) * side * (track.edge_reach(o, side) + Track.WALL_WIDTH)
+			var wall := track.point_at(o) + track.right_at(o) * side * (track.edge_reach(o, side) + wall_width)
 			var k := clampi(roundi((wall.dot(across) - _from) / STEP), 0, n - 1)
 			reach[k] = maxf(reach[k], wall.dot(towards))
 	# A railway runs right across the map, so the shore keeps beyond it wherever it passes. One that runs into the
