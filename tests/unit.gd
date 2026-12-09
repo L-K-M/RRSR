@@ -320,6 +320,73 @@ func test_saved_setting_bounds() -> void:
 	Game.settings = keep
 
 
+func test_volume_and_fullscreen_settings_round_trip() -> void:
+	var keep := Game.settings.duplicate()
+	var path := "user://unit_settings2.cfg"
+	var cfg := ConfigFile.new()
+	cfg.set_value("settings", "sfx", 0.5)
+	cfg.set_value("settings", "music", 0.2)
+	cfg.set_value("settings", "fullscreen", true)
+	cfg.set_value("settings", "rumble", "yes")   # wrong type: ignored
+	cfg.save(path)
+	Game._load_settings(path)
+	check(Game.settings.sfx == 0.5, "sfx volume not loaded")
+	check(Game.settings.music == 0.2, "music volume not loaded")
+	check(Game.settings.fullscreen == true, "fullscreen not loaded")
+	check(Game.settings.rumble == keep.rumble, "wrong-typed rumble overwritten")
+	# Saving writes every key back, so the options screen keeps them across restarts.
+	Game.save_settings(path)
+	var again := ConfigFile.new()
+	check(again.load(path) == OK, "settings file not written")
+	check(again.get_value("settings", "fullscreen", false) == true, "fullscreen not saved")
+	check(absf(again.get_value("settings", "music", 0.0) - 0.2) < 0.001, "music not saved")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	Game.settings = keep
+
+
+func test_options_focusing_back_keeps_screen_open() -> void:
+	var screen: Screen = preload("res://src/ui/options.gd").new()
+	add_child(screen)
+	var current := get_tree().current_scene
+	Devices.inject("kb_a", "up")
+	Devices._process(0.0)
+	screen._input_screen()
+	check(screen.sel == screen._ids().size() - 1, "Up did not focus Back")
+	check(get_tree().current_scene == current, "focusing Back navigated away")
+	Devices._injected.erase("kb_a")
+	Devices._process(0.0)
+	screen.free()
+
+
+func test_sound_buses_apply_settings_to_active_players() -> void:
+	var keep := Game.settings.duplicate()
+	var owner := Node.new()
+	add_child(owner)
+	Sfx.engine_start(owner)
+	Game.settings.sfx = 0.0
+	Game.settings.music = 0.4
+	Sfx.apply_volumes()
+	var effects := AudioServer.get_bus_index(Sfx.EFFECTS_BUS)
+	var music := AudioServer.get_bus_index(Sfx.MUSIC_BUS)
+	check(effects >= 0 and music >= 0, "missing sound buses")
+	if effects >= 0 and music >= 0:
+		check(AudioServer.is_bus_mute(effects), "zero did not mute sound effects")
+		check(not AudioServer.is_bus_mute(music), "muting sound effects muted music")
+		check(is_equal_approx(AudioServer.get_bus_volume_db(music), linear_to_db(0.4)), "music volume was not updated")
+	check(Sfx._music.bus == Sfx.MUSIC_BUS, "music player is on the wrong bus")
+	check(Sfx._pool[0].bus == Sfx.EFFECTS_BUS, "sound player is on the wrong bus")
+	check(Sfx._engines.has(owner) and Sfx._engines[owner].bus == Sfx.EFFECTS_BUS, "engine player is on the wrong bus")
+	Game.settings.sfx = 0.5
+	Sfx.apply_volumes()
+	if effects >= 0:
+		check(not AudioServer.is_bus_mute(effects), "raising the volume did not unmute sound effects")
+		check(is_equal_approx(AudioServer.get_bus_volume_db(effects), linear_to_db(0.5)), "active engine bus volume was not updated")
+	Sfx.engines_stop()
+	owner.free()
+	Game.settings = keep
+	Sfx.apply_volumes()
+
+
 func test_eight_humans_join_and_ninth_is_refused() -> void:
 	check(Game.MAX_HUMANS == 8, "maximum is %d, not 8" % Game.MAX_HUMANS)
 	for i in 8:

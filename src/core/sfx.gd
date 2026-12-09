@@ -4,6 +4,8 @@ extends Node
 const NAMES := ["engine", "skid", "rocket", "boom", "wreck", "mine", "bump", "beep", "go", "move", "select",
 	"buy", "error", "splash", "boost", "fanfare"]
 const POOL := 10
+const MUSIC_BUS := &"Music"
+const EFFECTS_BUS := &"Effects"
 const QUIT_WAIT_USEC := 500_000   ## about the longest the game waits for the audio thread at exit
 const MIX_STEP_FRAMES := 512      ## the audio server mixes in steps of this many frames (its buffer_size)
 
@@ -22,12 +24,26 @@ func _ready() -> void:
 		var p := "res://assets/sfx/%s.wav" % n
 		if ResourceLoader.exists(p):
 			_streams[n] = load(p)
+	apply_volumes()
 	for i in POOL:
 		var a := AudioStreamPlayer.new()
+		a.bus = EFFECTS_BUS
 		add_child(a)
 		_pool.append(a)
 	_music = AudioStreamPlayer.new()
+	_music.bus = MUSIC_BUS
 	add_child(_music)
+
+
+func apply_volumes() -> void:
+	_set_bus_volume(MUSIC_BUS, float(Game.settings.music))
+	_set_bus_volume(EFFECTS_BUS, float(Game.settings.sfx))
+
+
+func _set_bus_volume(bus: StringName, volume: float) -> void:
+	var index := AudioServer.get_bus_index(bus)
+	AudioServer.set_bus_mute(index, volume <= 0.0)
+	AudioServer.set_bus_volume_db(index, linear_to_db(clampf(volume, 0.001, 1.0)))
 
 
 ## On quitting: stop every sound, then wait until the audio thread has mixed again. Godot's audio server lets go
@@ -72,7 +88,7 @@ func music(name: String) -> void:
 	st.loop = true
 	_music_name = name
 	_music.stream = st
-	_music.volume_db = -6.0 + linear_to_db(maxf(float(Game.settings.music), 0.001))
+	_music.volume_db = -6.0
 	_music.play()
 
 
@@ -86,7 +102,7 @@ func play(name: String, volume_db := 0.0, pitch := 1.0, min_gap := 0.05) -> void
 	var a := _pool[_next]
 	_next = (_next + 1) % POOL
 	a.stream = _streams[name]
-	a.volume_db = volume_db + linear_to_db(maxf(float(Game.settings.sfx), 0.001))
+	a.volume_db = volume_db
 	a.pitch_scale = pitch
 	a.play()
 
@@ -102,8 +118,9 @@ func engine_start(car: Node) -> void:
 	if not _streams.has("engine") or _engines.has(car):
 		return
 	var a := AudioStreamPlayer.new()
+	a.bus = EFFECTS_BUS
 	a.stream = _streams.engine
-	a.volume_db = -14.0 + linear_to_db(maxf(float(Game.settings.sfx), 0.001))
+	a.volume_db = -14.0
 	add_child(a)
 	a.play()
 	_engines[car] = a
