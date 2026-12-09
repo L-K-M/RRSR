@@ -80,7 +80,7 @@ func _choose(i: int) -> void:
 		0:
 			if _lost_controller() == "":
 				_resume()
-		1: Game.goto("race/race")
+		1: race.restart()
 		2: Game.goto("ui/title")
 
 
