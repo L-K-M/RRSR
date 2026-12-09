@@ -209,6 +209,10 @@ may waive review; report that waiver rather than claiming review passed.
 
 ## Ending a task
 
+- Before reporting a task complete, try to install the latest build on every
+  available target platform. Use the platform's existing installer or deployment
+  workflow, verify each installation where possible, and report what installed,
+  what is queued, and what was blocked.
 - A task ends with its changes merged to main — not with code written,
   and not with a PR merely opened. An open PR is work in progress:
   monitor CI on the latest commit, address review findings per the
