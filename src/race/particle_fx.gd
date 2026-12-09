@@ -3,7 +3,7 @@ extends Node2D
 ## All race particles in one batched canvas item. Cosmetic only: its seeded RNG and particles never feed
 ## back into the race simulation.
 
-enum Kind { PUFF, BOOM, DEBRIS }
+enum Kind { PUFF, BOOM, DEBRIS, DROPLET, STAIN }
 
 const MAX_PARTICLES := 800
 const ALPHA_STEPS := 8.0
@@ -23,6 +23,8 @@ const CONCRETE_DUST := Color("a9a49a")
 const SMOKE := Color(0.16, 0.15, 0.15, 0.72)
 const DEBRIS_DARK := Color(0.09, 0.085, 0.08, 0.95)
 const DEBRIS_HOT := Color(0.95, 0.42, 0.12, 0.95)
+const BLOOD := Color(0.62, 0.025, 0.045, 0.92)
+const BLOOD_DARK := Color(0.32, 0.01, 0.02, 0.9)
 
 class Particle:
 	var kind := 0
@@ -191,7 +193,8 @@ func explosion(pos: Vector2) -> void:
 
 
 ## Wrecking a car throws debris first, then leaves a dark smoke cloud hanging over the wreck.
-func wreck(pos: Vector2, velocity: Vector2) -> void:
+## Combat adds a brief directional spray of blood and hot metal without changing ordinary wreck effects.
+func wreck(pos: Vector2, velocity: Vector2, combat := false) -> void:
 	spawn(Kind.BOOM, pos, Vector2.ZERO, 0.55, 28.0, 78.0, Color.WHITE, 0.0)
 	for i in 18:
 		var dir := Vector2.RIGHT.rotated(rng.randf() * TAU)
@@ -203,6 +206,42 @@ func wreck(pos: Vector2, velocity: Vector2) -> void:
 		var vel := velocity * 0.12 + dir * rng.randf_range(12.0, 48.0)
 		var size0 := rng.randf_range(8.0, 14.0)
 		spawn(Kind.PUFF, pos + dir * rng.randf_range(1.0, 10.0), vel, rng.randf_range(1.8, 3.0), size0, size0 * rng.randf_range(2.4, 3.6), SMOKE, rng.randf_range(0.9, 1.5))
+	if combat:
+		_wreck_blood(pos, velocity)
+
+
+## A short, chunky spray thrown along the wreck's travel, with a little sideways scatter.
+func _wreck_blood(pos: Vector2, velocity: Vector2) -> void:
+	var forward := velocity.normalized() if velocity.length_squared() > 1.0 else Vector2.RIGHT.rotated(rng.randf() * TAU)
+	var side := forward.orthogonal()
+	for i in 24:
+		var scatter := rng.randf_range(-0.65, 0.65)
+		var dir := (forward * rng.randf_range(0.45, 1.0) + side * scatter).normalized()
+		var speed := velocity.length() * rng.randf_range(0.18, 0.42) + rng.randf_range(70.0, 210.0)
+		var color := BLOOD if i % 4 != 0 else BLOOD_DARK
+		var size := roundf(rng.randf_range(2.0, 4.0))
+		spawn(Kind.DROPLET, pos + dir * rng.randf_range(1.0, 8.0), dir * speed, rng.randf_range(0.28, 0.75), size, size, color, rng.randf_range(2.0, 3.4))
+	for i in 6:
+		var dir := (forward * rng.randf_range(0.2, 1.0) + side * rng.randf_range(-0.9, 0.9)).normalized()
+		var speed := velocity.length() * rng.randf_range(0.12, 0.3) + rng.randf_range(55.0, 145.0)
+		var size := roundf(rng.randf_range(2.0, 4.0))
+		spawn(Kind.DEBRIS, pos, dir * speed, rng.randf_range(0.35, 0.8), size, 1.0, DEBRIS_HOT if i < 3 else DEBRIS_DARK, 2.4)
+
+
+## A stepped pixel splat for the ground layer. It stays put and fades over a few seconds.
+func wreck_stain(pos: Vector2, velocity: Vector2) -> void:
+	var forward := velocity.normalized() if velocity.length_squared() > 1.0 else Vector2.RIGHT.rotated(rng.randf() * TAU)
+	var side := forward.orthogonal()
+	var size := roundf(rng.randf_range(18.0, 28.0))
+	var color := BLOOD_DARK if rng.randf() < 0.45 else BLOOD
+	color.a = rng.randf_range(0.7, 0.88)
+	spawn(Kind.STAIN, pos, Vector2.ZERO, rng.randf_range(2.8, 4.2), size, size, color, 0.0)
+	for i in 7:
+		var offset := forward * rng.randf_range(-size, size) + side * rng.randf_range(-size * 0.7, size * 0.7)
+		var speck_size := roundf(rng.randf_range(2.0, 5.0))
+		var speck_color := BLOOD if i % 3 != 0 else BLOOD_DARK
+		speck_color.a = color.a * rng.randf_range(0.65, 1.0)
+		spawn(Kind.STAIN, pos + offset, Vector2.ZERO, rng.randf_range(2.2, 3.8), speck_size, speck_size, speck_color, 0.0)
 
 
 func _draw() -> void:
@@ -221,6 +260,20 @@ func _draw() -> void:
 		if p.kind == Kind.DEBRIS:
 			draw_set_transform(pos, p.rotation, Vector2.ONE)
 			draw_rect(Rect2(Vector2(-size_now, -size_now) * 0.5, Vector2(size_now, size_now)), color)
+			continue
+		if p.kind == Kind.DROPLET:
+			draw_set_transform(Vector2.ZERO)
+			var half := Vector2(size_now, maxf(1.0, roundf(size_now * 0.5))) * 0.5
+			draw_rect(Rect2((pos - half).round(), half * 2.0), color)
+			continue
+		if p.kind == Kind.STAIN:
+			draw_set_transform(Vector2.ZERO)
+			var half := size_now * 0.5
+			var splat := Rect2((pos - Vector2(half, half * 0.65)).round(), Vector2(size_now, roundf(size_now * 0.65)))
+			draw_rect(splat, color)
+			var lobe := maxf(1.0, roundf(size_now * 0.3))
+			draw_rect(Rect2((pos - Vector2(half * 1.2, half * 0.15)).round(), Vector2(lobe, lobe)), color)
+			draw_rect(Rect2((pos + Vector2(half * 0.55, -half * 0.8)).round(), Vector2(lobe, lobe)), color)
 			continue
 		var tex := boom if p.kind == Kind.BOOM else puff
 		var tex_size := Vector2(tex.get_size())

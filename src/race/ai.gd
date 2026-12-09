@@ -36,8 +36,8 @@ func think(car: Car, cars: Array, dt: float) -> void:
 	var tan_now := t.tangent_at(car.offset + 20.0)
 	var bend := bend_ahead(t, car.offset, spd)
 	var want := line(lane, bend) + swerve
-	if car.driver.ammo.rocket + car.driver.ammo.homing <= 1:
-		want = car.race.pickups.resupply_lane(car.offset, t.length, look + 85.0, want)
+	if car.level == 0 and car.alternate_route == null and car.driver.ammo.rocket + car.driver.ammo.homing <= 1:
+		want = car.race.pickups.resupply_lane(car.offset, t.length, look + 85.0, want, car.driver.ammo)
 	# Boost pad ahead: bolder drivers take its line.
 	if car.driver.aggression > 0.5:
 		var pad := t.pad_ahead(car.offset, look + 160.0, car.level)

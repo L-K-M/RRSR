@@ -1,0 +1,90 @@
+{
+ "id": "wrecking_yard",
+ "name": "Wrecking Yard",
+ "tagline": "Half-road gate. Dirt shortcut.",
+ "theme": "wrecking_yard",
+ "ground": "dirt",
+ "road": "asphalt",
+ "verge_surface": "dirt",
+ "wall": "tyrewall",
+ "width": 92,
+ "verge": 24,
+ "points": [
+  [650, 1050],
+  [1100, 1040],
+  [1550, 1050],
+  [1850, 980],
+  [2010, 780],
+  [1980, 550],
+  [1780, 390],
+  [1480, 340],
+  [1180, 355],
+  [900, 420],
+  [650, 520],
+  [500, 680],
+  [460, 880],
+  [560, 1010]
+ ],
+ "supply_lines": [
+  {"at": 0.060, "lanes": [-0.52, 0.48]},
+  {"at": 0.220, "lanes": [-0.58, 0.05, 0.57]},
+  {"at": 0.460, "lanes": [-0.50, 0.52]},
+  {"at": 0.800, "lanes": [-0.54, 0.18]},
+  {"at": 0.940, "lanes": [-0.50, 0.43]}
+ ],
+ "width_profile": [
+  [0, 1],
+  [0.04, 1.24],
+  [0.20, 1.24],
+  [0.28, 0.98],
+  [0.36, 0.90],
+  [0.47, 1.10],
+  [0.58, 0.96],
+  [0.70, 0.82],
+  [0.80, 1.04],
+  [0.88, 0.76],
+  [0.95, 0.70],
+  [0.98, 0.88],
+  [1, 1]
+ ],
+ "routes": [
+  {"from": 0.800, "to": 0.970, "width": 42, "surface": "dirt"}
+ ],
+ "features": [
+  {"type": "gate", "at": 0.130, "open": 4.0, "closed": 1.8, "phase": 1.25, "side": "right"},
+  {"type": "boost", "at": 0.165, "lat": -18},
+  {"type": "boost", "at": 0.815, "lat": 15}
+ ],
+ "sections": [
+  {"surface": "dirt", "from": 0.735, "to": 0.805, "side": "inside", "cover": 0.42}
+ ],
+ "patches": [
+  {"surface": "dirt", "at": 0.335, "lat": -16, "radius": 34},
+  {"surface": "dirt", "at": 0.905, "lat": 12, "radius": 30}
+ ],
+ "decor": {
+  "seed": 73,
+  "count": 180,
+  "props": [
+   "drums",
+   "drums",
+   "tyres",
+   "tyres",
+   "cones",
+   "crates",
+   "pallets",
+   "container",
+   "shed",
+   "stand",
+   "transporter",
+   "tanker",
+   "marshal"
+  ]
+ },
+ "env_course": {
+  "surface": "asphalt",
+  "rim": "dirt",
+  "fixtures": [["container", 54], ["drums", 22], ["tyres", 24], ["crates", 24], ["shed", 62], ["tanker", 48]],
+  "landmarks": [[0.245, -1, "container", 68], [0.505, 1, "shed", 74], [0.855, -1, "tanker", 62]]
+ }
+}

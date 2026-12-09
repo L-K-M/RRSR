@@ -1,10 +1,11 @@
 extends Node2D
-## Replenishing supply beacons grant one random item; the dedicated RNG keeps races repeatable.
+## Supply beacons display and grant one rolled item; the dedicated RNG keeps races repeatable.
 
 signal collected(car: Car, item: String)
 
 const RESPAWN := 8.0
 const ITEMS := ["rocket", "mine", "homing", "oil", "boost"]
+const FRONT_ITEMS := ["rocket", "homing"]
 const BRIDGE_CLEARANCE := 40.0   ## how far beacons keep from the ends of a bridge deck: a car length
 const DEFAULT_LINES := [
 	{"at": 0.18, "lanes": [-0.6, 0.0, 0.6]},
@@ -24,23 +25,32 @@ func setup(track: Track) -> void:
 		var across := track.right_at(offset) * track.half_width_at(offset)
 		for lane: float in line.lanes:
 			boxes.append({"pos": track.point_at(offset) + across * lane, "offset": offset, "lane": lane,
-				"cooldown": 0.0, "inside": {}})
+				"cooldown": 0.0, "inside": {}, "item": _roll_item()})
 
 
-## When low on ammunition, take the nearest live box on the approaching row. Use lap distance so
-## the driver on one arm of a crossing never chases a box it can see across the infield.
-func resupply_lane(offset: float, lap_length: float, ahead: float, preferred: float) -> float:
+## Prefer forward ammo among the live, usable boxes within reach. Use lap distance so the driver
+## on one arm never chases a box across the infield.
+func resupply_lane(offset: float, lap_length: float, ahead: float, preferred: float, ammo: Dictionary) -> float:
 	var nearest := INF
 	var best := preferred
+	var found_forward_ammo := false
 	for box in boxes:
 		if box.cooldown > 0.0:
 			continue
-		var distance := fposmod(box.offset - offset, lap_length)
-		if distance > ahead or distance > nearest:
+		var item: String = box.item
+		if ammo[item] >= Catalog.ITEMS[item].max:
 			continue
-		if distance < nearest or absf(box.lane - preferred) < absf(best - preferred):
+		var distance := fposmod(box.offset - offset, lap_length)
+		if distance > ahead:
+			continue
+		var forward_ammo := item in FRONT_ITEMS
+		if found_forward_ammo and not forward_ammo:
+			continue
+		if (forward_ammo and not found_forward_ammo) or distance < nearest \
+				or (distance == nearest and absf(box.lane - preferred) < absf(best - preferred)):
 			nearest = distance
 			best = box.lane
+			found_forward_ammo = forward_ammo
 	return best
 
 
@@ -67,10 +77,13 @@ func tick(dt: float, cars: Array) -> void:
 	_time += dt
 	var claimed := {}
 	for box in boxes:
+		var spent: bool = box.cooldown > 0.0
 		box.cooldown = maxf(0.0, box.cooldown - dt)
+		if spent and box.cooldown <= 0.0:
+			box.item = _roll_item(box.item)
 		var inside := {}
 		for car in cars:
-			if not car.active() or car.finished or car.airborne > 0.0:
+			if not car.active() or car.finished or car.airborne > 0.0 or car.level > 0 or car.alternate_route != null:
 				continue
 			var radius: float = 9.0 + car.size.x * 0.25
 			if car.global_position.distance_squared_to(box.pos) > radius * radius:
@@ -79,13 +92,9 @@ func tick(dt: float, cars: Array) -> void:
 			inside[id] = true
 			if box.cooldown > 0.0 or box.inside.has(id) or claimed.has(id):
 				continue
-			var available: Array[String] = []
-			for kind in ITEMS:
-				if car.driver.ammo[kind] < Catalog.ITEMS[kind].max:
-					available.append(kind)
-			if available.is_empty():
+			var item: String = box.item
+			if car.driver.ammo[item] >= Catalog.ITEMS[item].max:
 				continue
-			var item := available[_rng.randi_range(0, available.size() - 1)]
 			car.driver.ammo[item] += 1
 			claimed[id] = true
 			box.cooldown = RESPAWN
@@ -103,12 +112,20 @@ func _draw() -> void:
 			continue
 		var bob := sin(_time * 3.0 + i) * 1.5
 		var center := pos + Vector2(0, bob - 3.0)
-		var diamond := PackedVector2Array([center + Vector2(0, -10), center + Vector2(9, 0), center + Vector2(0, 10), center + Vector2(-9, 0)])
+		var diamond := PackedVector2Array([center + Vector2(0, -12), center + Vector2(11, 0), center + Vector2(0, 12), center + Vector2(-11, 0)])
 		draw_colored_polygon(diamond, Color("253450"))
-		var face := PackedVector2Array([center + Vector2(0, -8), center + Vector2(7, 0), center + Vector2(0, 8), center + Vector2(-7, 0)])
+		var face := PackedVector2Array([center + Vector2(0, -10), center + Vector2(9, 0), center + Vector2(0, 10), center + Vector2(-9, 0)])
 		draw_colored_polygon(face, Color("f3b544"))
-		var spark := PackedVector2Array([center + Vector2(0, -5), center + Vector2(1, -1), center + Vector2(5, 0), center + Vector2(1, 1), center + Vector2(0, 5), center + Vector2(-1, 1), center + Vector2(-5, 0), center + Vector2(-1, -1)])
-		draw_colored_polygon(spark, Color("fff5ca"))
+		draw_texture_rect(Art.tex("icon_" + box.item), Rect2(center - Vector2(8, 8), Vector2(16, 16)), false)
+
+
+func _roll_item(previous: String = "") -> String:
+	if previous.is_empty():
+		return ITEMS[_rng.randi_range(0, ITEMS.size() - 1)]
+	var index := _rng.randi_range(0, ITEMS.size() - 2)
+	if ITEMS[index] == previous:
+		index = ITEMS.size() - 1
+	return ITEMS[index]
 
 
 func _draw_dock(pos: Vector2, charge: float) -> void:

@@ -60,6 +60,10 @@ Front rockets (straight), rear mines, homing rockets (shop), oil slicks, turbo b
 damage dealt by collisions). Each car starts a season with a few rockets and mines; the rest is bought or found
 in the supply beacons on the circuit.
 
+Wreck a rival within three seconds of hitting them to earn 1.15 seconds of turbo. On a jump, touch down
+inside the road at speed with the car moving along the course to earn a shorter boost. Both rewards work
+without an extra button. They extend an active boost only if their duration is longer.
+
 ## Tracks
 
 Data files: a closed centre line (control points), a smoothly varying width profile, verge width, base ground (grass, sand, snow, concrete),
@@ -84,8 +88,9 @@ rails, and around its ends they hug the verge. Pretzel Flyover, a three-lobed kn
 is raced in quick races.
 A boost pad (`{"type": "boost", "at": …, "lat": …}`) is a short strip on one line of the road, usually the inside of
 a corner or the run-up to a jump; driving over it gives 0.9 s of boost. Bolder computer drivers take its line.
-Supply beacons occupy lines chosen for each course. A driver low on forward ammunition can peel out of the
-pack to rearm. Some ramps cover one lane, leaving the other available for a grounded pass or a pickup.
+Supply beacons occupy lines chosen for each course. Their icons show exactly what they grant and a fresh
+payload appears when the dock recharges. A driver low on forward ammunition can peel out of the pack to
+rearm. Some ramps cover one lane, leaving the other available for a grounded pass or a pickup.
 A half-road boom can close one line through a corner while leaving the other open.
 Every circuit has a second road between two forks. Short, narrow roads reward a clean entry and merge.
 Loose surfaces change which cars can make up time, and some branches open and close on a timer.
@@ -102,6 +107,8 @@ A car that falls through the opening lands on the lower road and loses the progr
 docs/TRACK_DESIGN.md explains why tracks are built this way and what comes next.
 Worlds include the beach, Alps, heaven, hell, fantasy, oversized and miniaturized scenery, and a neon skyway.
 Some circuits add crosswinds or longer low-gravity jumps.
+Wrecking Yard is a short Quick Race circuit with a half-road boom on the passing straight and a dirt
+cut through the yard before the final corner.
 
 ### Courses built from their surroundings
 
@@ -152,7 +159,8 @@ and the starting grid clear for traffic. The remaining six circuits have marked 
 - Loose surfaces throw up dense, expanding clouds from both rear wheels, coloured by surface and scaled by speed
   and sideways sliding. The clouds inherit the car's velocity, hang in the air for 1.5 to 3 seconds, and sit above
   the road but below the cars, so a pack on dirt leaves a wall of dust. Landing a jump on loose ground or hitting a
-  wall hard bursts dust; wrecks throw debris and smoke over the cars. Effects stay chunky and quantised, draw in
+  wall hard bursts dust. Wrecks throw debris and smoke over the cars. Combat wrecks scatter crimson pixels
+  along the car's path and leave a fading stain on the road. Effects stay chunky and quantised, draw in
   two batches (dust under the cars, explosions, smoke and debris over them) under a hard cap each, and use their
   own random stream so race replays stay identical.
 - The world looks grown and used rather than placed: every edge and object has a physical cause. Where surfaces

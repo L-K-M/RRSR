@@ -97,6 +97,11 @@ const COVER := {
 			"spread": 1.0, "flip": true},
 		{"sheet": "cover_workshop", "how": "meadow", "amount": 1.5, "group": [1, 4], "spread": 40.0, "flip": true},
 	],
+	"wrecking_yard": [
+		{"sheet": "cover_workshop", "how": "near", "near": ["shed", "container", "crates"], "amount": 3.0,
+			"spread": 1.1, "flip": true},
+		{"sheet": "cover_weeds", "how": "walls", "amount": 14.0, "spread": [5.0, 16.0], "flip": true},
+	],
 }
 
 var spots := PackedVector2Array()     ## where each thing lies (tests)
