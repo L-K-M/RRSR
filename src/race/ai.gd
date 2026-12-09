@@ -151,8 +151,8 @@ func _drift(car: Car, bend: float, waiting: bool, held: bool) -> void:
 	var c := car.controls
 	if car.driver.skill < DRIFT_SKILL or waiting or c.brake > 0.0:
 		return
-	# c.steer is the turn the line wants, as a share of full steering. A drift always turns its own way, between
-	# DRIFT_TURN_WIDE and DRIFT_TURN_TIGHT of full steering; find the stick position that gives the wanted turn.
+	# Read c.steer as the requested share of the base turn rate. Find the stick position that gives that
+	# turn within the range of the drift arc.
 	var dir := car.drift_dir if car.drift_dir != 0 else int(signf(bend))
 	var want := c.steer * dir
 	if car.drift_dir == 0:
