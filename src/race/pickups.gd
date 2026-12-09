@@ -16,9 +16,13 @@ const DEFAULT_LINES := [
 var boxes: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
 var _time := 0.0
+var _items := ITEMS
+var _respawn := RESPAWN
 
 
-func setup(track: Track) -> void:
+func setup(track: Track, items: Array = ITEMS, refill_time := RESPAWN) -> void:
+	_items = items
+	_respawn = refill_time
 	_rng.seed = 11819
 	for line: Dictionary in track.data.get("supply_lines", DEFAULT_LINES):
 		var offset := _on_the_ground(track, track.length * float(line.at))
@@ -97,7 +101,7 @@ func tick(dt: float, cars: Array) -> void:
 				continue
 			car.driver.ammo[item] += 1
 			claimed[id] = true
-			box.cooldown = RESPAWN
+			box.cooldown = _respawn
 			collected.emit(car, item)
 		box.inside = inside
 	queue_redraw()
@@ -107,7 +111,7 @@ func _draw() -> void:
 	for i in boxes.size():
 		var box: Dictionary = boxes[i]
 		var pos: Vector2 = box.pos
-		_draw_dock(pos, 1.0 - box.cooldown / RESPAWN)
+		_draw_dock(pos, 1.0 - box.cooldown / _respawn)
 		if box.cooldown > 0.0:
 			continue
 		var bob := sin(_time * 3.0 + i) * 1.5
@@ -120,12 +124,14 @@ func _draw() -> void:
 
 
 func _roll_item(previous: String = "") -> String:
+	if _items.size() == 1:
+		return _items[0]
 	if previous.is_empty():
-		return ITEMS[_rng.randi_range(0, ITEMS.size() - 1)]
-	var index := _rng.randi_range(0, ITEMS.size() - 2)
-	if ITEMS[index] == previous:
-		index = ITEMS.size() - 1
-	return ITEMS[index]
+		return _items[_rng.randi_range(0, _items.size() - 1)]
+	var index := _rng.randi_range(0, _items.size() - 2)
+	if _items[index] == previous:
+		index = _items.size() - 1
+	return _items[index]
 
 
 func _draw_dock(pos: Vector2, charge: float) -> void:

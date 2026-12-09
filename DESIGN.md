@@ -64,6 +64,11 @@ Wreck a rival within three seconds of hitting them to earn 1.15 seconds of turbo
 inside the road at speed with the car moving along the course to earn a shorter boost. Both rewards work
 without an extra button. They extend an active boost only if their duration is longer.
 
+Quick Race offers three rule sets on every circuit. Classic uses the usual combat and supply rules.
+Stock takes weapons out of the loadouts and gives every dock a turbo charge. Contact still counts.
+Mayhem gives everyone the same larger ammo stock and ram plates, and its supply docks recharge
+after four seconds. The selected rules carry through car selection and race restarts. Cups use Classic.
+
 ## Tracks
 
 Data files: a closed centre line (control points), a smoothly varying width profile, verge width, base ground (grass, sand, snow, concrete),
