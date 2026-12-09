@@ -26,12 +26,13 @@ everybody in view. No names, characters, tracks, graphics, sounds or music from 
 
 - Arcade physics with a fixed 60 Hz step: throttle, brake/reverse, speed-dependent steering, lateral grip that
   depends on the surface (asphalt, dirt, grass, snow, ice, shallow water, oil).
-- Drifting: hold the drift control while steering above a minimum speed. The car slides through the bend in
-  that direction, keeping most of its speed; steering into the slide tightens it and steering out widens it,
-  but it always turns its own way. Sparks from the rear wheels show the charge in three tiers (yellow, orange,
-  blue-white); charging is faster when steering into the slide and slower on loose ground. Letting go pays a
-  boost of 0.45, 0.85 or 1.3 s (20% over top speed); braking, slowing down, a hard wall hit or a wreck ends the
-  drift for nothing. Computer drivers in the later cups drift through long bends.
+- Drifting: hold the drift control and steer into a bend at speed. The car hops into a slide and points its
+  nose inward as it carries speed around the bend. Ease off the steering for a sweeping arc, steer into
+  the slide to tighten it, or countersteer to widen it. The slide keeps its direction until you let go.
+  Blue, orange and violet sparks show the three charge tiers. Charging is faster with inward steering and
+  slower on loose ground. Release for a boost of 0.45, 0.85 or 1.3 s (up to 20% over top speed). Braking,
+  slowing down, a hard wall hit or a wreck cancels the drift. After a cancellation, release and press again
+  to start another. Computer drivers in the later cups also drift.
 - **108 cars** (`src/data/cars.gd`): 27 original body styles (hatchback, saloon, pickup, van, muscle car, buggy,
   rally car, wedge, prototype, open wheeler, monster truck, limousine, microcar, banger, streamliner and more),
   four models each, in five classes D, C, B, A, S. Stats come from the class (base speed, acceleration, grip,

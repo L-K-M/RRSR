@@ -23,9 +23,11 @@ func _init(seed_value: int, preferred_lane: float) -> void:
 
 func think(car: Car, cars: Array, dt: float) -> void:
 	var c := car.controls
+	var held_drift := c.drift
 	c.clear()
 	if not car.active() or car.airborne > 0.0:
 		c.throttle = 1.0
+		c.drift = car.drift_dir != 0 and held_drift
 		return
 	var t := car.track
 	var spd := car.speed()
@@ -42,12 +44,12 @@ func think(car: Car, cars: Array, dt: float) -> void:
 	var n := Vector2(-tan_now.y, tan_now.x)
 	var target := t.point_at(ahead) + Vector2(-t.tangent_at(ahead).y, t.tangent_at(ahead).x) * want * t.half_width_at(ahead)
 	var to := target - car.global_position
-	var desired := to.angle() + PI / 2.0
-	var diff := wrapf(desired - car.heading, -PI, PI)
+	var diff := car.drive_forward().angle_to(to)
 	if reverse_time > 0.0:
 		reverse_time -= dt
 		c.brake = 1.0
 		c.steer = -signf(diff)
+		c.drift = car.drift_dir != 0 and held_drift
 		return
 	c.steer = clampf(diff * 2.8, -1.0, 1.0)
 	# Speed for the bend ahead; slippery surfaces want more care. Full speed for jumps.
@@ -68,7 +70,7 @@ func think(car: Car, cars: Array, dt: float) -> void:
 	if waiting:
 		c.brake = 1.0 if spd > 4.0 else 0.0
 	elif car.drift_dir != 0 and spd <= corner + 45.0:
-		c.throttle = 1.0   # the slide scrubs speed; braking would throw the drift away
+		c.throttle = 1.0   # keep pulling through the bend without braking out of the drift
 	elif spd > corner + 12.0:
 		c.brake = clampf((spd - corner) / 90.0, 0.25, 1.0)
 	else:
@@ -83,7 +85,7 @@ func think(car: Car, cars: Array, dt: float) -> void:
 		var side := rel.dot(n)
 		if fwd_d > 0.0 and fwd_d < 46.0 and absf(side) < 16.0 and o.speed() < spd:
 			swerve = clampf(swerve - signf(side + 0.01) * dt * 2.5, -0.5, 0.5)
-	_drift(car, bend, waiting)
+	_drift(car, bend, waiting, held_drift)
 	_weapons(car, cars, dt, absf(bend))
 	# Stuck against something: back out.
 	if absf(spd) < 14.0 and car.race.racing() and not waiting:
@@ -112,7 +114,7 @@ static func line(lane: float, bend: float) -> float:
 	return clampf(lane - signf(bend) * clampf(absf(bend) * 0.9, 0.0, 0.55), -0.6, 0.6)
 
 
-func _drift(car: Car, bend: float, waiting: bool) -> void:
+func _drift(car: Car, bend: float, waiting: bool, held: bool) -> void:
 	var c := car.controls
 	if car.driver.skill < DRIFT_SKILL or waiting or c.brake > 0.0:
 		return
@@ -121,15 +123,17 @@ func _drift(car: Car, bend: float, waiting: bool) -> void:
 	var dir := car.drift_dir if car.drift_dir != 0 else int(signf(bend))
 	var want := c.steer * dir
 	if car.drift_dir == 0:
-		if absf(bend) < DRIFT_BEND or want < Car.DRIFT_TURN_WIDE or car.speed() < Car.DRIFT_START_SPEED + 20.0:
+		if held or absf(bend) < DRIFT_BEND or want < Car.DRIFT_TURN_WIDE or car.speed() < Car.DRIFT_START_SPEED + 20.0:
 			return
 	elif absf(bend) < DRIFT_EXIT_BEND or signf(bend) != dir or want < Car.DRIFT_TURN_WIDE - 0.1:
 		return   # the road straightens or turns back: let go and take the boost
-	var into := clampf((want - Car.DRIFT_TURN_WIDE) / (Car.DRIFT_TURN_TIGHT - Car.DRIFT_TURN_WIDE), 0.0, 1.0)
 	c.drift = true
-	c.steer = (into * 2.0 - 1.0) * dir
 	if car.drift_dir == 0:
-		c.steer = dir * maxf(absf(c.steer), Car.DRIFT_START_STEER)
+		c.steer = dir * maxf(want, Car.DRIFT_START_STEER)
+	else:
+		var into := inverse_lerp(Car.DRIFT_TURN_NEUTRAL, Car.DRIFT_TURN_TIGHT, want) if want >= Car.DRIFT_TURN_NEUTRAL \
+			else -inverse_lerp(Car.DRIFT_TURN_NEUTRAL, Car.DRIFT_TURN_WIDE, want)
+		c.steer = clampf(into, -1.0, 1.0) * dir
 
 
 func _weapons(car: Car, cars: Array, dt: float, bend: float) -> void:

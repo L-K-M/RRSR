@@ -12,8 +12,9 @@ specification, README.md covers controls and builds, and this file tracks the wo
   all four rounds. Quick Race exposes all 16 tracks in pages.
 - Tracks now have smooth width profiles used by the road, walls, surfaces, hazards and AI. The new worlds use
   original code-drawn scenery; some have crosswinds, longer jumps, oversized props or miniature scenery.
-- Drifting with a charged boost (hold drift through a bend, sparks show three tiers, let go to boost). Computer
-  drivers in the later three cups drift too. Not yet tuned by hand on real controllers or touch.
+- Drifting with a charged boost. The car hops into the slide, holds speed and can widen or tighten its arc.
+  Three spark tiers show how long the boost on release will last. Computer drivers in the later three cups
+  drift too. Controller and touch feel still need hands-on verification.
 - Loose surfaces now raise dense batched dust clouds with surface colours, landing and impact bursts, wreck
   debris and smoke, an 800-particle cap per layer, and regression tests for replay determinism.
 - Cars can leave the road into a runoff before the walls, at a speed penalty. Ten tracks have one or two unpaved
