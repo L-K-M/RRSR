@@ -3,6 +3,7 @@ extends Screen
 ## A buys the highlighted line; B sells one of an item back at half price; READY when done.
 ## CHANGE CAR opens a browser over the garage: any unlocked car, with the old one traded in.
 
+var _next_track_name := ""
 var panels: Array[Dictionary] = []   ## {driver, sel, ready, msg, msg_t, browse, bsel}
 
 const COMPACT_ROWS := 6   ## at least this many rows show in a compact panel; taller panels show more
@@ -10,6 +11,8 @@ const COMPACT_ROWS := 6   ## at least this many rows show in a compact panel; ta
 
 func _enter() -> void:
 	Sfx.music("title")
+	var next_id: String = Catalog.SERIES[Game.series].tracks[(Game.round_index + 1) % Game.series_length()]
+	_next_track_name = Track.load_file(next_id).get("name", "").to_upper()
 	for h in Game.humans:
 		if h.out and not Game.can_buy_licence(h):
 			continue
@@ -234,7 +237,7 @@ func _first_visible_row(p: Dictionary, rows: Array, visible: int) -> int:
 
 
 func _draw_screen(size: Vector2) -> void:
-	title("SHOP - NEXT: %s" % Track.load_file(Catalog.SERIES[Game.series].tracks[(Game.round_index + 1) % Game.series_length()]).get("name", "").to_upper(), 24)
+	title("SHOP - NEXT: " + _next_track_name, 24)
 	for i in panels.size():
 		var p: Dictionary = panels[i]
 		var d: Driver = p.driver

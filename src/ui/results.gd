@@ -1,11 +1,13 @@
 extends Screen
 ## Race results: finishing order, prize money, points, and race bonuses.
 
+var _track_name := ""
 var _notes: Array[Dictionary] = []
 
 
 func _enter() -> void:
 	Sfx.music("title")
+	_track_name = Track.load_file(Game.last_track).get("name", Game.last_track).to_upper()
 	var fastest := Game.fastest_lap(Game.last_order)
 	if fastest != null:
 		_notes.append({"text": "FASTEST LAP %.2f: %s  +%s" % [fastest.best_lap, _who(fastest), UI.money(int(Catalog.FASTEST_LAP_BONUS * _mult()))], "c": UI.GOLD})
@@ -37,8 +39,7 @@ func _on_tap(_p: Vector2) -> void:
 
 
 func _draw_screen(size: Vector2) -> void:
-	var name: String = Track.load_file(Game.last_track).get("name", Game.last_track).to_upper()
-	title("RESULTS - " + name, 24)
+	title("RESULTS - " + _track_name, 24)
 	var x0 := size.x / 2.0 - 200
 	var y := 50.0
 	UI.text(self, Vector2(x0, y), "POS  DRIVER              BEST LAP    PRIZE   PTS", UI.S, UI.DIM)
