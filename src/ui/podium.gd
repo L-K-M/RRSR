@@ -34,7 +34,7 @@ func _draw_screen(size: Vector2) -> void:
 		draw_set_transform(top + Vector2(0, -22), 0.0, Vector2(2, 2))
 		draw_texture(tex, -tex.get_size() / 2.0)
 		draw_set_transform(Vector2.ZERO)
-		UI.text(self, Vector2(block.position.x - 30, top.y - 48), d.name, UI.S, d.color, HORIZONTAL_ALIGNMENT_CENTER, 150)
+		UI.text(self, Vector2(block.position.x - 30, block.end.y - 6), d.name, UI.S, d.color, HORIZONTAL_ALIGNMENT_CENTER, 150)
 	if Game.humans.size() <= 4:
 		var y := 284.0
 		for h in Game.humans:
