@@ -384,6 +384,38 @@ func _drop(r: Race) -> void:
 	r.queue_free()
 
 
+## A fire button held (or pressed) while the car is wrecked must not fire on the first step
+## after the respawn: the edge state has to follow the controls on the wreck path too.
+func test_held_fire_does_not_fire_after_respawn() -> void:
+	var r := _race("greenfield")
+	r.state = "racing"
+	var car: Car = r.cars[0]
+	var fired_kinds: Array = []
+	car.fired.connect(func(_c: Car, k: String): fired_kinds.append(k))
+	car.take_damage(200.0, null)   # wrecked
+	check(car.wreck_timer > 0.0, "car not wrecked")
+	car.controls.fire_front = true       # held while down
+	car.wreck_timer = 0.05
+	car.step(1.0 / 60.0)                 # respawn happens here
+	car.step(1.0 / 60.0)                 # still held: no fresh edge
+	check(fired_kinds.is_empty(), "held fire fired after the respawn: %s" % str(fired_kinds))
+	# A press that lands while the car is down must not fire on the step after the respawn either.
+	car.wreck_timer = 0.05
+	car.controls.fire_front = false
+	car.step(1.0 / 60.0)
+	car.controls.fire_front = true       # pressed during the wreck
+	car.step(1.0 / 60.0)
+	car.controls.fire_front = false
+	car.step(1.0 / 60.0)                 # the respawn step
+	car.step(1.0 / 60.0)                 # first normal step, nothing held
+	check(fired_kinds.is_empty(), "a press during the wreck fired after the respawn: %s" % str(fired_kinds))
+	# A fresh press after the respawn still fires.
+	car.controls.fire_front = true
+	car.step(1.0 / 60.0)
+	check(fired_kinds.has("rocket"), "a fresh press after the respawn did not fire")
+	_drop(r)
+
+
 ## A laggard moved up behind the pack must not get a lap time for a lap it did not drive.
 func test_catch_up_does_not_time_laps() -> void:
 	var r := _race("greenfield")

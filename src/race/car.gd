@@ -214,10 +214,14 @@ func step(dt: float) -> void:
 		wreck_timer -= dt
 		if wreck_timer <= 0.0:
 			_respawn()
+		# Keep the edge state in step with what is held: a button pressed while the car is
+		# down must not read as a fresh press on the first step after the respawn.
+		_prev.copy_from(controls)
 		return
 	if finished:
 		controls.clear()
 		controls.brake = 0.4
+		_prev.copy_from(controls)
 	_handle_weapons()
 	_drive(dt)
 	_move(dt)
