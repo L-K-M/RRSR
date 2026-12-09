@@ -2,6 +2,8 @@ extends CanvasLayer
 ## Race HUD: countdown, a panel per human (place, lap, damage, ammo), arrows to players off screen,
 ## short messages, the pause menu.
 
+signal pause_entered
+
 var race: Race
 var _draw_node: Control
 var _messages: Array[Dictionary] = []
@@ -72,6 +74,7 @@ func _pause(device: String) -> void:
 	_paused = true
 	_pause_device = device
 	_pause_index = 0
+	pause_entered.emit()
 	get_tree().paused = true
 
 
