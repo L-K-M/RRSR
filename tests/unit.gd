@@ -300,6 +300,26 @@ func test_settings_type_check() -> void:
 	Game.settings = keep
 
 
+func test_saved_setting_bounds() -> void:
+	var keep := Game.settings.duplicate()
+	var path := "user://unit_settings_bounds.cfg"
+	var cfg := ConfigFile.new()
+	cfg.set_value("settings", "laps", 0)
+	cfg.set_value("settings", "cars", 120.0)
+	cfg.set_value("settings", "sfx", -1)
+	cfg.set_value("settings", "music", 2.0)
+	cfg.save(path)
+	Game._load_settings(path)
+	check(Game.settings.laps == 1 and Game.settings.cars == Game.MAX_HUMANS + 1, "race settings outside menu limits")
+	check(Game.settings.sfx == 0.0 and Game.settings.music == 1.0, "audio gains outside unit interval")
+	cfg.set_value("settings", "music", NAN)
+	cfg.save(path)
+	Game._load_settings(path)
+	check(Game.settings.music == 1.0, "non-finite gain replaced valid setting")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	Game.settings = keep
+
+
 func test_eight_humans_join_and_ninth_is_refused() -> void:
 	check(Game.MAX_HUMANS == 8, "maximum is %d, not 8" % Game.MAX_HUMANS)
 	for i in 8:
