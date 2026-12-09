@@ -898,6 +898,17 @@ func drop_jump_at(o: float) -> Dictionary:
 	return {}
 
 
+## A car can also leave through the side of the opening and miss the deck
+## even though it travelled far enough to clear the gap.
+func missed_jump_deck(o: float, lat: float) -> Dictionary:
+	for bridge in bridges:
+		if not bridge.has("jump") or not _in_span(o, bridge.jump.from, bridge.to):
+			continue
+		if _in_span(o, bridge.jump.from, bridge.jump.to) or absf(lat) > bridge_rail(bridge, o):
+			return bridge.jump
+	return {}
+
+
 ## Half the length of road that a crossing covers, measured along either stretch.
 func crossing_clearance() -> float:
 	return _widest() + verge + 30.0

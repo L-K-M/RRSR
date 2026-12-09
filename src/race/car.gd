@@ -550,7 +550,7 @@ func launch(strength: float) -> void:
 
 func _land() -> void:
 	airborne = 0.0
-	if _fall_to_lower_road():
+	if level > 0 and _fall_to_lower_road(track.missed_jump_deck(offset, lateral)):
 		return
 	_set_layers()
 	body.scale = shadow.scale
@@ -563,10 +563,7 @@ func _land() -> void:
 
 ## The opening belongs to the upper road until the car comes down. Project
 ## onto the known lower arm, never the nearest unrelated piece of track.
-func _fall_to_lower_road() -> bool:
-	if level == 0:
-		return false
-	var jump := track.drop_jump_at(offset)
+func _fall_to_lower_road(jump: Dictionary) -> bool:
 	if jump.is_empty():
 		return false
 	var lower := track.offset_near(global_position, jump.below)
@@ -624,7 +621,7 @@ func _track_progress() -> void:
 		_set_layers()
 	var on_pad := false
 	if airborne <= 0.0:
-		if _fall_to_lower_road():
+		if level > 0 and _fall_to_lower_road(track.drop_jump_at(offset)):
 			return
 		surface = track.surface_at(global_position, offset, lateral, level, alternate_route)
 		off_track = alternate_route == null and level == 0 and track.off_track(offset, lateral, global_position)

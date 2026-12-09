@@ -3310,6 +3310,12 @@ func test_jump_can_clear_or_fall_to_an_earlier_road() -> void:
 		check(absf(car.offset - jump.below) < 80.0, "%s: car did not land on the earlier arm" % id)
 		check(absf(car.race_distance - (2.0 * t.length + car.offset)) < 1.0,
 			"%s: falling changes the lap count or gives progress" % id)
+		var outside: float = jump.to + 20.0
+		var beyond_rail := t.right_at(outside) * (t.half_width_at(outside) + 38.0)
+		car.place_at(t.point_at(outside) + beyond_rail, t.heading_at(outside), outside)
+		car.race_distance = t.length + outside
+		car._land()
+		check(jump.drops == 2 and car.level == 0, "%s: a sideways miss left the car outside the deck" % id)
 		_drop(r)
 
 
