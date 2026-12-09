@@ -1,6 +1,7 @@
 extends Screen
 ## Title: CUPS, QUICK RACE, GARAGE, OPTIONS, CREDITS, QUIT. A computer race runs behind it.
 
+const TAGLINE := "ONE TO EIGHT PLAYERS  -  TOP-DOWN COMBAT RACING"
 const ITEMS := ["CUPS", "QUICK RACE", "GARAGE", "OPTIONS", "CREDITS", "QUIT"]
 var sel := 0
 var _attract: SubViewport
@@ -74,7 +75,13 @@ func _draw_screen(size: Vector2) -> void:
 		# No processed logo (art not generated): the name in the pixel font.
 		UI.text(self, Vector2(0, 60), "RRSR", UI.L, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 		UI.text(self, Vector2(0, 88), "RADICAL RAMMING SPEED RACING", UI.M, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
-	centre("ONE TO EIGHT PLAYERS  -  TOP-DOWN COMBAT RACING", 118, UI.INK)
-	_rows = menu(_items(), sel, 140.0)
+	var items := _items()
+	# A dark backing behind the tagline and the menu, so they read over the moving demo race.
+	var width := maxf(244.0, UI.text_width(TAGLINE) + 24.0)
+	var back := Rect2((size.x - width) / 2.0, 104.0, width, 140.0 + items.size() * 18.0 + 4.0 - 104.0)
+	draw_rect(back, Color(0.02, 0.03, 0.08, 0.78))
+	draw_rect(back, Color(1, 1, 1, 0.12), false, 1.0)
+	centre(TAGLINE, 118, UI.INK)
+	_rows = menu(items, sel, 140.0)
 	centre("TAP OR PRESS A / SPACE / ENTER" if DisplayServer.is_touchscreen_available() else "A / SPACE / ENTER TO SELECT", size.y - 30, UI.DIM)
 	centre("v" + ProjectSettings.get_setting("application/config/version", "0.1.0"), size.y - 12, UI.DIM)
