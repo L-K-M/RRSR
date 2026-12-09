@@ -9,7 +9,7 @@ const MAX_CARS := MAX_HUMANS + 1
 ## The full name (the project name, used for files and folders, is the short "RRSR").
 const TITLE := "RRSR: Radical Ramming Speed Racing"
 
-var settings := {"laps": 4, "rumble": true, "cars": 8, "sfx": 1.0, "music": 0.7, "touch_gas": true}
+var settings := {"laps": 4, "rumble": true, "cars": 8, "sfx": 1.0, "music": 0.7, "touch_gas": true, "fullscreen": false}
 var humans: Array[Driver] = []      ## joined players, slot order
 var field: Array[Driver] = []       ## everyone in the season (humans + computer)
 var series := 0
@@ -27,6 +27,9 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_window().title = TITLE
 	_load_settings()
+	# The fullscreen choice survives restarts; phones stay in their own mode.
+	if settings.fullscreen and not OS.has_feature("mobile") and not OS.has_feature("web"):
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	Garage.load_file()
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 
@@ -323,11 +326,11 @@ func goto(scene: String) -> void:
 	get_tree().change_scene_to_file("res://src/%s.tscn" % scene)
 
 
-func save_settings() -> void:
+func save_settings(path := SAVE_PATH) -> void:
 	var cfg := ConfigFile.new()
 	for k in settings:
 		cfg.set_value("settings", k, settings[k])
-	cfg.save(SAVE_PATH)
+	cfg.save(path)
 
 
 func _load_settings(path := SAVE_PATH) -> void:
