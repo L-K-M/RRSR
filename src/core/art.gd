@@ -21,7 +21,6 @@ const PROP_SIZE := {"tree": 40, "pine": 34, "palm": 42, "cactus": 22, "bush": 20
 	"cloudisle_small": 150}
 
 static var _cache := {}
-static var _paint_shader: Shader
 
 
 static func tex(name: String) -> Texture2D:
@@ -40,7 +39,7 @@ static func tex(name: String) -> Texture2D:
 
 
 ## The texture of a car model: its body sprite with the model's livery painted over the red body panels.
-## Still red where the paint shader (or painted_car) puts the driver's colour.
+## Still red where painted_car puts the showroom colour.
 static func car(model: String) -> Texture2D:
 	var key := "_car_" + model
 	if _cache.has(key):
@@ -107,15 +106,6 @@ static func painted_car(model: String, c: Color) -> Texture2D:
 	var t := ImageTexture.create_from_image(img)
 	_cache[key] = t
 	return t
-
-
-static func paint_material(c: Color) -> ShaderMaterial:
-	if _paint_shader == null:
-		_paint_shader = load("res://src/core/paint.gdshader")
-	var m := ShaderMaterial.new()
-	m.shader = _paint_shader
-	m.set_shader_parameter("target", Vector3(c.h, c.s, c.v))
-	return m
 
 
 static func checker() -> Texture2D:

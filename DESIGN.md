@@ -141,8 +141,10 @@ and the starting grid clear for traffic. The remaining six circuits have marked 
 ## Look
 
 - Low internal resolution (640×360, width grows with wider screens), integer-friendly upscale, chunky pixels.
-- 16-bit pixel art: limited palettes per theme, 1-pixel dark outlines on sprites, light from the top-left,
-  top-down view. Cars are drawn once facing up and rotated in the low-resolution view.
+- 16-bit pixel art: limited palettes per theme, 1-pixel dark outlines on sprites, light from the top-left.
+  The race view tilts 24 degrees from overhead. Cars use flat-shaded low-poly bodies with their own
+  silhouettes, driver colours and liveries, drawn at the same low resolution as the track. Cars rise above
+  their ground shadows during jumps. Garage and shop cards use the overhead car art.
 - Scenery has height, in perspective about the camera centre: buildings, stacks and trees are stacked, shaded
   slices, so their walls show and they lean away from the middle of the screen as the camera passes, over the
   cars behind them, and the sky under the roads in the clouds drifts behind them. Scenery stands where it would

@@ -29,7 +29,7 @@ func frame_targets(dt: float, instant := false) -> Array:
 		return []
 	# Leader first: if they don't all fit, keep the leading group.
 	live.sort_custom(func(a, b): return a.race_distance > b.race_distance)
-	var view := get_viewport_rect().size
+	var view := get_viewport_rect().size / RaceProjection.GROUND_SCALE
 	var kept: Array = []
 	var box := Rect2()
 	var dropped: Array = []
@@ -49,7 +49,7 @@ func frame_targets(dt: float, instant := false) -> Array:
 	var k := 1.0 if instant else 1.0 - exp(-2.5 * dt)
 	var kp := 1.0 if instant else 1.0 - exp(-6.0 * dt)
 	_zoom = lerpf(_zoom, z, k)
-	zoom = Vector2(_zoom, _zoom)
+	zoom = Vector2.ONE * _zoom * RaceProjection.GROUND_SCALE
 	global_position = global_position.lerp(box.get_center(), kp)
 	return dropped
 
