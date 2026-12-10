@@ -37,7 +37,8 @@ const DRIFT_BOOST_ACCEL := 4.0
 const DRIFT_YAW := 0.48           ## radians the nose points inward from the driving line
 const DRIFT_YAW_RATE := 3.8
 const DRIFT_HOP := 0.15
-const DRIFT_HOP_HEIGHT := 5.0
+const DRIFT_HOP_HEIGHT := 9.0
+const JUMP_HEIGHT := 24.0
 const DUST_MIN_SPEED := 45.0
 const DUST_INTERVAL_SLOW := 0.16
 const DUST_INTERVAL_FAST := 0.06
@@ -101,8 +102,7 @@ var _drift_yaw := 0.0
 var _drift_used := false
 var _drift_released_in_air := false
 
-var body: Sprite2D
-var shadow: Sprite2D
+var _model: CarModel
 var sparks: Node2D
 var smoke_timer := 0.0
 var dust_timer := 0.0
@@ -132,26 +132,14 @@ func setup(d: Driver, t: Track, r: Node) -> void:
 	rect.size = size * Vector2(0.9, 0.92)
 	shape.shape = rect
 	add_child(shape)
-	shadow = Sprite2D.new()
-	shadow.texture = Art.car(d.model)
-	shadow.modulate = Color(0, 0, 0, 0.35)
-	shadow.position = Vector2(2, 3)
-	add_child(shadow)
-	sparks = Node2D.new()
-	sparks.draw.connect(_draw_sparks)
-	add_child(sparks)
-	body = Sprite2D.new()
-	body.texture = shadow.texture
-	body.material = Art.paint_material(d.color)
-	add_child(body)
-	_fit_sprite()
-
-
-func _fit_sprite() -> void:
-	var ts := body.texture.get_size()
-	var s := minf(size.x / ts.x, size.y / ts.y) * 1.08
-	body.scale = Vector2(s, s)
-	shadow.scale = body.scale
+	if race == null or not race.headless:
+		sparks = Node2D.new()
+		sparks.draw.connect(_draw_sparks)
+		add_child(sparks)
+		_model = CarModel.new()
+		_model.setup(c, d.color)
+		_model.pose(rotation, 0.0)
+		add_child(_model)
 
 
 ## Put the car at `pos`. Pass the track offset `o` when it is known: at a crossing the position alone does not
@@ -174,6 +162,7 @@ func place_at(pos: Vector2, h: float, o := NAN) -> void:
 	_on_pad = false   # a car put onto a pad arrives on it, like one that drives onto it
 	level = track.level_at(offset)
 	_set_layers()
+	_update_pose()
 
 
 ## Collision layers for the car's state and level: wrecked cars touch nothing, cars in the air only walls
@@ -516,7 +505,9 @@ func _wreck() -> void:
 	boost_timer = 0.0
 	drift_boost = 0.0
 	_set_layers()
-	body.modulate = Color(0.25, 0.25, 0.25)
+	if _model != null:
+		_model.modulate = Color(0.35, 0.35, 0.35)
+		_update_pose()
 	if last_hit_by != null:
 		last_hit_by.wrecks_caused += 1
 	wrecked.emit(self, last_hit_by)
@@ -532,8 +523,8 @@ func _respawn() -> void:
 	last_hit_by = null
 	last_hit_at = -INF
 	_set_layers()
-	body.modulate = Color.WHITE
-	body.scale = shadow.scale
+	if _model != null:
+		_model.modulate = Color.WHITE
 
 
 ## Put an off-screen laggard back on the road just behind `target` (a car the camera keeps). Returns false,
@@ -548,8 +539,8 @@ func respawn_behind(target: Car, gap: float) -> bool:
 	lap = maxi(lap, floori(race_distance / track.length))
 	lap_timed = false
 	airborne = 0.0
-	body.scale = shadow.scale
 	_set_layers()
+	_update_pose()
 	return true
 
 
@@ -578,7 +569,6 @@ func _land() -> void:
 	if level > 0 and _fall_to_lower_road(track.missed_jump_deck(offset, lateral)):
 		return
 	_set_layers()
-	body.scale = shadow.scale
 	if track.is_gap(offset, lateral):
 		_splash()
 		return
@@ -613,7 +603,6 @@ func _fall_to_lower_road(jump: Dictionary) -> bool:
 	velocity = track.tangent_at(lower) * landing_speed
 	airborne = 0.0
 	_set_layers()
-	body.scale = shadow.scale
 	surface = track.surface_at(global_position, offset, lateral)
 	off_track = false
 	if race != null:
@@ -747,20 +736,24 @@ func _draw_exhaust() -> void:
 		sparks.draw_rect(Rect2(pipe + Vector2(-1, 0), Vector2(2, reach * 0.42)), Color("fff0c7"))
 
 
-func _update_visuals(dt: float) -> void:
+func visual_height() -> float:
 	if airborne > 0.0:
-		var t := 1.0 - airborne / air_total
-		var lift := sin(t * PI)
-		body.scale = shadow.scale * (1.0 + 0.35 * lift)
-		body.position = Vector2.ZERO
-		shadow.position = Vector2(2, 3) + Vector2(6, 9) * lift
-	else:
-		shadow.position = Vector2(2, 3)
-		body.scale = shadow.scale
-		var hop_phase := _drift_hop / DRIFT_HOP
-		body.position = (Vector2.UP * (4.0 * hop_phase * (1.0 - hop_phase) * DRIFT_HOP_HEIGHT)).rotated(-rotation)
-	sparks.position = body.position
+		return sin((1.0 - airborne / air_total) * PI) * JUMP_HEIGHT
+	var hop_phase := _drift_hop / DRIFT_HOP
+	return 4.0 * hop_phase * (1.0 - hop_phase) * DRIFT_HOP_HEIGHT
+
+
+func _update_pose() -> void:
+	if _model == null:
+		return
+	var lift := visual_height()
+	_model.pose(rotation, lift)
+	sparks.position = RaceProjection.height_offset(lift).rotated(-rotation)
 	sparks.queue_redraw()
+
+
+func _update_visuals(dt: float) -> void:
+	_update_pose()
 	race.tyre_marks(self)
 	if airborne <= 0.0 and ParticleFx.loose(surface) and velocity.length() > DUST_MIN_SPEED:
 		dust_timer -= dt

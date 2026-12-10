@@ -1609,6 +1609,35 @@ func test_elevation_perspective() -> void:
 	e.free()
 
 
+## At minimum zoom, this pack fits vertically only when the camera accounts for foreshortening.
+func test_camera_frames_tilted_ground() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(640, 360)
+	add_child(viewport)
+	var cam := RaceCamera.new()
+	viewport.add_child(cam)
+	cam.make_current()
+	var lead := Car.new()
+	lead.global_position = Vector2(0, -305)
+	lead.race_distance = 100.0
+	var lag := Car.new()
+	lag.global_position = Vector2(0, 305)
+	cam.targets = [lead, lag]
+	var dropped := cam.frame_targets(0.0, true)
+	check(dropped.is_empty(), "vertical spread that fits the tilted ground was dropped")
+	check(cam.global_position.is_zero_approx(), "camera not centred on the framed pack")
+	cam.force_update_scroll()
+	var xf := viewport.get_canvas_transform()
+	var view := cam.visible_rect()
+	check((xf * view.position).length() < 0.01 and (xf * view.end).distance_to(Vector2(viewport.size)) < 0.01,
+		"visible_rect does not match the rendered frame")
+	lag.global_position.y = 405
+	check(lag in cam.frame_targets(0.0, true), "car outside the farthest frame was kept")
+	viewport.free()
+	lead.free()
+	lag.free()
+
+
 ## Big props need more room than one grid cell: two grandstands 64 px apart still overlap.
 func test_crowding_check_reaches_past_one_cell() -> void:
 	var t := Track.new()

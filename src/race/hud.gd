@@ -198,7 +198,8 @@ func _on_draw() -> void:
 		if car.launch_start and race.clock < 0.9:
 			tag += " LAUNCH!"
 		if Rect2(Vector2.ZERO, size).grow(-6).has_point(p):
-			UI.text(ci, p + Vector2(-UI.text_width(tag) / 2.0, -car.size.y * race.camera.zoom.y * 0.6 - 4), tag, UI.S, car.driver.color)
+			var height := car.size.y * 0.6 - RaceProjection.height_offset(car.visual_height()).y
+			UI.text(ci, p + Vector2(-UI.text_width(tag) / 2.0, -height * race.camera.zoom.y - 4), tag, UI.S, car.driver.color)
 		else:
 			var c := size / 2.0
 			var dir := (p - c).normalized()
