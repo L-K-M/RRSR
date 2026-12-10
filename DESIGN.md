@@ -135,14 +135,15 @@ and the starting grid clear for traffic. The remaining six circuits have marked 
 - Option: split screen (two halves, or four quarters) for players who prefer it.
 - Controllers: any number Godot sees (SDL on desktop, Android's own input on Android), hot-plug, a "press to join"
   screen, per-player device. Two keyboard layouts on desktop. On Android phones, on-screen touch controls for one
-  player (steer, gas, brake, fire front, fire rear, item, drift), hidden when a controller is in use. Drift is RB
-  on a controller and left or right SHIFT on the two keyboard layouts.
+  player (steer, gas, brake, fire front, fire rear, item, drift), hidden when a controller is in use. Hold RT for gas
+  and LB to drift. RB and a right-stick press both use the item. The keyboard layouts use left or right SHIFT
+  to drift. The pause screen shows the controller and the active keyboard and touch layouts.
 
 ## Look
 
 - Low internal resolution (640×360, width grows with wider screens), integer-friendly upscale, chunky pixels.
 - 16-bit pixel art: limited palettes per theme, 1-pixel dark outlines on sprites, light from the top-left.
-  The race view tilts 24 degrees from overhead. Cars use flat-shaded low-poly bodies with their own
+  The race view tilts 32 degrees from overhead. Cars use flat-shaded low-poly bodies with their own
   silhouettes, driver colours and liveries, drawn at the same low resolution as the track. Cars rise above
   their ground shadows during jumps. Garage and shop cards use the overhead car art.
 - Scenery has height, in perspective about the camera centre: buildings, stacks and trees are stacked, shaded

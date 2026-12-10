@@ -1618,10 +1618,10 @@ func test_camera_frames_tilted_ground() -> void:
 	viewport.add_child(cam)
 	cam.make_current()
 	var lead := Car.new()
-	lead.global_position = Vector2(0, -305)
+	lead.global_position = Vector2(0, -335)
 	lead.race_distance = 100.0
 	var lag := Car.new()
-	lag.global_position = Vector2(0, 305)
+	lag.global_position = Vector2(0, 335)
 	cam.targets = [lead, lag]
 	var dropped := cam.frame_targets(0.0, true)
 	check(dropped.is_empty(), "vertical spread that fits the tilted ground was dropped")
@@ -1631,7 +1631,7 @@ func test_camera_frames_tilted_ground() -> void:
 	var view := cam.visible_rect()
 	check((xf * view.position).length() < 0.01 and (xf * view.end).distance_to(Vector2(viewport.size)) < 0.01,
 		"visible_rect does not match the rendered frame")
-	lag.global_position.y = 405
+	lag.global_position.y = 470
 	check(lag in cam.frame_targets(0.0, true), "car outside the farthest frame was kept")
 	viewport.free()
 	lead.free()
@@ -3488,8 +3488,19 @@ func test_drift_boost_beats_top_speed() -> void:
 
 func test_controller_shoulders_and_weapons() -> void:
 	var out := Controls.new()
+	# Keep the gas and steering held while trying each action as in a real drift.
+	var gas := InputEventJoypadMotion.new()
+	gas.device = 7
+	gas.axis = JOY_AXIS_TRIGGER_RIGHT
+	gas.axis_value = 0.8
+	var steer := InputEventJoypadMotion.new()
+	steer.device = gas.device
+	steer.axis = JOY_AXIS_LEFT_X
+	steer.axis_value = -0.8
+	Input.parse_input_event(gas)
+	Input.parse_input_event(steer)
 	var bindings := {
-		JOY_BUTTON_LEFT_SHOULDER: "item", JOY_BUTTON_RIGHT_SHOULDER: "drift",
+		JOY_BUTTON_LEFT_SHOULDER: "drift", JOY_BUTTON_RIGHT_SHOULDER: "item", JOY_BUTTON_RIGHT_STICK: "item",
 		JOY_BUTTON_X: "fire_front", JOY_BUTTON_Y: "fire_rear",
 	}
 	for button in bindings:
@@ -3500,12 +3511,21 @@ func test_controller_shoulders_and_weapons() -> void:
 		Input.parse_input_event(event)
 		Input.flush_buffered_events()
 		Devices.read("joy:7", out)
-		for action in bindings.values():
+		check(is_equal_approx(out.throttle, 0.8) and out.steer < -0.5 and is_zero_approx(out.brake),
+			"button %s did not work alongside accelerator and steering" % button)
+		for action in ["drift", "item", "fire_front", "fire_rear"]:
 			check(out.get(action) == (action == bindings[button]), "button %s incorrectly mapped for %s" % [button, action])
 		event = event.duplicate()
 		event.pressed = false
 		Input.parse_input_event(event)
 		Input.flush_buffered_events()
+	gas = gas.duplicate()
+	steer = steer.duplicate()
+	gas.axis_value = 0.0
+	steer.axis_value = 0.0
+	Input.parse_input_event(gas)
+	Input.parse_input_event(steer)
+	Input.flush_buffered_events()
 
 
 ## The two keyboard layouts drift on different shift keys.

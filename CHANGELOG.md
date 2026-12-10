@@ -2,8 +2,13 @@
 
 ## Unreleased
 
-- Drifting with a charged boost: hold drift (RB, left or right SHIFT, or the DRIFT
+- Drifting with a charged boost: hold drift (LB, left or right SHIFT, or the DRIFT
   touch button) through a bend, watch the sparks heat up, and let go for a boost.
+- Hold RT for gas while drifting with LB. Use RB or press the right stick for
+  items and boost. The pause menu shows the gamepad and active keyboard or touch
+  controls.
+- Low-poly race cars show their sides from a camera tilted 32 degrees from
+  overhead.
 - Dense dust: cars on dirt, sand, grass and snow throw up thick, light clouds
   that hang behind the pack; landings on loose ground, wall hits and wrecks
   burst dust, debris and smoke.

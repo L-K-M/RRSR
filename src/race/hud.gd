@@ -19,11 +19,14 @@ var _finish_time := 0.0
 var _final_lap_time := 0.0
 var _minimap: Minimap
 const PAUSE_ITEMS := ["RESUME", "RESTART RACE", "QUIT TO TITLE"]
-const PAUSE_ROW_HEIGHT := 21.0
+const PAUSE_ROW_HEIGHT := 26.0
+const PAUSE_MARGIN := 14.0
+const PAUSE_MENU_WIDTH := 166.0
+const PAUSE_HEADER_HEIGHT := 38.0
+const CONTROL_TABLE_HEIGHT := 137.0
 const CONTROL_COLUMN_WIDTH := 112.0
 const CONTROL_ACTIONS := ["STEER", "GAS", "BRAKE", "FIRE", "MINE / OIL", "ITEM / BOOST", "DRIFT", "PAUSE"]
 const CONTROL_LAYOUTS := {
-	"joy": ["GAMEPAD", "STICK / D-PAD", "RT / A", "LT / B", "X", "Y", "LB", "RB", "START"],
 	"kb_a": ["WASD", "A / D", "W", "S", "SPACE", "C", "V", "LEFT SHIFT", "ESC"],
 	"kb_b": ["ARROW KEYS", "LEFT / RIGHT", "UP", "DOWN", "L / .", "K / ,", "J / SLASH", "RIGHT SHIFT", "P / ESC"],
 	"touch": ["TOUCH", "SLIDE ON LEFT", "GAS", "BRAKE", "FIRE", "MINE", "ITEM", "DRIFT", "II / BACK"],
@@ -142,16 +145,27 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var size := _draw_node.get_viewport_rect().size
+		var panel := _pause_rect(size, not _control_layouts().is_empty())
 		for i in PAUSE_ITEMS.size():
-			if _row_rect(i, size).has_point(event.position):
+			if _row_rect(i, panel.position).has_point(event.position):
 				_pause_index = i
 				get_viewport().set_input_as_handled()
 				_choose(i)
 				return
 
 
-func _row_rect(i: int, size: Vector2) -> Rect2:
-	return Rect2(size.x / 2.0 - 90.0, floorf(size.y / 2.0) - 94.0 + i * PAUSE_ROW_HEIGHT, 180.0, PAUSE_ROW_HEIGHT)
+func _pause_rect(view: Vector2, has_table: bool) -> Rect2:
+	var width := PAUSE_MENU_WIDTH + PadDiagram.SIZE.x + 2.0 * PAUSE_MARGIN
+	var height := PAUSE_HEADER_HEIGHT + PadDiagram.SIZE.y + PAUSE_MARGIN
+	if has_table:
+		height += CONTROL_TABLE_HEIGHT
+	var size := Vector2(width, height)
+	return Rect2(((view - size) * 0.5).floor(), size)
+
+
+func _row_rect(i: int, at: Vector2) -> Rect2:
+	return Rect2(at + Vector2(PAUSE_MARGIN, PAUSE_HEADER_HEIGHT + i * PAUSE_ROW_HEIGHT),
+		Vector2(PAUSE_MENU_WIDTH - PAUSE_MARGIN, PAUSE_ROW_HEIGHT))
 
 
 func _control_layouts() -> Array[String]:
@@ -160,9 +174,10 @@ func _control_layouts() -> Array[String]:
 		var device := car.driver.device.get_slice(":", 0)
 		if CONTROL_LAYOUTS.has(device) and device not in active:
 			active.append(device)
-	if active.is_empty():
+	if race.humans.is_empty():
 		var device := _pause_device.get_slice(":", 0)
-		active.append(device if CONTROL_LAYOUTS.has(device) else "kb_a")
+		if CONTROL_LAYOUTS.has(device):
+			active.append(device)
 	return active
 
 
@@ -253,34 +268,40 @@ func _on_draw() -> void:
 
 
 func _draw_pause(ci: Control, size: Vector2) -> void:
-	var center_y := floorf(size.y / 2.0)
 	ci.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.6))
-	var lost := _lost_controller()
-	var notice := "" if lost.is_empty() else "%s: CONTROLLER DISCONNECTED - CONNECT A PAD" % lost
-	var menu_width := maxf(232.0, UI.text_width(notice) + 24.0)
-	ci.draw_rect(Rect2(floorf((size.x - menu_width) / 2.0), center_y - 146.0, menu_width, 124.0), UI.BG)
-	UI.text(ci, Vector2(0, center_y - 120), "PAUSED", UI.M, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
-	if lost != "":
-		UI.text(ci, Vector2(0, center_y - 102), notice, UI.S, UI.BAD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
-	for i in PAUSE_ITEMS.size():
-		var row := _row_rect(i, size)
-		var col := UI.INK if i == _pause_index else UI.DIM
-		if i == 0 and lost != "":
-			col = Color(UI.DIM, 0.4)
-		var label: String = ("> %s <" if i == _pause_index else "%s") % PAUSE_ITEMS[i]
-		UI.text(ci, row.position + Vector2(0, 14), label, UI.S, col, HORIZONTAL_ALIGNMENT_CENTER, row.size.x)
-	_draw_controls(ci, size.x, center_y - 18)
-
-
-func _draw_controls(ci: Control, width: float, top: float) -> void:
 	var layouts := _control_layouts()
+	var panel := _pause_rect(size, not layouts.is_empty())
+	var at := panel.position
+	var lost := _lost_controller()
+	ci.draw_rect(panel, UI.BG)
+	UI.text(ci, at + Vector2(PAUSE_MARGIN, 27), "PAUSED", UI.M, UI.GOLD)
+	for i in PAUSE_ITEMS.size():
+		var row := _row_rect(i, at)
+		var col := UI.INK if i == _pause_index else UI.DIM
+		if i == _pause_index:
+			ci.draw_rect(row, Color("222637"))
+			ci.draw_rect(Rect2(row.position, Vector2(2, row.size.y)), UI.GOLD)
+		if i == 0 and lost != "":
+			col = UI.DIM
+		UI.text(ci, row.position + Vector2(10, 17), PAUSE_ITEMS[i], UI.S, col)
+	if lost != "":
+		UI.text(ci, at + Vector2(PAUSE_MARGIN, 136), "%s PAD DISCONNECTED" % lost, UI.S, UI.BAD)
+		UI.text(ci, at + Vector2(PAUSE_MARGIN, 151), "RECONNECT TO RESUME", UI.S, UI.DIM)
+	var diagram := at + Vector2(PAUSE_MENU_WIDTH + PAUSE_MARGIN, PAUSE_HEADER_HEIGHT)
+	UI.text(ci, diagram + Vector2(4, -12), "GAMEPAD", UI.S, UI.GOLD)
+	PadDiagram.draw(ci, diagram)
+	if not layouts.is_empty():
+		_draw_controls(ci, panel, layouts)
+
+
+func _draw_controls(ci: Control, panel: Rect2, layouts: Array[String]) -> void:
 	var table_width := (layouts.size() + 1) * CONTROL_COLUMN_WIDTH + 8.0
-	var at := Vector2(floorf((width - table_width) / 2.0), top)
-	ci.draw_rect(Rect2(at, Vector2(table_width, 154)), UI.BG)
-	ci.draw_rect(Rect2(at + Vector2(8, 24), Vector2(table_width - 16, 1)), UI.DIM)
+	var top := panel.end.y - CONTROL_TABLE_HEIGHT
+	var at := Vector2(floorf(panel.get_center().x - table_width * 0.5), top)
+	ci.draw_rect(Rect2(panel.position.x + PAUSE_MARGIN, top, panel.size.x - 2 * PAUSE_MARGIN, 1), Color("383d52"))
 	UI.text(ci, at + Vector2(12, 16), "CONTROLS", UI.S, UI.GOLD)
 	for i in CONTROL_ACTIONS.size():
-		UI.text(ci, at + Vector2(12, 39 + i * 15), CONTROL_ACTIONS[i], UI.S, UI.DIM)
+		UI.text(ci, at + Vector2(12, 33 + i * 13), CONTROL_ACTIONS[i], UI.S, UI.DIM)
 	for col in layouts.size():
 		var layout := layouts[col]
 		var bindings: Array = CONTROL_LAYOUTS[layout]
@@ -290,7 +311,7 @@ func _draw_controls(ci: Control, width: float, top: float) -> void:
 			var binding: String = bindings[i + 1]
 			if layout == "touch" and binding == "GAS" and Game.settings.get("touch_gas", true):
 				binding = "AUTOMATIC"
-			UI.text(ci, at + Vector2(x, 39 + i * 15), binding)
+			UI.text(ci, at + Vector2(x, 33 + i * 13), binding)
 
 
 func _race_call(ci: Control, size: Vector2, label: String, ink: Color, checkered: bool) -> void:
