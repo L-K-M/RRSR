@@ -138,8 +138,8 @@ func read(device: String, out: Controls) -> void:
 		out.brake = maxf(lt if lt > 0.08 else 0.0, 1.0 if Input.is_joy_button_pressed(id, JOY_BUTTON_B) else 0.0)
 		out.fire_front = Input.is_joy_button_pressed(id, JOY_BUTTON_X)
 		out.drift = Input.is_joy_button_pressed(id, JOY_BUTTON_RIGHT_SHOULDER)
-		out.fire_rear = Input.is_joy_button_pressed(id, JOY_BUTTON_LEFT_SHOULDER)
-		out.item = Input.is_joy_button_pressed(id, JOY_BUTTON_Y)
+		out.fire_rear = Input.is_joy_button_pressed(id, JOY_BUTTON_Y)
+		out.item = Input.is_joy_button_pressed(id, JOY_BUTTON_LEFT_SHOULDER)
 	elif device == "touch":
 		out.copy_from(touch)
 		for action in touch_presses:

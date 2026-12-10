@@ -3457,6 +3457,28 @@ func test_drift_boost_beats_top_speed() -> void:
 	boosted.free()
 
 
+func test_controller_shoulders_and_weapons() -> void:
+	var out := Controls.new()
+	var bindings := {
+		JOY_BUTTON_LEFT_SHOULDER: "item", JOY_BUTTON_RIGHT_SHOULDER: "drift",
+		JOY_BUTTON_X: "fire_front", JOY_BUTTON_Y: "fire_rear",
+	}
+	for button in bindings:
+		var event := InputEventJoypadButton.new()
+		event.device = 7
+		event.button_index = button
+		event.pressed = true
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+		Devices.read("joy:7", out)
+		for action in bindings.values():
+			check(out.get(action) == (action == bindings[button]), "button %s incorrectly mapped for %s" % [button, action])
+		event = event.duplicate()
+		event.pressed = false
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+
+
 ## The two keyboard layouts drift on different shift keys.
 func test_drift_shift_keys() -> void:
 	var out := Controls.new()
