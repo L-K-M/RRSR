@@ -127,7 +127,10 @@ func _process(_dt: float) -> void:
 func _on_draw() -> void:
 	if _buttons.is_empty():
 		_layout()
+	var paused := get_tree().paused
 	for b in _buttons:
+		if paused and b.role != "pause":
+			continue
 		var held := _fingers.values().any(func(f): return f.role == b.role)
 		_canvas.draw_circle(b.pos, b.r, Color(1, 1, 1, 0.28 if held else 0.12))
 		_canvas.draw_arc(b.pos, b.r, 0, TAU, 24, Color(1, 1, 1, 0.5), 1.0)

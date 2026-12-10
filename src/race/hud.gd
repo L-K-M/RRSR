@@ -19,6 +19,15 @@ var _finish_time := 0.0
 var _final_lap_time := 0.0
 var _minimap: Minimap
 const PAUSE_ITEMS := ["RESUME", "RESTART RACE", "QUIT TO TITLE"]
+const PAUSE_ROW_HEIGHT := 21.0
+const CONTROL_COLUMN_WIDTH := 112.0
+const CONTROL_ACTIONS := ["STEER", "GAS", "BRAKE", "FIRE", "MINE / OIL", "ITEM / BOOST", "DRIFT", "PAUSE"]
+const CONTROL_LAYOUTS := {
+	"joy": ["GAMEPAD", "STICK / D-PAD", "RT / A", "LT / B", "X", "Y", "LB", "RB", "START"],
+	"kb_a": ["WASD", "A / D", "W", "S", "SPACE", "C", "V", "LEFT SHIFT", "ESC"],
+	"kb_b": ["ARROW KEYS", "LEFT / RIGHT", "UP", "DOWN", "L / .", "K / ,", "J / SLASH", "RIGHT SHIFT", "P / ESC"],
+	"touch": ["TOUCH", "SLIDE ON LEFT", "GAS", "BRAKE", "FIRE", "MINE", "ITEM", "DRIFT", "II / BACK"],
+}
 
 
 func _ready() -> void:
@@ -142,7 +151,19 @@ func _input(event: InputEvent) -> void:
 
 
 func _row_rect(i: int, size: Vector2) -> Rect2:
-	return Rect2(size.x / 2.0 - 90.0, size.y / 2.0 - 8.0 + i * 14.0 - 11.0, 180.0, 14.0)
+	return Rect2(size.x / 2.0 - 90.0, floorf(size.y / 2.0) - 94.0 + i * PAUSE_ROW_HEIGHT, 180.0, PAUSE_ROW_HEIGHT)
+
+
+func _control_layouts() -> Array[String]:
+	var active: Array[String] = []
+	for car in race.humans:
+		var device := car.driver.device.get_slice(":", 0)
+		if CONTROL_LAYOUTS.has(device) and device not in active:
+			active.append(device)
+	if active.is_empty():
+		var device := _pause_device.get_slice(":", 0)
+		active.append(device if CONTROL_LAYOUTS.has(device) else "kb_a")
+	return active
 
 
 func _lost_controller() -> String:
@@ -227,17 +248,48 @@ func _on_draw() -> void:
 		UI.text(ci, Vector2(0, y), m.text, UI.S, Color(m.color, alpha), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 		y += 14
 	if _paused:
-		ci.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.6))
-		UI.text(ci, Vector2(0, size.y / 2.0 - 40), "PAUSED", UI.M, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
-		var lost := _lost_controller()
-		if lost != "":
-			UI.text(ci, Vector2(0, size.y / 2.0 - 24), "%s: CONTROLLER DISCONNECTED - CONNECT A PAD" % lost, UI.S, UI.BAD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
-		for i in PAUSE_ITEMS.size():
-			var col := UI.INK if i == _pause_index else UI.DIM
-			if i == 0 and lost != "":
-				col = Color(UI.DIM, 0.4)
-			var label: String = ("> %s <" if i == _pause_index else "%s") % PAUSE_ITEMS[i]
-			UI.text(ci, Vector2(0, size.y / 2.0 - 8 + i * 14), label, UI.S, col, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		_draw_pause(ci, size)
+
+
+func _draw_pause(ci: Control, size: Vector2) -> void:
+	var center_y := floorf(size.y / 2.0)
+	ci.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.6))
+	var lost := _lost_controller()
+	var notice := "" if lost.is_empty() else "%s: CONTROLLER DISCONNECTED - CONNECT A PAD" % lost
+	var menu_width := maxf(232.0, UI.text_width(notice) + 24.0)
+	ci.draw_rect(Rect2(floorf((size.x - menu_width) / 2.0), center_y - 146.0, menu_width, 124.0), UI.BG)
+	UI.text(ci, Vector2(0, center_y - 120), "PAUSED", UI.M, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	if lost != "":
+		UI.text(ci, Vector2(0, center_y - 102), notice, UI.S, UI.BAD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	for i in PAUSE_ITEMS.size():
+		var row := _row_rect(i, size)
+		var col := UI.INK if i == _pause_index else UI.DIM
+		if i == 0 and lost != "":
+			col = Color(UI.DIM, 0.4)
+		var label: String = ("> %s <" if i == _pause_index else "%s") % PAUSE_ITEMS[i]
+		UI.text(ci, row.position + Vector2(0, 14), label, UI.S, col, HORIZONTAL_ALIGNMENT_CENTER, row.size.x)
+	_draw_controls(ci, size.x, center_y - 18)
+
+
+func _draw_controls(ci: Control, width: float, top: float) -> void:
+	var layouts := _control_layouts()
+	var table_width := (layouts.size() + 1) * CONTROL_COLUMN_WIDTH + 8.0
+	var at := Vector2(floorf((width - table_width) / 2.0), top)
+	ci.draw_rect(Rect2(at, Vector2(table_width, 154)), UI.BG)
+	ci.draw_rect(Rect2(at + Vector2(8, 24), Vector2(table_width - 16, 1)), UI.DIM)
+	UI.text(ci, at + Vector2(12, 16), "CONTROLS", UI.S, UI.GOLD)
+	for i in CONTROL_ACTIONS.size():
+		UI.text(ci, at + Vector2(12, 39 + i * 15), CONTROL_ACTIONS[i], UI.S, UI.DIM)
+	for col in layouts.size():
+		var layout := layouts[col]
+		var bindings: Array = CONTROL_LAYOUTS[layout]
+		var x := 12 + (col + 1) * CONTROL_COLUMN_WIDTH
+		UI.text(ci, at + Vector2(x, 16), bindings[0], UI.S, UI.GOLD)
+		for i in CONTROL_ACTIONS.size():
+			var binding: String = bindings[i + 1]
+			if layout == "touch" and binding == "GAS" and Game.settings.get("touch_gas", true):
+				binding = "AUTOMATIC"
+			UI.text(ci, at + Vector2(x, 39 + i * 15), binding)
 
 
 func _race_call(ci: Control, size: Vector2, label: String, ink: Color, checkered: bool) -> void:

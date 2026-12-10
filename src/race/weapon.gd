@@ -2,6 +2,13 @@ class_name Weapon
 extends Sprite2D
 ## Rockets, homing rockets and mines. Moved and checked by the race each tick (no physics callbacks).
 
+const MINE_SIZE := 12.0
+const MINE_RING_RADIUS := 7.5
+const MINE_RING_WIDTH := 2.0
+const MINE_EDGE := Color("1c130a")
+const MINE_WARNING := Color("ffd23a")
+const MINE_CORE := Color("ff3b24")
+
 var kind := "rocket"
 var shooter: Car
 var race: Race
@@ -28,7 +35,8 @@ func setup(k: String, car: Car, r: Node) -> void:
 		life = 45.0
 		arm = 0.6
 		radius = 7.0
-		_fit(10.0)
+		_fit(MINE_SIZE)
+		queue_redraw()
 	else:
 		position = car.global_position + fwd * (car.size.y * 0.5 + 6.0)
 		# The first step's shot test starts at the car, so a rocket fired nose-first into a wall cannot
@@ -52,9 +60,32 @@ func _fit(px: float) -> void:
 	scale = Vector2(k, k)
 
 
+func _draw() -> void:
+	if kind != "mine":
+		return
+	# The sprite is fitted to MINE_SIZE; draw in world pixels so the warning keeps its reading size.
+	var unit := 1.0 / scale.x
+	var ring := MINE_RING_RADIUS * unit
+	var width := MINE_RING_WIDTH * unit
+	# Yellow stands out on asphalt. A dark outline carries the shape on snow and sand.
+	for i in 4:
+		var dir := Vector2.RIGHT.rotated(PI * 0.25 + i * PI * 0.5)
+		var start := dir * ring
+		var tip := dir * (ring + 4.0 * unit)
+		draw_line(start, tip, MINE_EDGE, width + 2.0 * unit)
+		draw_line(start, tip - dir * unit, MINE_WARNING, width)
+	draw_arc(Vector2.ZERO, ring, 0.0, TAU, 24, MINE_EDGE, width + 2.0 * unit)
+	draw_arc(Vector2.ZERO, ring, 0.0, TAU, 24, MINE_WARNING, width)
+	if arm <= 0.0:
+		draw_circle(Vector2.ZERO, 2.2 * unit, MINE_CORE)
+
+
 func step(dt: float) -> void:
 	life -= dt
+	var was_arming := arm > 0.0
 	arm -= dt
+	if kind == "mine" and was_arming and arm <= 0.0:
+		queue_redraw()
 	if kind == "homing":
 		var best: Car = null
 		var best_d := 420.0
