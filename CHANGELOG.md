@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Finishes and laps are timed to the moment a car crosses the line, not to the end of the
+  sixtieth of a second it happens in: two cars that finish in the same step are placed in the
+  order they crossed. The results table shows each race time and the gap to the winner, and a
+  finish within five hundredths of the car before is called as a photo finish.
 - Menu rows light up under the mouse pointer and show the pointing-hand cursor, so the menus
   respond before a click. The pointer never moves the keyboard or gamepad selection.
 - A train hit now has its bump sound, pad rumble and camera jolt, like a hard wall hit. Before,
