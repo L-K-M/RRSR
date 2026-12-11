@@ -878,6 +878,54 @@ func test_last_lap_time_is_recorded() -> void:
 	_drop(r)
 
 
+## Driving against the road for more than a second raises the state the HUD shows as WRONG WAY.
+func test_wrong_way_warning() -> void:
+	const DT := 1.0 / 60.0
+	var r := _race("greenfield")
+	r.state = "racing"
+	var t := r.track
+	var car: Car = r.cars[0]
+	var o := t.length * 0.3
+	car.place_at(t.point_at(o), t.heading_at(o), o)
+	var along := t.tangent_at(o)
+	car.velocity = along * 150.0
+	for i in 90:
+		car._update_visuals(DT)
+	check(not car.wrong_way(), "driving with the road counts as the wrong way")
+	car.velocity = -along * 150.0
+	for i in 50:
+		car._update_visuals(DT)
+	check(not car.wrong_way(), "half a second backwards already counts as the wrong way")
+	for i in 20:
+		car._update_visuals(DT)
+	check(car.wrong_way(), "driving backwards for over a second does not count")
+	car.velocity = along * 150.0
+	car._update_visuals(DT)
+	check(not car.wrong_way(), "the warning stays after turning round")
+	car.velocity = -along * (Car.WRONG_WAY_SPEED - 5.0)
+	for i in 120:
+		car._update_visuals(DT)
+	check(not car.wrong_way(), "creeping back below the speed threshold counts as the wrong way")
+	car.velocity = -along * 150.0
+	for i in 90:
+		car._update_visuals(DT)
+	car.take_damage(200.0, null)
+	check(not car.wrong_way(), "a wrecked car still counts as the wrong way")
+	# On a shortcut the road is the branch's own line, not the main road's.
+	var route := t.alternate_routes[0]
+	car.place_at(route.start + route.direction * (route.length * 0.5), route.direction.angle() + PI / 2.0)
+	car.alternate_route = route
+	car.velocity = route.direction * 150.0
+	for i in 90:
+		car._update_visuals(DT)
+	check(not car.wrong_way(), "a shortcut driven forwards counts as the wrong way")
+	car.velocity = -route.direction * 150.0
+	for i in 90:
+		car._update_visuals(DT)
+	check(car.wrong_way(), "a shortcut driven backwards does not count")
+	_drop(r)
+
+
 ## Lap records survive a save, ignore a damaged file and only move to a faster lap.
 func test_lap_records_round_trip() -> void:
 	Records.reset(_test_records)

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A car that rolls against the road for more than a second shows WRONG WAY over the car and in
+  its panel. A spin, a reverse out of a wall and a shortcut driven forwards do not trigger it.
 - Lap records: each circuit keeps its fastest lap, saved on the device. A new record is
   called out in the race and on the results screen, and the circuit screen shows the time
   to beat.
