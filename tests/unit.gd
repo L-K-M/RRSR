@@ -4500,6 +4500,76 @@ func test_champion_wins_prize_car() -> void:
 	check(prize.size() == 1 and Cars.get_car(prize[0].id).class == Catalog.SERIES[0].prize_car, "no prize car: %s" % [Game.new_unlocks])
 
 
+## Drivers level on points are split by countback: more wins first, then more second places and so on. The sort
+## used to leave their order to chance, so it could differ between the table, the grid and the title.
+func test_cup_ties_go_to_more_wins() -> void:
+	_human("kb_a")
+	Game.start_season(0)
+	var b: Driver = Game.field[1]
+	var a: Driver = Game.field[3]   # after b in the field, which settled the tie before
+	var rest: Array[Driver] = Game.field.filter(func(d): return d != a and d != b)
+	var first: Array[Driver] = [a, b]
+	first.append_array(rest)
+	_finish(first)
+	Game.round_index += 1
+	var second: Array[Driver] = [rest[0], rest[1], b, rest[2], a]
+	second.append_array(rest.slice(3))
+	_finish(second)
+	check(a.points == b.points, "test setup: %d and %d points" % [a.points, b.points])
+	var table := Game.standings()
+	check(table.find(a) < table.find(b), "a win (1st and 5th) lost a tie to 2nd and 3rd")
+	var grid := Game.grid_order()
+	check(grid.find(a) > grid.find(b), "the grid does not start the cup leader behind")
+
+
+## With the same places in a different order, the better place in the latest race decides.
+func test_cup_ties_go_to_the_latest_race_on_equal_countback() -> void:
+	_human("kb_a")
+	Game.start_season(0)
+	var a: Driver = Game.field[1]
+	var b: Driver = Game.field[3]
+	var rest: Array[Driver] = Game.field.filter(func(d): return d != a and d != b)
+	var first: Array[Driver] = [a, b]
+	first.append_array(rest)
+	_finish(first)
+	Game.round_index += 1
+	var second: Array[Driver] = [b, a]
+	second.append_array(rest)
+	_finish(second)
+	var table := Game.standings()
+	check(table.find(b) < table.find(a), "the winner of the latest race lost a full countback tie")
+	check(table == Game.standings(), "the standings changed between two calls")
+
+
+## The title, and with it the prize car, follows the same rule: a human level on points with a computer driver is
+## champion with more wins, and is not champion with fewer, though humans come first in the field.
+func test_cup_title_tie_decides_the_prize_car() -> void:
+	for human_wins in [true, false]:
+		Game.humans.clear()
+		var h := _human("kb_a")
+		Game.start_season(0)
+		Game.round_index = Game.series_length() - 1
+		var ai: Driver = Game.field[1]
+		var winner := h if human_wins else ai
+		var loser := ai if human_wins else h
+		# Before the final: the one with a win has 13 points (1st, 6th, out), the other 14 (2nd, 3rd, out).
+		winner.places = [1, 6, 0]
+		winner.points = 13
+		loser.places = [2, 3, 0]
+		loser.points = 14
+		for d in Game.field:
+			if d != h and d != ai:
+				d.places = [0, 0, 0]
+		var rest: Array[Driver] = Game.field.filter(func(d): return d != h and d != ai)
+		var final: Array[Driver] = [rest[0], rest[1], winner, loser]
+		final.append_array(rest.slice(2))
+		_finish(final)
+		check(h.points == ai.points, "test setup: %d and %d points" % [h.points, ai.points])
+		check(Game.standings()[0] == winner, "the title went to %s" % Game.standings()[0].name)
+		var prize := Game.new_unlocks.filter(func(u): return u.why.ends_with("CHAMPION"))
+		check(prize.size() == (1 if human_wins else 0), "prize cars with human_wins=%s: %s" % [human_wins, prize])
+
+
 ## A season limits the starting car to the series' class; a quick race offers the whole garage.
 func test_car_choices() -> void:
 	_human("kb_a")

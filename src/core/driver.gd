@@ -13,6 +13,7 @@ var lane := 0.0             ## computer drivers: preferred racing-line offset
 
 var money := Catalog.START_MONEY
 var points := 0
+var places: Array[int] = []  ## place in each race of the season so far (0: not in it); settles ties on points
 var licence := 3
 var out := false
 var licence_bought := false ## a new licence can be bought once per season
