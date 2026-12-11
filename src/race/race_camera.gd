@@ -5,11 +5,14 @@ extends Camera2D
 
 const NEAR := 1.25   ## closest zoom (bigger = closer)
 const FAR := 0.5     ## farthest zoom
+## Knockout stays closer: the cars stay bigger, and a player who falls a screen behind is out sooner.
+const KNOCKOUT_FAR := 0.75
 const PAD := 70.0
 const LOOK := 0.32   ## seconds of look-ahead
 
 var relief := RoadRelief.new()
 var targets: Array = []   ## Car
+var far := FAR            ## this race's farthest zoom
 var _zoom := 1.0
 var _shake := 0.0
 var _shake_rng := RandomNumberGenerator.new()
@@ -38,12 +41,12 @@ func frame_targets(dt: float, instant := false) -> Array:
 		var r := _car_box(c)
 		var b := r if kept.is_empty() else box.merge(r)
 		var need := minf(view.x / b.size.x, view.y / b.size.y)
-		if kept.is_empty() or need >= FAR:
+		if kept.is_empty() or need >= far:
 			kept.append(c)
 			box = b
 		else:
 			dropped.append(c)
-	var z := clampf(minf(view.x / box.size.x, view.y / box.size.y), FAR, NEAR)
+	var z := clampf(minf(view.x / box.size.x, view.y / box.size.y), far, NEAR)
 	if kept.size() == 1:
 		var spd := absf((kept[0] as Car).speed())
 		z = lerpf(NEAR, 0.95, clampf(spd / 330.0, 0.0, 1.0))
