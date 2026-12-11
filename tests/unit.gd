@@ -4145,45 +4145,55 @@ func test_drift_boost_beats_top_speed() -> void:
 	boosted.free()
 
 
+## Pads use the classic kart layout with one button per action: A gas, B brake, RB drift, LB item,
+## X fire and Y mine. The triggers and the right-stick press do nothing in a race.
 func test_controller_shoulders_and_weapons() -> void:
 	var out := Controls.new()
 	# Keep the gas and steering held while trying each action as in a real drift.
-	var gas := InputEventJoypadMotion.new()
-	gas.device = 7
-	gas.axis = JOY_AXIS_TRIGGER_RIGHT
-	gas.axis_value = 0.8
-	var steer := InputEventJoypadMotion.new()
-	steer.device = gas.device
-	steer.axis = JOY_AXIS_LEFT_X
-	steer.axis_value = -0.8
-	Input.parse_input_event(gas)
-	Input.parse_input_event(steer)
+	_move_joy(JOY_AXIS_LEFT_X, -0.8)
+	_press_joy(JOY_BUTTON_A, true)
 	var bindings := {
-		JOY_BUTTON_RIGHT_SHOULDER: "drift", JOY_BUTTON_LEFT_SHOULDER: "item", JOY_BUTTON_RIGHT_STICK: "item",
+		JOY_BUTTON_RIGHT_SHOULDER: "drift", JOY_BUTTON_LEFT_SHOULDER: "item", JOY_BUTTON_RIGHT_STICK: "",
 		JOY_BUTTON_X: "fire_front", JOY_BUTTON_Y: "fire_rear",
 	}
 	for button in bindings:
-		var event := InputEventJoypadButton.new()
-		event.device = 7
-		event.button_index = button
-		event.pressed = true
-		Input.parse_input_event(event)
-		Input.flush_buffered_events()
+		_press_joy(button, true)
 		Devices.read("joy:7", out)
-		check(is_equal_approx(out.throttle, 0.8) and out.steer < -0.5 and is_zero_approx(out.brake),
-			"button %s did not work alongside accelerator and steering" % button)
+		check(is_equal_approx(out.throttle, 1.0) and out.steer < -0.5 and is_zero_approx(out.brake),
+			"button %s did not work alongside gas and steering" % button)
 		for action in ["drift", "item", "fire_front", "fire_rear"]:
 			check(out.get(action) == (action == bindings[button]), "button %s incorrectly mapped for %s" % [button, action])
-		event = event.duplicate()
-		event.pressed = false
-		Input.parse_input_event(event)
-		Input.flush_buffered_events()
-	gas = gas.duplicate()
-	steer = steer.duplicate()
-	gas.axis_value = 0.0
-	steer.axis_value = 0.0
-	Input.parse_input_event(gas)
-	Input.parse_input_event(steer)
+		_press_joy(button, false)
+	_press_joy(JOY_BUTTON_A, false)
+
+	_press_joy(JOY_BUTTON_B, true)
+	Devices.read("joy:7", out)
+	check(is_zero_approx(out.throttle) and is_equal_approx(out.brake, 1.0), "B does not brake on its own")
+	_press_joy(JOY_BUTTON_B, false)
+
+	for axis in [JOY_AXIS_TRIGGER_RIGHT, JOY_AXIS_TRIGGER_LEFT]:
+		_move_joy(axis, 1.0)
+		Devices.read("joy:7", out)
+		check(is_zero_approx(out.throttle) and is_zero_approx(out.brake), "trigger axis %d still drives the car" % axis)
+		_move_joy(axis, 0.0)
+	_move_joy(JOY_AXIS_LEFT_X, 0.0)
+
+
+func _press_joy(button: JoyButton, pressed: bool) -> void:
+	var event := InputEventJoypadButton.new()
+	event.device = 7
+	event.button_index = button
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func _move_joy(axis: JoyAxis, value: float) -> void:
+	var event := InputEventJoypadMotion.new()
+	event.device = 7
+	event.axis = axis
+	event.axis_value = value
+	Input.parse_input_event(event)
 	Input.flush_buffered_events()
 
 

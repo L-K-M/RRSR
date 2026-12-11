@@ -11,9 +11,10 @@
   above or below the grid pages it, and the mouse wheel scrolls it.
 - Drifting with a charged boost: hold drift (RB, left or right SHIFT, or the DRIFT
   touch button) through a bend, watch the sparks heat up, and let go for a boost.
-- Hold RT for gas while drifting with RB. Use LB or press the right stick for
-  items and boost. The pause menu shows the gamepad and active keyboard or touch
-  controls.
+- Pads use the classic kart layout: hold A for gas and RB to drift, B brakes
+  and LB uses items and boost. Each action has one button, so RT, LT and the
+  right-stick press no longer drive the car. The pause menu shows the gamepad
+  and active keyboard or touch controls.
 - Low-poly race cars show their sides from a camera tilted 32 degrees from
   overhead.
 - Hills, dunes and snowy slopes give the ground around natural circuits height.
