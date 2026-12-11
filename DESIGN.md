@@ -14,7 +14,8 @@ everybody in view. No names, characters, tracks, graphics, sounds or music from 
    the garage, everyone at once in their own panel. The cup caps the class.
 3. **Race.** Standing start, four laps (setting). Weapons, damage, jumps, gates, trains, tunnels, surfaces.
 4. **Results.** Prize money by finishing position and bonuses for fastest lap and most hits. Every racer continues
-   through all four rounds; the accumulated points decide the cup.
+   through all four rounds; the accumulated points decide the cup. A player's best lap that beats the circuit's
+   record (kept on the device, one per circuit whatever the car) is announced as the new lap record.
 5. **Press room.** Sometimes a reporter, a sponsor or the race steward stops a player with a question and three
    answers; the answer earns a bonus or a fine. Original characters and writing; questions react to what happened
    (wrecks caused, wins, last place).
@@ -155,8 +156,9 @@ and the starting grid clear for traffic. The remaining six circuits have marked 
 - Option: split screen (two halves, or four quarters) for players who prefer it.
 - Controllers: any number Godot sees (SDL on desktop, Android's own input on Android), hot-plug, a "press to join"
   screen, per-player device. Two keyboard layouts on desktop. On Android phones, on-screen touch controls for one
-  player (steer, gas, brake, fire front, fire rear, item, drift), hidden when a controller is in use. Hold RT for gas
-  and RB to drift. LB and a right-stick press both use the item. The keyboard layouts use left or right SHIFT
+  player (steer, gas, brake, fire front, fire rear, item, drift), hidden when a controller is in use. Pads use the
+  classic kart layout with one button per action: hold A for gas and RB to drift, B brakes and LB uses the
+  item; the triggers are unbound. The keyboard layouts use left or right SHIFT
   to drift. The pause screen shows the controller and the active keyboard and touch layouts.
 
 ## Look

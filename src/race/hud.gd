@@ -16,6 +16,7 @@ var _pause_device := ""
 var _best_seen := {}   ## car instance id -> the best lap already seen, for the new-best flash
 var _best_flash := {}  ## car instance id -> seconds the best-lap flash still shows
 var _finish_banner := ""
+var _finish_detail := ""
 var _finish_time := 0.0
 var _final_lap_time := 0.0
 var _minimap: Minimap
@@ -51,14 +52,26 @@ func _ready() -> void:
 	add_child(_draw_node)
 
 
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_APPLICATION_FOCUS_OUT or race == null or _paused:
+		return
+	if race.state != "done" and not Game.autopilot:
+		_pause("")
+
+
 func message(s: String, c: Color) -> void:
 	_messages.append({"text": s, "color": c, "t": 2.5})
 	if _messages.size() > 4:
 		_messages.pop_front()
 
 
-func player_finished(car: Car) -> void:
+## `gap` is the time to the car that crossed just before this one (INF when it is the first finisher).
+func player_finished(car: Car, gap := INF) -> void:
 	_finish_banner = "%s FINISHED" % car.driver.label()
+	_finish_detail = ""
+	if absf(gap) < Race.PHOTO_FINISH:
+		_finish_banner = "PHOTO FINISH"
+		_finish_detail = "%s BY %.3f" % [car.driver.label(), absf(gap)]
 	_finish_time = 1.5
 
 
@@ -140,7 +153,11 @@ func _track_best_laps() -> void:
 			continue
 		if prev > 0.0:
 			_best_flash[id] = 2.0
-			message("%s BEST LAP %s" % [car.driver.label(), UI.time(car.best_lap)], car.driver.color)
+			var held := Records.best(race.track.id)
+			if held <= 0.0 or car.best_lap < held:
+				message("%s LAP RECORD %s" % [car.driver.label(), UI.time(car.best_lap)], UI.GOLD)
+			else:
+				message("%s BEST LAP %s" % [car.driver.label(), UI.time(car.best_lap)], car.driver.color)
 		_best_seen[id] = car.best_lap
 
 
@@ -326,6 +343,8 @@ func _on_draw() -> void:
 		_race_call(ci, size, _round_call, _round_ink, false)
 	elif _finish_time > 0.0:
 		_race_call(ci, size, _finish_banner, UI.INK, true)
+		if not _finish_detail.is_empty():
+			UI.text(ci, Vector2(0, size.y * 0.5 - 16.0), _finish_detail, UI.S, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	elif _final_lap_time > 0.0:
 		_race_call(ci, size, "FINAL LAP", UI.GOLD, true)
 	elif race.clock < 1.0 or _go_time > 0.0:
