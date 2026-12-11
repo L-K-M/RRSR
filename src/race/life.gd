@@ -901,7 +901,7 @@ func _draw_layer(layer: _Layer) -> void:
 
 func _sprite(layer: _Layer, g: _Group, a: _Agent, at: Vector2, col: Color) -> void:
 	var src := g.cells[a.col * SheetQuads.GRID.y + a.frame]
-	layer.draw_set_transform(at, a.dir.angle() + PI / 2.0)
+	layer.draw_set_transform(_track.terrain.ground_position(at), a.dir.angle() + PI / 2.0)
 	var corner := g.pivot if g.pivot.is_finite() else -src.size * 0.5
 	layer.draw_texture_rect_region(g.texture, Rect2(corner, src.size), src, col)
 

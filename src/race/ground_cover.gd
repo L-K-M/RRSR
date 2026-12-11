@@ -231,7 +231,7 @@ func _put(e: Dictionary, cells: Array[Rect2], cell: int, p: Vector2, quads: Shee
 		return
 	var angle := _rng.randf() * TAU if turn else 0.0
 	var flip: bool = e.get("flip", false) and _rng.randf() < 0.5
-	quads.add(rect, at, angle, flip)
+	quads.add(rect, _track.terrain.ground_position(at), angle, flip)
 	spots.append(at)
 	reaches.append(reach)
 

@@ -313,7 +313,7 @@ func build(d: Dictionary) -> void:
 	for spec: Dictionary in data.get("routes", []):
 		alternate_routes.append(AlternateRoute.new(self, spec))
 	_compute_walls()
-	_build_ground()
+	var ground := _build_ground()
 	# On the ground, under everything else: the road crosses each creek at its gap. Each keeps clear of the ones
 	# laid before it.
 	var laid := {}
@@ -359,6 +359,7 @@ func build(d: Dictionary) -> void:
 	_build_walls()
 	_build_pads(1)   # on the bridge decks, which _build_walls lays
 	_build_start()
+	terrain.add_relief(self, ground)
 	_build_decor()
 	if crosswind != 0.0:
 		scenery.build_windsocks(self)
@@ -1279,7 +1280,7 @@ func _runs(points: PackedVector2Array, keep: Array[bool]) -> Array[Dictionary]:
 	return runs
 
 
-func _build_ground() -> void:
+func _build_ground() -> Polygon2D:
 	var theme: String = data.get("theme", "")
 	var palettes := {"heaven": Color("a7d8f5"), "hell": Color("8e382b"), "fantasy": Color("af7bc9"),
 		"tiny": Color("dfbb8e"), "toys": Color("d9b788"), "clockwork": Color("b2916c"),
@@ -1315,6 +1316,7 @@ func _build_ground() -> void:
 	# What lies on the ground, laid once the scenery stands, under all the rest.
 	cover = GroundCover.new()
 	add_child(cover)
+	return g
 
 
 ## A one-sided section: a strip from its ragged inner edge out to the wall.
@@ -3097,14 +3099,14 @@ func _place_prop(layer: Node2D, grid: Dictionary, kind: String, p: Vector2, size
 		# The shadow falls away from the sun, longer for taller things.
 		var shadow := Sprite2D.new()
 		shadow.texture = tex
-		shadow.position = p + SUN_SHADOW * height
+		shadow.position = terrain.ground_position(p + SUN_SHADOW * height)
 		shadow.rotation = turn
 		shadow.scale = Vector2(k, k)
 		shadow.modulate = Color(0.05, 0.04, 0.03, 0.26)
 		layer.add_child(shadow)
 	var s := Sprite2D.new()
 	s.texture = tex
-	s.position = p
+	s.position = terrain.ground_position(p)
 	s.rotation = turn
 	s.scale = Vector2(k, k)
 	if kind == "cactus" and data.get("theme", "") == "hell":

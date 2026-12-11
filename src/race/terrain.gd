@@ -44,6 +44,7 @@ var kinds := {}                ## this world's KINDS entry, or empty
 var _size := Vector2i.ZERO
 var _field := PackedByteArray()   ## how damp each cell lies, 0 to 255, row by row
 var _texture: ImageTexture
+var _relief: TerrainRelief
 
 
 ## The field for `track`'s ground over `area`, drawn from `surface` (its texture `ground`, or null for a plain
@@ -82,6 +83,19 @@ func _init(track: Track, area: Rect2, surface: String, ground: Texture2D, scale:
 		material.set_shader_parameter(which + "_tint", undo if which in kinds.own else Vector4.ONE)
 	material.set_shader_parameter("damp_at", DAMP if kinds.damp != "" else 2.0)
 	material.set_shader_parameter("dry_at", DRY if kinds.dry != "" else -1.0)
+
+
+func add_relief(track: Track, ground: Polygon2D) -> void:
+	if material == null or track.is_table_course() or track.data.get("theme", "") == "harbor":
+		return
+	_relief = TerrainRelief.new()
+	_relief.build(track, ground)
+	ground.add_child(_relief)
+
+
+## The drawn position of something on the ground. Placement and collisions use the original point.
+func ground_position(point: Vector2) -> Vector2:
+	return _relief.ground_position(point) if _relief != null else point
 
 
 ## How damp the land lies at `p`, from 0 to 1, without the grain: above DAMP the damp ground shows, below DRY the dry.

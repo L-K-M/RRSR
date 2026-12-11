@@ -193,11 +193,13 @@ and the starting grid clear for traffic. The remaining six circuits have marked 
   the bends, and oil under the grid and where cars brake hardest. A dirt road holds puddles in its wheel tracks
   and a snow road ice, with stones pushed to their edges, and where cars have run wide out of a sharp bend their
   ruts cross the verge into the runoff and come back, with turf torn up on grass.
-- The ground varies as land does. Where a world has more than one kind of ground, its damp hollows grow one and its
-  dry rises another: lush and dry grass, a clay pan and wind-scoured gravel in the desert, dune grass behind a
-  beach, drifted crust and scree in the snow, old lava and ash in hell, the dark plains in the moon's basins. The
-  ground lies damper along a creek and in the shade of trees, and drier and worn round rocks, buildings and the
-  paddock; each boundary is ragged, and each pixel is one ground's own, so the palettes hold. On it lie the small
+- The ground rises into grassy hills, dunes and snowbanks. The slopes catch the same top-left light as the cars,
+  and the ground stays level at the road, shortcuts, railways and water. Where a world has more than one kind of
+  ground, its damp hollows grow one and its dry rises another: lush and dry grass, a clay pan and wind-scoured
+  gravel in the desert, dune grass behind a beach, drifted crust and scree in the snow, old lava and ash in hell,
+  the dark plains in the moon's basins. The ground lies damper along a creek and in the shade of trees, and drier
+  and worn round rocks, buildings and the paddock. The boundaries are ragged, and each pixel comes from one
+  ground's own palette. On it lie the small
   things that would: wild flowers in clumps, molehills and worn patches, puddles in the hollows, long grass along
   the far side of the walls where no mower reaches, stones round the rocks, leaves, needles and mushrooms under
   the trees, shells and weed along a beach's strand line, ropes and chains along a quay, glowing cracks and embers

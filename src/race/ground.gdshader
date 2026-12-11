@@ -17,13 +17,20 @@ uniform float damp_at = 2.0;       // out of reach: no damp texture
 uniform float dry_at = -1.0;       // out of reach: no dry texture
 uniform float grain_reach = 0.0;   // how far the grain moves a boundary, in the field's units
 uniform float grain_span = 256.0;  // world pixels across one repeat of the grain
+uniform bool relief = false;
+uniform vec4 relief_tint = vec4(1.0);
 
 varying vec2 world;
 varying vec4 shade;
 
 void vertex() {
-	world = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
+	// On the relief mesh UV is the world point before height moves the vertex.
+	world = (MODEL_MATRIX * vec4(relief ? UV : VERTEX, 0.0, 1.0)).xy;
 	shade = COLOR;
+	if (relief) {
+		shade = relief_tint;
+		shade.rgb *= 1.0 + (COLOR.r - 128.0 / 255.0) * 1.6;
+	}
 }
 
 void fragment() {
