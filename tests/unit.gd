@@ -628,6 +628,52 @@ func test_finished_cars_drive_a_cool_down_lap() -> void:
 	_drop(r)
 
 
+## A player past the line hands the car to a computer driver for the cool-down lap: it drives on along the road,
+## and the player's held keys (here steering into the wall and firing) no longer reach it. Pads give it no boost.
+func test_finished_player_is_driven_round_the_cool_down_lap() -> void:
+	_free_dropped_races()
+	_human("kb_a")
+	var r := _race("greenfield")
+	r.state = "racing"
+	r.clock = 60.0
+	var car: Car = r.humans[0]
+	var o := r.track.length * 0.05
+	car.place_at(r.track.point_at(o), r.track.heading_at(o), o)
+	car.race_distance = r.laps * r.track.length + o
+	r._laps_and_places()
+	check(car.finished, "test setup: the player did not finish")
+	car.driver.ammo.rocket = 3
+	var keys := [KEY_SPACE, KEY_A]
+	for key in keys:
+		var e := InputEventKey.new()
+		e.physical_keycode = key
+		e.keycode = key
+		e.pressed = true
+		Input.parse_input_event(e)
+	Input.flush_buffered_events()
+	var start := car.race_distance
+	var hits := r.track.pad_hits
+	for i in 180:
+		r.step(1.0 / 60.0)
+	check(r._cool_down.has(car), "no cool-down driver for the player")
+	check(not car.controls.fire_front and car.driver.ammo.rocket == 3, "the player's fire key reached a finished car")
+	check(car.race_distance - start > 250.0, "a finished player's car drove only %.0f px in three seconds" % (car.race_distance - start))
+	for key in keys:
+		var e := InputEventKey.new()
+		e.physical_keycode = key
+		e.keycode = key
+		e.pressed = false
+		Input.parse_input_event(e)
+	Input.flush_buffered_events()
+	var pad: Dictionary = r.track.pads[0]
+	var at: float = (pad.from + pad.to) * 0.5
+	car.place_at(r.track.point_at(at) + r.track.right_at(at) * float(pad.lat), r.track.heading_at(at), at)
+	car.boost_timer = 0.0
+	car._track_progress()
+	check(car.boost_timer == 0.0 and r.track.pad_hits == hits, "a boost pad boosted a finished car")
+	_drop(r)
+
+
 ## Shots, seekers and blasts pass a car on its cool-down lap: it is out of the race, not a shield.
 func test_weapons_ignore_finished_cars() -> void:
 	var r := _race("greenfield")
