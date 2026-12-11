@@ -24,6 +24,7 @@ var damage := 0.0           ## carried between races until repaired
 
 ## Last race
 var last_pos := 0
+var last_finished := false
 var last_prize := 0
 var last_bonus := 0         ## fastest lap and most hits
 var last_hits := 0

@@ -11,6 +11,7 @@ const LAP_COLUMN := Vector2(276, 56)
 const PRIZE_COLUMN := Vector2(336, 49)
 const POINTS_COLUMN := Vector2(389, 21)
 const TABLE_WIDTH := 410.0
+const STATUS_X := 416.0   ## DNF marker, just past the table's right edge
 
 var _notes: Array[Dictionary] = []
 var _track_name := ""
@@ -57,6 +58,7 @@ func _draw_screen(size: Vector2) -> void:
 	title("RESULTS - " + _track_name, 24)
 	var x0 := floorf(size.x / 2.0 - TABLE_WIDTH / 2.0)
 	var y := 50.0
+	var has_dnf := Game.last_order.any(func(d): return not d.last_finished)
 	UI.text(self, Vector2(x0, y), "POS", UI.S, UI.DIM)
 	UI.text(self, Vector2(x0 + 64, y), "DRIVER", UI.S, UI.DIM)
 	var knockout := Game.quick and Game.quick_rules == Game.QuickRules.KNOCKOUT
@@ -65,6 +67,8 @@ func _draw_screen(size: Vector2) -> void:
 	_number(Vector2(x0, y), LAP_COLUMN, "ROUNDS" if knockout else "BEST LAP", UI.DIM)
 	_number(Vector2(x0, y), PRIZE_COLUMN, "PRIZE", UI.DIM)
 	_number(Vector2(x0, y), POINTS_COLUMN, "PTS", UI.DIM)
+	if has_dnf:
+		UI.text(self, Vector2(x0 + STATUS_X, y), "STATUS", UI.S, UI.DIM)
 	y += 6
 	# The winner's time is the reference for everyone else's gap; nobody has one without a finisher.
 	var winner := Game.last_order[0] if not Game.last_order.is_empty() else null
@@ -92,10 +96,14 @@ func _draw_screen(size: Vector2) -> void:
 		_number(at, LAP_COLUMN, str(d.last_rounds) if knockout else lap, ink)
 		_number(at, PRIZE_COLUMN, UI.money(d.last_prize + d.last_bonus), ink)
 		_number(at, POINTS_COLUMN, str(points), ink)
+		if not d.last_finished:
+			UI.text(self, at + Vector2(STATUS_X, 0), "DNF", UI.S, UI.DIM)
 	y += 20
 	for n in _notes:
 		centre(n.text, y, n.c)
 		y += 13
+	if has_dnf:
+		centre("DNF: DID NOT FINISH", y, UI.DIM)
 	if t > 0.8:
 		centre("PRESS A / ENTER TO CONTINUE", size.y - 14, UI.GOLD if int(t * 2) % 2 == 0 else UI.DIM)
 

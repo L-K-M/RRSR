@@ -355,6 +355,7 @@ func _end() -> void:
 	var order: Array[Driver] = []
 	var records: Array[Dictionary] = []
 	for c in ranking():
+		c.driver.last_finished = c.finished
 		c.driver.best_lap = c.best_lap
 		c.driver.last_rounds = c.rounds
 		c.driver.finish_time = c.finish_time
