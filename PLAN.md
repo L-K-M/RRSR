@@ -63,7 +63,10 @@ Done and verified:
     shop sells any garage car with a trade-in; GARAGE on the title screen.
   - Computer drivers, rockets, homing missiles, mines and oil. Up to eight humans on keyboards (two layouts),
     gamepads or touch.
-  - A shared camera that zooms to fit everyone; laggards off screen for 3 s respawn next to the pack.
+  - A shared camera that zooms to fit everyone; laggards off screen for 3 s blow up at the edge and respawn behind
+    the pack.
+  - Quick Race rule sets: Classic, Stock, Mayhem and Knockout (players only; the last car on screen wins each
+    round).
   - Auto-pause when a joined controller disconnects. Android Back acts as back/pause, never quit.
 - **Names and ids:**
   - The project name is the short **RRSR**, used for the macOS app, files, the save folder and the Android launcher;

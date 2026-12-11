@@ -29,7 +29,9 @@ Android. See [DESIGN.md](DESIGN.md).
   accelerates by itself (OPTIONS > TOUCH AUTO GAS). Android's Back gesture pauses.
 - **Pause:** a labeled controller diagram and the active keyboard or touch controls appear alongside the pause menu.
 - **Cups:** Horizon, Mythic, Wild Scale and Hyperspace each contain four different races. Every player races all
-  four rounds; the most points wins. Quick Race lets you select any circuit.
+  four rounds; the most points wins. Quick Race lets you select any circuit and a rule set: Classic, Stock (no
+  weapons), Mayhem (more ammo and ram plates) or Knockout (two or more players, no computer cars: fall off the
+  screen and you are out of the round; the last player on screen wins it).
 - **Tracks:** widths change around each lap. Loose dirt and sand encourage drifting; wind and low gravity change
   the handling on some circuits. Supply beacons grant a surprise item when collected.
 - **Cars:** 108 original cars in five classes (D to S), each with its own speed, acceleration, handling, armour,
@@ -38,8 +40,9 @@ Android. See [DESIGN.md](DESIGN.md).
   the cup for a prize car. Everyone picks a car before the first race (cups allow classes D, C, B and A
   respectively); the shop sells any car in the garage, less a trade-in for the old one.
   GARAGE on the title screen shows the collection. It is saved per device in `user://garage.cfg`.
-- **Camera:** one shared screen. It zooms out as the players spread; anyone left off screen for three seconds
-  is put back on the road behind the pack.
+- **Camera:** one shared screen. It zooms out as the players spread, up to a limit; anyone left off screen for
+  three seconds blows up at the edge and is put back on the road behind the pack, which can move them past
+  computer cars.
 
 ## Running and building
 

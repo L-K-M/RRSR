@@ -64,10 +64,21 @@ Wreck a rival within three seconds of hitting them to earn 1.15 seconds of turbo
 inside the road at speed with the car moving along the course to earn a shorter boost. Both rewards work
 without an extra button. They extend an active boost only if their duration is longer.
 
-Quick Race offers three rule sets on every circuit. Classic uses the usual combat and supply rules.
+Quick Race offers four rule sets on every circuit. Classic uses the usual combat and supply rules.
 Stock takes weapons out of the loadouts and gives every dock a turbo charge. Contact still counts.
 Mayhem gives everyone the same larger ammo stock and ram plates, and its supply docks recharge
 after four seconds. The selected rules carry through car selection and race restarts. Cups use Classic.
+
+Knockout is a contest between two or more players, with no computer cars, the Classic loadout and
+supplies, and a camera that zooms out less far (0.75 instead of 0.5). A player who falls off the
+screen is knocked out of the round: their car blows up at the edge and stays out until the round ends.
+The last player on the screen wins the round. Then every car lines up at a standstill in two columns,
+with the winner in front, where they were or on the nearest clear stretch behind, and the next round
+starts two seconds later. Shots and mines from the last round are cleared. Each player keeps their
+progress through the line-up. The first player to cover the configured race distance and cross the
+finish line wins the final round, and the race ends 2.5 seconds later. Most rounds won wins the race.
+Finishing order, then progress by distance, breaks ties. The panels count rounds instead of lap times, and the
+results list rounds won in place of the best lap.
 
 ## Tracks
 
@@ -136,7 +147,9 @@ and the starting grid clear for traffic. The remaining six circuits have marked 
 - The join screen shows eight slots in two rows of four. In a race the per-player panels use the four corners,
   with the extra four stacked inward so they never overlap.
 - If the humans spread out past the farthest zoom, the camera keeps the leading group; a player off screen sees an
-  arrow at the edge and is put back on the road near the pack after three seconds (no position gain).
+  arrow at the edge and, after three seconds, is put back on the road just behind the nearest player still on
+  screen ahead of them. The arrow blows up at the edge as they go. This is deliberate help for weaker players,
+  and it can move them past computer cars.
 - Option: split screen (two halves, or four quarters) for players who prefer it.
 - Controllers: any number Godot sees (SDL on desktop, Android's own input on Android), hot-plug, a "press to join"
   screen, per-player device. Two keyboard layouts on desktop. On Android phones, on-screen touch controls for one

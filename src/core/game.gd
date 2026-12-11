@@ -9,7 +9,9 @@ const MAX_CARS := MAX_HUMANS + 1
 ## The full name (the project name, used for files and folders, is the short "RRSR").
 const TITLE := "RRSR: Radical Ramming Speed Racing"
 
-enum QuickRules { CLASSIC, STOCK, MAYHEM }
+enum QuickRules { CLASSIC, STOCK, MAYHEM, KNOCKOUT }
+## Knockout is a contest between players: it needs at least two, and it has no computer cars.
+const KNOCKOUT_MIN_PLAYERS := 2
 
 const STOCK_AMMO := {"rocket": 0, "mine": 0, "homing": 0, "oil": 0, "boost": 1}
 const MAYHEM_AMMO := {"rocket": 8, "mine": 5, "homing": 2, "oil": 2, "boost": 2}
@@ -137,7 +139,7 @@ func _make_field() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1000 + series * 77 + humans.size()
 	var names: Array = Catalog.AI_NAMES.duplicate()
-	var total := maxi(int(settings.cars), humans.size() + 1)
+	var total := field_size()
 	var skill: float = Catalog.SERIES[series].skill
 	var i := 0
 	while field.size() < total:
@@ -151,12 +153,20 @@ func _make_field() -> void:
 		d.model = _ai_car(rng, field)
 		field.append(d)
 		i += 1
-	if quick and quick_rules != QuickRules.CLASSIC:
+	if quick and quick_rules in [QuickRules.STOCK, QuickRules.MAYHEM]:
 		var mayhem := quick_rules == QuickRules.MAYHEM
 		var stock := MAYHEM_AMMO if mayhem else STOCK_AMMO
 		for d in field:
 			d.ram = mayhem
 			d.ammo = stock.duplicate()
+
+
+## Cars on the grid: the players and enough computer drivers to make up the field size in the options, at
+## least one. A Knockout race is the players alone.
+func field_size() -> int:
+	if quick and quick_rules == QuickRules.KNOCKOUT:
+		return humans.size()
+	return maxi(int(settings.cars), humans.size() + 1)
 
 
 ## A car for a computer driver from the series' classes, different from the cars already in the field when

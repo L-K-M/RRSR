@@ -1,5 +1,6 @@
 extends Screen
-## Race results: finishing order, prize money, points, and race bonuses.
+## Race results: finishing order, prize money, points, and race bonuses. A Knockout race is ordered by rounds
+## won, so it shows them in place of the best lap.
 
 const LAP_COLUMN := Vector2(195, 71)
 const PRIZE_COLUMN := Vector2(277, 62)
@@ -49,7 +50,8 @@ func _draw_screen(size: Vector2) -> void:
 	var y := 50.0
 	UI.text(self, Vector2(x0, y), "POS", UI.S, UI.DIM)
 	UI.text(self, Vector2(x0 + 64, y), "DRIVER", UI.S, UI.DIM)
-	_number(Vector2(x0, y), LAP_COLUMN, "BEST LAP", UI.DIM)
+	var knockout := Game.quick and Game.quick_rules == Game.QuickRules.KNOCKOUT
+	_number(Vector2(x0, y), LAP_COLUMN, "ROUNDS" if knockout else "BEST LAP", UI.DIM)
 	_number(Vector2(x0, y), PRIZE_COLUMN, "PRIZE", UI.DIM)
 	_number(Vector2(x0, y), POINTS_COLUMN, "PTS", UI.DIM)
 	y += 6
@@ -66,7 +68,7 @@ func _draw_screen(size: Vector2) -> void:
 		var points: int = Catalog.POINTS[mini(d.last_pos - 1, Catalog.POINTS.size() - 1)]
 		UI.text(self, at, UI.ordinal(d.last_pos), UI.S, ink)
 		UI.text(self, at + Vector2(64, 0), nm, UI.S, ink)
-		_number(at, LAP_COLUMN, lap, ink)
+		_number(at, LAP_COLUMN, str(d.last_rounds) if knockout else lap, ink)
 		_number(at, PRIZE_COLUMN, UI.money(d.last_prize + d.last_bonus), ink)
 		_number(at, POINTS_COLUMN, str(points), ink)
 	y += 20

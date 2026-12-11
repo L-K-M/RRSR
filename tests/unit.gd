@@ -779,6 +779,283 @@ func test_catch_up_avoids_gap() -> void:
 	_drop(r)
 
 
+## A Knockout race with `players` computer-driven players, and the game's camera in a viewport the size of the
+## game's: who is knocked out depends on what the screen shows.
+func _knockout_race(track_id: String, players: int) -> Race:
+	for i in players:
+		_human("ai%d" % i).device = "ai"
+	Game.start_quick(track_id, Game.QuickRules.KNOCKOUT)
+	var r := Race.new()
+	r.headless = true
+	add_child(r)
+	r.setup(track_id, Game.grid_order(), 3)
+	var view := SubViewport.new()
+	view.size = Vector2i(640, 360)
+	r.add_child(view)
+	var cam := RaceCamera.new()
+	cam.relief = r.track.road_relief
+	cam.far = RaceCamera.KNOCKOUT_FAR
+	view.add_child(cam)
+	cam.make_current()
+	cam.targets = r.humans.duplicate()
+	r.camera = cam
+	return r
+
+
+static func _put(car: Car, o: float, distance: float) -> void:
+	car.place_at(car.track.point_at(o), car.track.heading_at(o), o)
+	car.race_distance = distance
+
+
+## An offset behind `o` whose point is at least `gap` px in a straight line from the point at `o`: far enough
+## to be off any screen the camera shows.
+static func _far_behind(track: Track, o: float, gap: float) -> float:
+	var back := o - 200.0
+	while track.point_at(back).distance_to(track.point_at(o)) < gap:
+		back -= 40.0
+	return back
+
+
+## Knockout is the players alone, with the Classic loadout.
+func test_knockout_field_is_the_players() -> void:
+	for i in 3:
+		_human("ai%d" % i)
+	Game.start_quick("greenfield", Game.QuickRules.KNOCKOUT)
+	Game.fit_quick_field()
+	check(Game.field.size() == 3 and Game.field.all(func(d): return d.human), "computer cars in a Knockout field")
+	check(Game.field_size() == 3, "the Knockout field is not the players")
+	check(Game.field.all(func(d): return d.ammo == Catalog.START_AMMO and not d.ram), "Knockout changed the Classic loadout")
+	Game.quick_rules = Game.QuickRules.CLASSIC
+	check(Game.field_size() == maxi(int(Game.settings.cars), 4), "the Classic field size changed")
+
+
+## Knockout needs two players: with one, picking a circuit does not start the race.
+func test_knockout_needs_two_players() -> void:
+	Game.quick = true
+	Game.quick_rules = Game.QuickRules.KNOCKOUT
+	_human("kb_a")
+	Devices._now = {}
+	Devices._prev = {}
+	var screen = load("res://src/ui/select.tscn").instantiate()
+	add_child(screen)
+	check(not screen._rules_playable(), "Knockout playable by one player")
+	screen._tapped = 0
+	screen._input_screen()
+	check(Game.field.is_empty(), "a one-player Knockout started")
+	_human("kb_b")
+	check(screen._rules_playable(), "Knockout not playable by two players")
+	Game.quick_rules = Game.QuickRules.CLASSIC
+	Game.leave("kb_b")
+	check(screen._rules_playable(), "Classic not playable by one player")
+	screen.free()
+
+
+## A knocked-out car is out of play until the next line-up: hidden, touching nothing, standing still and immune.
+## The line-up puts it back at a standstill and ends a wreck it was knocked out in, as a respawn would.
+func test_knocked_out_car_is_inert() -> void:
+	var r := _race("greenfield")
+	r.state = "racing"
+	r.clock = 10.0
+	var car: Car = r.cars[0]
+	var at := car.global_position
+	car.knocked_out = true
+	car.velocity = Vector2(0, -200)
+	car.controls.throttle = 1.0
+	car.step(1.0 / 60.0)
+	check(car.global_position == at, "a knocked-out car moved")
+	check(not car.active() and not car.visible, "a knocked-out car is in play or visible")
+	check(car.collision_layer == 0 and car.collision_mask == 0, "a knocked-out car collides")
+	car.take_damage(200.0, r.cars[1])
+	check(car.wrecks == 0 and car.damage == 0.0, "a knocked-out car took damage")
+	car.knocked_out = false
+	car.take_damage(200.0, null)
+	car.knocked_out = true
+	var o := r.track.length * 0.25
+	car.line_up(r.track.point_at(o), r.track.heading_at(o), o, r.track.length * 1.25)
+	check(car.active() and car.visible and car.collision_layer != 0, "a lined-up car is not back in play")
+	check(car.damage == Car.RESPAWN_DAMAGE and car.wreck_timer == 0.0, "the line-up did not end the wreck")
+	check(car.velocity == Vector2.ZERO and car.lap == 0 and not car.lap_timed, "the lined-up car's lap state is wrong")
+	_drop(r)
+
+
+## Knockout: a player who falls off the screen is out of the round, and the last one on it wins the round. Then
+## everyone lines up again behind the winner, held still until the next round starts.
+func test_knockout_rounds() -> void:
+	var r := _knockout_race("greenfield", 3)
+	r.state = "racing"
+	r.clock = 20.0
+	var L := r.track.length
+	var a: Car = r.humans[0]
+	var b: Car = r.humans[1]
+	var c: Car = r.humans[2]
+	var o := L * 0.3
+	_put(a, o, L + o)
+	_put(b, o - 60.0, L + o - 60.0)
+	var far := _far_behind(r.track, o, 1400.0)
+	_put(c, far, L + far)
+	check(c in r.camera.frame_targets(0.0, true), "setup: the last car fits the picture")
+	r._camera(1.0 / 60.0)
+	check(c.knocked_out and not c.active(), "the car off the screen was not knocked out")
+	check(not a.knocked_out and not b.knocked_out, "a car on the screen was knocked out")
+	check(a.rounds == 0 and r.round_number == 1 and r.line_up_time == 0.0, "the round ended with two players left")
+	check(not (c in r.camera.targets), "the camera still frames a knocked-out car")
+	var hud = preload("res://src/race/hud.gd").new()
+	hud.race = r
+	check(not (c in hud._map_cars()) and a in hud._map_cars(), "the map shows a knocked-out car, or hides one in play")
+	hud.free()
+	var won_at := a.race_distance
+	_put(b, far, L + far)
+	r.camera.frame_targets(0.0, true)
+	r._camera(1.0 / 60.0)
+	check(a.rounds == 1 and b.rounds == 0 and c.rounds == 0 and r.round_number == 2, "the last car on the screen did not win the round")
+	check(not b.knocked_out and not c.knocked_out and r.camera.targets.size() == 3, "the line-up left a car out")
+	check(r.line_up_time == Race.ROUND_PAUSE and r.ranking()[0] == a, "no line-up, or the winner does not lead")
+	for car: Car in [a, b, c]:
+		var behind := won_at - car.race_distance
+		check(car.velocity == Vector2.ZERO and not car.lap_timed, "a lined-up car is moving or timing its lap")
+		check(behind >= 0.0 and behind < 150.0, "a lined-up car is %.0f px from the winner" % behind)
+	var held := b.global_position
+	for i in int(Race.ROUND_PAUSE * 60.0) - 2:
+		r.step(1.0 / 60.0)
+	check(b.global_position == held and r.line_up_time > 0.0, "a lined-up car moved before the round started")
+	for i in 30:
+		r.step(1.0 / 60.0)
+	check(b.global_position.distance_to(held) > 5.0, "the cars did not drive after the line-up")
+	check(not a.knocked_out and not b.knocked_out and not c.knocked_out, "a car was knocked out at the start of a round")
+	_drop(r)
+
+
+## Knockout: the first car across the line on the last lap wins the last round, and the race ends soon after.
+## Rounds won decide the order; the race order breaks ties.
+func test_knockout_finish() -> void:
+	var r := _knockout_race("greenfield", 2)
+	r.state = "racing"
+	r.clock = 90.0
+	var L := r.track.length
+	var a: Car = r.humans[0]
+	var b: Car = r.humans[1]
+	b.rounds = 2
+	a.race_distance = r.laps * L + 1.0
+	b.race_distance = r.laps * L - 40.0
+	r._laps_and_places()
+	check(a.finished and a.rounds == 1 and b.rounds == 2, "the first finisher did not win the last round")
+	check(r.ranking()[0] == b and b.place == 1, "rounds won do not lead the standings")
+	b.rounds = 1
+	check(r.ranking()[0] == a, "the race order does not break a tie on rounds")
+	b.rounds = 2
+	r._check_end(0.0)
+	check(r.end_timer == Race.KNOCKOUT_END_WAIT, "the race does not end after the first finisher")
+	var orders := []
+	r.race_over.connect(func(order): orders.append(order))
+	b.race_distance = r.laps * L + 1.0
+	r._laps_and_places()
+	r._check_end(1.0)
+	check(r.state != "done" and b.rounds == 2, "everyone finishing cut the last round's call short")
+	r._check_end(Race.KNOCKOUT_END_WAIT)
+	check(r.state == "done" and orders.size() == 1, "the race did not end")
+	if not orders.is_empty():
+		check(orders[0][0] == b.driver and b.driver.last_rounds == 2 and a.driver.last_rounds == 1, "the result lost the rounds")
+	_drop(r)
+
+
+## A line-up holds the cars still for Race.ROUND_PAUSE, so its slots must stay clear of a coming train or a
+## closing gate for that long, not only for as long as a car that drives off at once needs.
+func test_line_up_keeps_clear_of_coming_hazards() -> void:
+	var r := _race("red_mesa")
+	var t := r.track
+	var tr: Dictionary = t.trains[0]
+	tr.head = -tr.speed * 3.0
+	check(t.respawn_clear(tr.at), "a train three seconds away blocks a respawn")
+	check(not t.respawn_clear(tr.at, Race.ROUND_PAUSE), "a train due during the line-up does not block it")
+	var front := r._line_up_front(tr.at + 20.0, 2)
+	for i in 2:
+		var o := t.lineup_offset(front, i)
+		check(absf(wrapf(o - tr.at, -t.length * 0.5, t.length * 0.5)) >= 60.0, "line-up slot %d is on the crossing" % i)
+	_drop(r)
+	r = _race("greenfield")
+	t = r.track
+	var g: Dictionary = t.gates[0]
+	g.shut = false
+	t.time = fposmod(g.open - 1.5 - g.phase, g.open + g.closed)
+	check(t.respawn_clear(g.at), "a gate closing in 1.5 s blocks a respawn")
+	check(not t.respawn_clear(g.at, Race.ROUND_PAUSE), "a gate closing during the line-up does not block it")
+	_drop(r)
+
+
+## Moving cars across the painted line preserves each driver's progress and the race-order tiebreak.
+func test_line_up_keeps_laps() -> void:
+	var r := _knockout_race("greenfield", 3)
+	r.state = "racing"
+	r.clock = 30.0
+	var length := r.track.length
+	var a := r.humans[0]
+	var b := r.humans[1]
+	var c := r.humans[2]
+	_put(a, 5.0, 2.0 * length + 5.0)
+	_put(b, length - 1.0, length - 1.0)
+	_put(c, length - 100.0, 3.0 * length - 100.0)
+	r._laps_and_places()
+	r._win_round(a)
+	r._laps_and_places()
+	check(b.lap == 0, "the line-up gave the laggard a lap")
+	check(c.lap == 2, "the line-up took a lap from the race leader")
+	check(r.ranking() == [a, c, b], "the line-up changed the race-order tiebreak")
+	b.race_distance += 2.0
+	r._laps_and_places()
+	check(b.lap == 1, "the driver advanced enough to complete their first lap")
+	c.race_distance += 100.0
+	r._laps_and_places()
+	check(not c.finished and c.lap == 2, "the driver finished before reaching the painted line")
+	c.race_distance = (floorf(c.race_distance / length) + 1.0) * length
+	r._laps_and_places()
+	check(c.finished and c.rounds == 1, "crossing the painted line after covering the race distance did not finish")
+	_drop(r)
+
+
+## A gate ignores eliminated cars, but still waits for cars at the same spot that are in the round.
+func test_knocked_out_car_does_not_block_gate() -> void:
+	var r := _knockout_race("greenfield", 2)
+	var g: Dictionary = r.track.gates[0]
+	var car := r.humans[0]
+	car.global_position = g.centre
+	g.shut = false
+	r.track.time = fposmod(g.open + g.closed * 0.5 - g.phase, g.open + g.closed)
+	r.track._tick_gates()
+	check(not g.shut, "the gate closed on the car")
+	car.knocked_out = true
+	r.track._tick_gates()
+	check(g.shut, "the eliminated car kept the gate open")
+	_drop(r)
+
+
+## The off-screen arrow, and the blast that replaces it, sit 12 px inside the edge of the screen towards the car.
+func test_edge_point() -> void:
+	var hud := preload("res://src/race/hud.gd")
+	var size := Vector2(640, 360)
+	check(hud._edge_point(Vector2(1000, 180), size).is_equal_approx(Vector2(628, 180)), "right edge")
+	check(hud._edge_point(Vector2(320, -500), size).is_equal_approx(Vector2(320, 12)), "top edge")
+	var corner: Vector2 = hud._edge_point(Vector2(-2000, 2000), size)
+	check(is_equal_approx(corner.y, 348.0) and corner.x > 12.0 and corner.x < 320.0, "bottom-left")
+
+
+## The blast for a car that left the screen at a corner is not hidden under the panel in that corner.
+func test_edge_blast_clears_panels() -> void:
+	for i in 3:
+		_human("ai%d" % i)
+	var r := _race("greenfield")
+	var hud = preload("res://src/race/hud.gd").new()
+	hud.race = r
+	var size := Vector2(640, 360)
+	var panel := Rect2(hud._panel_position(2, size), hud.PANEL)
+	check(panel.has_point(hud._edge_point(Vector2(-1000, 1000), size)), "setup: the arrow is not under the panel")
+	var corner: Vector2 = hud._blast_point(Vector2(-1000, 1000), size)
+	check(not panel.grow(hud.BLAST_CLEARANCE).has_point(corner), "the blast is under the bottom-left panel")
+	check(corner.x > 0.0 and corner.y < size.y, "the blast left the screen")
+	check(hud._blast_point(Vector2(1000, 180), size).is_equal_approx(Vector2(628, 180)), "a blast on a clear edge moved")
+	hud.free()
+	_drop(r)
+
+
 ## An oil slick over the water gap must not bridge it.
 func test_oil_does_not_bridge_gap() -> void:
 	var r := _race("red_mesa")
