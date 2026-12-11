@@ -4100,6 +4100,26 @@ func test_jump_can_clear_or_fall_to_an_earlier_road() -> void:
 		_drop(r)
 
 
+func test_pretzel_jump_clears_at_damaged_car_speed() -> void:
+	var r := _race("pretzel_flyover")
+	var t := r.track
+	var jump := t.drop_jumps[0]
+	var car: Car = r.cars[0]
+	var approach: float = jump.from - 25.0
+	car.place_at(t.point_at(approach), t.heading_at(approach), approach)
+	car.race_distance = approach
+	# The stalled car reached the ramp at about 150 px/s with near-terminal damage.
+	car.max_speed = 212.0
+	car.damage = 99.0
+	car.velocity = car.forward() * 150.0
+	car.controls.throttle = 1.0
+	for step in 60:
+		car.step(1.0 / 60.0)
+	check(jump.drops == 0 and car.race_distance > jump.to,
+		"a lined-up damaged car could not clear the flyover at full throttle")
+	_drop(r)
+
+
 # --- Crossings ------------------------------------------------------------------
 
 ## Pretzel retains an at-grade crossing alongside its two elevated crossings.
