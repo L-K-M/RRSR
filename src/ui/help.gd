@@ -1,33 +1,58 @@
 extends Screen
-## How to play: goal, controls for every device, drifting, weapons, and what happens between races.
+## How to play, from choosing a race to driving and making a pit stop.
 
-## [text, colour]; header lines are gold. Lines are wrapped to fit the 640-wide view.
-const LINES := [
-	["GOAL", UI.GOLD],
-	["RACE CUPS OF FOUR CIRCUITS - EVERYONE RACES EVERY ROUND;", UI.INK],
-	["MOST POINTS WINS. QUICK RACE: ANY CIRCUIT. 8 PLAYERS, ONE SCREEN.", UI.INK],
-	["CONTROLS", UI.GOLD],
-	["PAD: STICK/DPAD STEER - RT/A GAS - LT/B BRAKE - X FIRE - Y MINE", UI.INK],
-	["     LB DRIFT - RB/RIGHT STICK PRESS ITEM/BOOST - START PAUSE", UI.INK],
-	["WASD: W/S GAS BRAKE - A/D STEER - SPACE FIRE - C MINE - V ITEM", UI.INK],
-	["     LEFT SHIFT DRIFT - ESC PAUSE", UI.INK],
-	["ARROWS: UP/DOWN GAS BRAKE - LEFT/RIGHT STEER - L FIRE - K MINE", UI.INK],
-	["       J ITEM - RIGHT SHIFT DRIFT - P PAUSE", UI.INK],
-	["TOUCH: LEFT THUMB STEERS; BUTTONS FIRE MINE ITEM DRIFT BRAKE", UI.INK],
-	["DRIFT", UI.GOLD],
-	["HOLD DRIFT + STEER INTO A BEND AT SPEED TO SLIDE AND CHARGE;", UI.INK],
-	["SPARKS GO BLUE, ORANGE, VIOLET - LET GO FOR A BOOST.", UI.INK],
-	["WEAPONS", UI.GOLD],
-	["ROCKETS FORWARD, MINES/OIL BEHIND, ITEM = BOOST OR SEEKER.", UI.INK],
-	["SUPPLY BEACONS SHOW THEIR ITEM. BOOST PADS GIVE A SHORT TURBO.", UI.INK],
-	["TAKEDOWNS AND FAST, STRAIGHT LANDINGS EARN A TURBO BURST.", UI.INK],
-	["BETWEEN RACES", UI.GOLD],
-	["PRESS-ROOM QUESTIONS PAY OR FINE; THE SHOP SELLS REPAIRS, AMMO,", UI.INK],
-	["PARTS AND GARAGE CARS (TRADE-IN). STANDINGS DECIDE THE CUP.", UI.INK],
-	["CAMERA", UI.GOLD],
-	["THE CAMERA ZOOMS AS YOU SPREAD. ENABLE MINIMAP IN OPTIONS.", UI.INK],
-	["OFF SCREEN 3S: BACK ON THE ROAD BEHIND THE PACK.", UI.INK],
+const COLUMNS := [
+	[
+		["RACE FORMAT",
+			"Quick Race plays one circuit.",
+			"A Cup runs four races. Everyone",
+			"starts every round. Most points wins.",
+			"Up to 8 players share one screen."],
+		["CONTROLS",
+			"Pad: stick / D-pad steers",
+			"RT / A gas, LT / B brake, LB drift",
+			"X fire, Y mine, RB / R3 item",
+			"Start pauses",
+			"",
+			"WASD: A/D steer, W gas, S brake",
+			"Space fire, C mine, V item",
+			"Left Shift drifts, Esc pauses",
+			"",
+			"Arrows: Left/Right steer",
+			"Up gas, Down brake, L fire, K mine",
+			"J item, Right Shift drift, P pause",
+			"",
+			"Touch: steer with your left thumb.",
+			"Buttons control gas, brake and weapons."],
+	],
+	[
+		["START AND DRIFT",
+			"Wait for green, then press the gas",
+			"for a boost. With auto gas, hold the",
+			"brake through red and release on green.",
+			"At speed, hold drift and steer.",
+			"Sparks go blue, orange, violet.",
+			"Release drift for a boost."],
+		["WEAPONS AND BOOSTS",
+			"Fire rockets ahead. Drop mines or oil",
+			"behind. Use Item for turbo or a seeker.",
+			"Beacons show their supplies.",
+			"Pads, takedowns and clean landings",
+			"can all give you a burst of speed."],
+		["CAMERA",
+			"The camera zooms as the pack spreads.",
+			"After 3 seconds offscreen, you rejoin",
+			"behind the pack."],
+		["BETWEEN CUP RACES",
+			"Press answers can earn cash or a fine.",
+			"Buy repairs, ammo, parts and trade-in",
+			"cars at the shop."],
+	],
 ]
+
+const CONTENT_WIDTH := 590.0
+const COLUMN_STEP := 295.0
+const LINE_STEP := 12.0
 
 
 func _enter() -> void:
@@ -42,10 +67,14 @@ func _input_screen() -> void:
 
 func _draw_screen(size: Vector2) -> void:
 	title("HOW TO PLAY", 24)
-	var y := 42.0
-	for l in LINES:
-		if l[1] == UI.GOLD:
-			y += 5   # a little air before each section header
-		UI.text(self, Vector2(30, y), l[0], UI.S, l[1])
-		y += 11.5
+	var x := floorf((size.x - CONTENT_WIDTH) / 2.0)
+	panel(Rect2(x, 37, CONTENT_WIDTH, 287))
+	for column in COLUMNS:
+		var y := 54.0
+		for section in column:
+			for i in section.size():
+				UI.text(self, Vector2(x + 12, y), section[i], UI.S, UI.GOLD if i == 0 else UI.INK)
+				y += LINE_STEP
+			y += 4.0
+		x += COLUMN_STEP
 	_rows = menu(["BACK"], 0, size.y - 25.0)
