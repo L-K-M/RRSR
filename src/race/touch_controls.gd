@@ -17,9 +17,12 @@ func _ready() -> void:
 	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_canvas.draw.connect(_on_draw)
 	add_child(_canvas)
+	get_viewport().size_changed.connect(_reflow)
+	_layout()
 
 
 func _exit_tree() -> void:
+	get_viewport().size_changed.disconnect(_reflow)
 	clear_input()
 
 
@@ -27,6 +30,12 @@ func clear_input() -> void:
 	_fingers.clear()
 	Devices.touch.clear()
 	Devices.touch_presses.clear()
+
+
+func _reflow() -> void:
+	# Finger positions refer to the old viewport. Start fresh at the new size.
+	clear_input()
+	_layout()
 
 
 func _layout() -> void:
@@ -46,7 +55,6 @@ func _layout() -> void:
 func _input(event: InputEvent) -> void:
 	if not (event is InputEventScreenTouch or event is InputEventScreenDrag):
 		return
-	_layout()
 	# Match the coordinates used to draw the overlay, including its canvas transform.
 	var p: Vector2 = _canvas.make_input_local(event).position
 	var size := _canvas.get_viewport_rect().size
@@ -125,8 +133,6 @@ func _process(_dt: float) -> void:
 
 
 func _on_draw() -> void:
-	if _buttons.is_empty():
-		_layout()
 	var paused := get_tree().paused
 	for b in _buttons:
 		if paused and b.role != "pause":
