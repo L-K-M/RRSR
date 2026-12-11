@@ -549,24 +549,6 @@ func _drop(r: Race) -> void:
 	r.queue_free()
 
 
-func test_results_remember_who_finished() -> void:
-	var r := _race("greenfield")
-	var winner := r.cars[0]
-	var stopped := r.cars[1]
-	winner.finished = true
-	r.finish_order.append(winner)
-	stopped.best_lap = 31.25
-	r._end()
-	check(winner.driver.get("last_finished") == true, "finisher was marked as unfinished")
-	check(stopped.driver.get("last_finished") == false, "a timed lap was mistaken for a finish")
-
-	stopped.finished = true
-	r.finish_order.append(stopped)
-	r._end()
-	check(stopped.driver.get("last_finished") == true, "DNF was carried into the next result")
-	r.free()
-
-
 func test_takedown_turbo_rewards_recent_hits() -> void:
 	var r := _race("greenfield")
 	r.state = "racing"
@@ -4652,6 +4634,30 @@ func test_new_best_lap_detection() -> void:
 ## The minimap projects the whole circuit inside its box, keeps the aspect ratio, and puts the
 ## track's middle at the box's middle. It is only a look, but a wrong projection would draw cars
 ## off the map, so the maths is pinned here.
+func test_results_remember_who_finished() -> void:
+	var race := Race.new()
+	race.headless = true
+	var winner := Car.new()
+	winner.driver = Driver.new()
+	winner.finished = true
+	var stopped := Car.new()
+	stopped.driver = Driver.new()
+	stopped.best_lap = 31.25
+	race.cars.assign([winner, stopped])
+	race.finish_order.append(winner)
+	race._end()
+	check(winner.driver.last_finished, "finisher was marked as unfinished")
+	check(not stopped.driver.last_finished, "a timed lap was mistaken for a finish")
+
+	stopped.finished = true
+	race.finish_order.append(stopped)
+	race._end()
+	check(stopped.driver.last_finished, "DNF was carried into the next result")
+	race.free()
+	winner.free()
+	stopped.free()
+
+
 func test_minimap_projects_the_circuit_into_its_box() -> void:
 	var bounds := Rect2(-100, -50, 1000, 500)
 	var box := Rect2(10, 20, 80, 60)
