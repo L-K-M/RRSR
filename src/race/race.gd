@@ -238,9 +238,12 @@ func step(dt: float) -> void:
 
 func _laps_and_places() -> void:
 	for car in cars:
-		if car.finished:
+		if car.finished or car.knocked_out:
 			continue
-		var lap_now := int(floor(car.race_distance / track.length))
+		var crossed_finish := car.race_distance >= car.finish_distance(laps)
+		var lap_now := floori(car.credited_distance() / track.length)
+		if knockout():
+			lap_now = laps if crossed_finish else mini(lap_now, laps - 1)
 		if lap_now > car.lap:
 			var t := clock - car.lap_start
 			if car.lap_timed and lap_now == car.lap + 1:
@@ -252,7 +255,7 @@ func _laps_and_places() -> void:
 			car.lap_start = clock
 			if laps > 1 and lap_now == laps - 1 and car.driver.human and hud != null:
 				hud.final_lap(car)
-		if car.race_distance >= laps * track.length:
+		if crossed_finish:
 			car.finished = true
 			car.finish_time = clock
 			finish_order.append(car)
@@ -273,7 +276,7 @@ func _laps_and_places() -> void:
 ## and that order breaks ties.
 func ranking() -> Array[Car]:
 	var rest: Array[Car] = cars.filter(func(c): return not c.finished)
-	rest.sort_custom(func(a, b): return a.race_distance > b.race_distance)
+	rest.sort_custom(func(a, b): return a.credited_distance() > b.credited_distance())
 	var out: Array[Car] = finish_order.duplicate()
 	out.append_array(rest)
 	if knockout():
@@ -398,10 +401,10 @@ func _line_up(lead: Car) -> void:
 		if c != lead:
 			order.append(c)
 	var front := _line_up_front(lead.offset, order.size())
+	var front_distance := lead.race_distance + wrapf(front - lead.offset, -track.length * 0.5, track.length * 0.5)
 	for i in order.size():
 		var o := track.lineup_offset(front, i)
-		var back := wrapf(lead.offset - o, -track.length * 0.5, track.length * 0.5)
-		order[i].line_up(track.lineup_slot(front, i), track.heading_at(o), o, lead.race_distance - back)
+		order[i].line_up(track.lineup_slot(front, i), track.heading_at(o), o, front_distance + (o - front))
 	if camera != null:
 		camera.targets = humans.duplicate()
 		camera.frame_targets(0.0, true)

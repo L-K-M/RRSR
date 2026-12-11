@@ -69,7 +69,8 @@ var heading := 0.0        ## radians, 0 = nose up (-y)
 var damage := 0.0         ## 0 … 100
 var offset := 0.0         ## distance along the centre line
 var lateral := 0.0        ## signed distance from the centre line
-var race_distance := 0.0  ## total distance driven along the track (laps * length + offset)
+var race_distance := 0.0  ## unwrapped track position (laps * length + offset)
+var _line_up_shift := 0.0  ## distance added or removed by Knockout line-ups
 var lap := 0
 var lap_start := 0.0
 var lap_timed := true     ## false after a catch-up move: the lap was not all driven, so it is not timed
@@ -576,9 +577,8 @@ func respawn_behind(target: Car, gap: float) -> bool:
 	return true
 
 
-## Knockout: back on the road at a standstill, at `pos` on the next round's line-up, `distance` into the race.
-## A wreck still running is over, as if the car had respawned; the lap it is on is not timed. As with the other
-## moves, the lap count never goes down: a car lined up just behind the line keeps the lap it had completed.
+## Put the car on the next round's grid without changing its credited progress.
+## An ongoing wreck ends as if the car had respawned.
 func line_up(pos: Vector2, h: float, o: float, distance: float) -> void:
 	knocked_out = false
 	if wreck_timer > 0.0:
@@ -589,12 +589,22 @@ func line_up(pos: Vector2, h: float, o: float, distance: float) -> void:
 	boost_timer = 0.0
 	spin_timer = 0.0
 	place_at(pos, h, o)
+	_line_up_shift += distance - race_distance
 	race_distance = distance
-	lap = maxi(lap, floori(race_distance / track.length))
 	lap_timed = false
 	offscreen_time = 0.0
 	last_hit_by = null
 	last_hit_at = -INF
+
+
+## Knockout line-ups change where the car is on the track without counting towards its laps.
+func credited_distance() -> float:
+	return race_distance - _line_up_shift
+
+
+## The first painted finish line at or after the credited distance needed to finish.
+func finish_distance(laps: int) -> float:
+	return (laps + ceilf(snappedf(_line_up_shift, 0.001) / track.length)) * track.length
 
 
 func _unwrap(delta: float) -> float:

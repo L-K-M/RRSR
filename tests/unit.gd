@@ -874,7 +874,7 @@ func test_knocked_out_car_is_inert() -> void:
 	car.line_up(r.track.point_at(o), r.track.heading_at(o), o, r.track.length * 1.25)
 	check(car.active() and car.visible and car.collision_layer != 0, "a lined-up car is not back in play")
 	check(car.damage == Car.RESPAWN_DAMAGE and car.wreck_timer == 0.0, "the line-up did not end the wreck")
-	check(car.velocity == Vector2.ZERO and car.lap == 1 and not car.lap_timed, "the lined-up car's lap state is wrong")
+	check(car.velocity == Vector2.ZERO and car.lap == 0 and not car.lap_timed, "the lined-up car's lap state is wrong")
 	_drop(r)
 
 
@@ -982,24 +982,49 @@ func test_line_up_keeps_clear_of_coming_hazards() -> void:
 	_drop(r)
 
 
-## A line-up never takes back a lap: a car that has crossed the line and is lined up just behind it keeps the
-## lap, and crossing again does not count it twice.
+## Moving cars across the painted line preserves each driver's progress and the race-order tiebreak.
 func test_line_up_keeps_laps() -> void:
-	var r := _knockout_race("greenfield", 2)
+	var r := _knockout_race("greenfield", 3)
 	r.state = "racing"
 	r.clock = 30.0
-	var L := r.track.length
-	var a: Car = r.humans[0]
-	var b: Car = r.humans[1]
-	_put(a, 5.0, L + 5.0)
-	_put(b, 1.0, L + 1.0)
-	a.lap = 1
-	b.lap = 1
-	r._win_round(a)
-	check(b.race_distance < L and b.lap == 1, "setup: the line-up did not put the car behind the line, or took its lap")
-	b.race_distance = L + 20.0
+	var length := r.track.length
+	var a := r.humans[0]
+	var b := r.humans[1]
+	var c := r.humans[2]
+	_put(a, 5.0, 2.0 * length + 5.0)
+	_put(b, length - 1.0, length - 1.0)
+	_put(c, length - 100.0, 3.0 * length - 100.0)
 	r._laps_and_places()
-	check(b.lap == 1, "crossing the line again counted lap %d" % b.lap)
+	r._win_round(a)
+	r._laps_and_places()
+	check(b.lap == 0, "the line-up gave the laggard a lap")
+	check(c.lap == 2, "the line-up took a lap from the race leader")
+	check(r.ranking() == [a, c, b], "the line-up changed the race-order tiebreak")
+	b.race_distance += 2.0
+	r._laps_and_places()
+	check(b.lap == 1, "the driver advanced enough to complete their first lap")
+	c.race_distance += 100.0
+	r._laps_and_places()
+	check(not c.finished and c.lap == 2, "the driver finished before reaching the painted line")
+	c.race_distance = (floorf(c.race_distance / length) + 1.0) * length
+	r._laps_and_places()
+	check(c.finished and c.rounds == 1, "crossing the painted line after covering the race distance did not finish")
+	_drop(r)
+
+
+## A gate ignores eliminated cars, but still waits for cars at the same spot that are in the round.
+func test_knocked_out_car_does_not_block_gate() -> void:
+	var r := _knockout_race("greenfield", 2)
+	var g: Dictionary = r.track.gates[0]
+	var car := r.humans[0]
+	car.global_position = g.centre
+	g.shut = false
+	r.track.time = fposmod(g.open + g.closed * 0.5 - g.phase, g.open + g.closed)
+	r.track._tick_gates()
+	check(not g.shut, "the gate closed on the car")
+	car.knocked_out = true
+	r.track._tick_gates()
+	check(g.shut, "the eliminated car kept the gate open")
 	_drop(r)
 
 

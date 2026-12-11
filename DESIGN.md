@@ -74,10 +74,10 @@ supplies, and a camera that zooms out less far (0.75 instead of 0.5). A player w
 screen is knocked out of the round: their car blows up at the edge and stays out until the round ends.
 The last player on the screen wins the round. Then every car lines up at a standstill in two columns,
 with the winner in front, where they were or on the nearest clear stretch behind, and the next round
-starts two seconds later. Shots and
-mines from the last round are cleared. The race keeps the laps from the options: the first car across
-the line on the last lap wins that round too, and the race ends 2.5 seconds later. Most rounds won
-wins the race, and the race order breaks ties. The panels count rounds instead of lap times, and the
+starts two seconds later. Shots and mines from the last round are cleared. Each player keeps their
+progress through the line-up. The first player to cover the configured race distance and cross the
+finish line wins the final round, and the race ends 2.5 seconds later. Most rounds won wins the race.
+Finishing order, then progress by distance, breaks ties. The panels count rounds instead of lap times, and the
 results list rounds won in place of the best lap.
 
 ## Tracks

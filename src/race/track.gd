@@ -2064,6 +2064,8 @@ func _tick_gates() -> void:
 		if want and not g.shut:
 			# Never close on top of a car: wait until the gateway is clear.
 			for car in cars:
+				if car.knocked_out:
+					continue
 				var rel: Vector2 = car.global_position - g.centre
 				var reach: float = g.half + car.size.length() * 0.5
 				if absf(rel.dot(g.across.orthogonal())) < car.size.y * 0.6 + 6.0 and absf(rel.dot(g.across)) < reach:
@@ -2072,6 +2074,8 @@ func _tick_gates() -> void:
 		g.shut = want
 		if want:
 			for car in cars:
+				if car.knocked_out:
+					continue
 				var rel2: Vector2 = car.global_position - g.centre
 				if absf(rel2.dot(g.across)) < g.half and absf(rel2.dot(g.across.orthogonal())) < 40.0 and absf(car.speed()) < 10.0:
 					gate_blocks += 1
