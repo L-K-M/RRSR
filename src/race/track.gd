@@ -350,7 +350,8 @@ func build(d: Dictionary) -> void:
 	add_child(_patch_layer)
 	# How the road has worn, under the patches and the dressing that lie on it.
 	wear = RoadWear.new()
-	wear.build(self)
+	var road_survey := TyreMarks.Survey.new(self, 0)
+	wear.build(self, road_survey)
 	_patch_layer.add_child(wear)
 	_build_patches()
 	for route in alternate_routes:
@@ -364,7 +365,7 @@ func build(d: Dictionary) -> void:
 	dressing = SurfaceDressing.new()
 	dressing.build(self)
 	_patch_layer.add_child(dressing)
-	marks.append(_tyre_marks(0))
+	marks.append(_tyre_marks(0, road_survey))
 	_patch_layer.add_child(marks[0])   # over the dressing, under the oil dropped during the race
 	_build_walls(main_wall_runs, route_wall_runs)
 	_build_pads(1)   # on the bridge decks, which _build_walls lays
@@ -1034,9 +1035,9 @@ func marks_on(level: int) -> TyreMarks:
 	return marks[mini(level, marks.size() - 1)]
 
 
-func _tyre_marks(level: int) -> TyreMarks:
+func _tyre_marks(level: int, survey: TyreMarks.Survey = null) -> TyreMarks:
 	var m := TyreMarks.new()
-	m.build(self, level)
+	m.build(self, level, survey)
 	return m
 
 
