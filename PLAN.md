@@ -5,6 +5,14 @@ zooming screen. It is inspired by the gameplay loop of early-1990s home-computer
 from an existing game: no names, characters, tracks, graphics, sounds or music. Keep it that way. DESIGN.md is the
 specification, README.md covers controls and builds, and this file tracks the work.
 
+## One-off cars (2026-12-11)
+
+100 one-off vehicles join the 108 everyday cars, one model each: tanks, monster trucks, a cat bus, karts, a hot
+dog car, buses and work machines, dragsters, animals, food, furniture and original cars in the spirit of famous
+screen cars. Their menu sprites are in `art/raw/cars3` to `cars12`; their race bodies are built from parts in
+`src/race/car_shapes.gd`. None is a starter: they are won like the other locked cars, and computer drivers race
+them. The garage grid scrolls.
+
 ## Track redesign (2026-12-09)
 
 All 18 circuits now have individually shaped corner sequences, width changes and supply lines. Frostbite
@@ -63,7 +71,10 @@ Done and verified:
     shop sells any garage car with a trade-in; GARAGE on the title screen.
   - Computer drivers, rockets, homing missiles, mines and oil. Up to eight humans on keyboards (two layouts),
     gamepads or touch.
-  - A shared camera that zooms to fit everyone; laggards off screen for 3 s respawn next to the pack.
+  - A shared camera that zooms to fit everyone; laggards off screen for 3 s blow up at the edge and respawn behind
+    the pack.
+  - Quick Race rule sets: Classic, Stock, Mayhem and Knockout (players only; the last car on screen wins each
+    round).
   - Auto-pause when a joined controller disconnects. Android Back acts as back/pause, never quit.
 - **Names and ids:**
   - The project name is the short **RRSR**, used for the macOS app, files, the save folder and the Android launcher;
@@ -133,7 +144,7 @@ Done and verified:
      risky lines;
    - more tracks (track JSON in `src/data/tracks/`, in a cup in `Catalog.SERIES` or in
      `Catalog.QUICK_RACE_TRACKS`);
-   - balancing of prices, prizes and computer difficulty, now also across 108 cars (the stat tables in
+   - balancing of prices, prizes and computer difficulty, now also across 208 cars (the stat tables in
      `src/data/cars.gd`) and the pace of unlocking;
    - more press-room questions;
    - an optional split screen.
@@ -152,6 +163,8 @@ Done and verified:
   - Touch via `adb shell input tap/swipe`. Gamepad via `tools/android/vpad.c`: build it with NDK clang, push it to
     `/data/local/tmp/vpad` and run it after `adb root`. Its stdin commands are `btn <code> <0|1>`,
     `abs <code> <value>` and `wait <ms>`.
+- Car review sheet: `godot --path . res://tests/cars_sheet.tscn -- <out.png> [colour] [zoom] [body...]` draws each
+  body's menu sprite beside its race model heading four ways (it renders, so it needs a window).
 - Art pipeline: generate with `codex exec -c daybreak=false` (images in `$CODEX_HOME/generated_images`), keep the raw
   files and prompts in `art/raw/<batch>/`, then run `tools/.venv/bin/python tools/process_art.py` (and
   `tools/make_splash.py` after a logo change). The venv has Pillow

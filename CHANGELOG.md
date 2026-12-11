@@ -2,11 +2,35 @@
 
 ## Unreleased
 
-- Drifting with a charged boost: hold drift (LB, left or right SHIFT, or the DRIFT
+- A car that rolls against the road for more than a second shows WRONG WAY over the car and in
+  its panel. A spin, a reverse out of a wall and a shortcut driven forwards do not trigger it.
+- Lap records: each circuit keeps its fastest lap, saved on the device. A new record is
+  called out in the race and on the results screen, and the circuit screen shows the time
+  to beat.
+- Finishes and laps are timed to the moment a car crosses the line, not to the end of the
+  sixtieth of a second it happens in: two cars that finish in the same step are placed in the
+  order they crossed. The results table shows each race time and the gap to the winner, and a
+  finish within five hundredths of the car before is called as a photo finish.
+- Menu rows light up under the mouse pointer and show the pointing-hand cursor, so the menus
+  respond before a click. The pointer never moves the keyboard or gamepad selection.
+- A train hit now has its bump sound, pad rumble and camera jolt, like a hard wall hit. Before,
+  only a train that wrecked a car was heard.
+- The first red light of the countdown sounds its beep.
+- Pausing a race stops re-rendering the world behind the pause menu. The course is still drawn
+  every frame while the game runs.
+- 100 new one-off cars, 208 in all: tanks, monster trucks, a cat bus,
+  go-karts, a hot dog car, buses, fire engines and bulldozers, dragsters and
+  rocket cars, cars shaped like animals, food and furniture, and original
+  cars in the spirit of famous film and TV cars. Each has a race body of its
+  own. Win them in season races; computer drivers race them too.
+- The garage grid scrolls: the arrows keep the highlighted car in view, a tap
+  above or below the grid pages it, and the mouse wheel scrolls it.
+- Drifting with a charged boost: hold drift (RB, left or right SHIFT, or the DRIFT
   touch button) through a bend, watch the sparks heat up, and let go for a boost.
-- Hold RT for gas while drifting with LB. Use RB or press the right stick for
-  items and boost. The pause menu shows the gamepad and active keyboard or touch
-  controls.
+- Pads use the classic kart layout: hold A for gas and RB to drift, B brakes
+  and LB uses items and boost. Each action has one button, so RT, LT and the
+  right-stick press no longer drive the car. The pause menu shows the gamepad
+  and active keyboard or touch controls.
 - Low-poly race cars show their sides from a camera tilted 32 degrees from
   overhead.
 - Hills, dunes and snowy slopes give the ground around natural circuits height.
