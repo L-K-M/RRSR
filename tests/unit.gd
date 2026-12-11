@@ -431,6 +431,47 @@ func test_volume_and_fullscreen_settings_round_trip() -> void:
 	Game.settings = keep
 
 
+## F11, and Ctrl+Cmd+F as in other Mac apps, switch fullscreen; F alone, Cmd+F and Alt+Enter do not.
+func test_fullscreen_shortcut_keys() -> void:
+	var cases := [[KEY_F11, false, false, false, true], [KEY_F, true, true, false, true], [KEY_F, false, false, false, false],
+		[KEY_F, false, true, false, false], [KEY_ENTER, false, false, true, false]]
+	for c in cases:
+		var e := InputEventKey.new()
+		e.keycode = c[0]
+		e.ctrl_pressed = c[1]
+		e.meta_pressed = c[2]
+		e.alt_pressed = c[3]
+		e.pressed = true
+		check(Game.is_fullscreen_shortcut(e) == c[4], "fullscreen shortcut wrong for %s" % [c])
+		e.echo = true
+		check(not Game.is_fullscreen_shortcut(e), "a held key repeats the fullscreen switch: %s" % [c])
+
+
+## Options saved only when left with BACK, so a change was lost when the game was quit from the screen. Each
+## change is saved at once.
+func test_options_save_each_change() -> void:
+	var keep := Game.settings.duplicate()
+	var path := _test_garage.replace("garage", "options")   # one file per shard, never the real settings
+	Game.settings_path = path
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var screen: Screen = preload("res://src/ui/options.gd").new()
+	add_child(screen)
+	screen.sel = screen._ids().find("laps")
+	var laps: int = Game.settings.laps
+	Devices.inject("kb_a", "right")
+	Devices._process(0.0)
+	screen._input_screen()
+	var saved := ConfigFile.new()
+	check(saved.load(path) == OK and int(saved.get_value("settings", "laps", 0)) == int(Game.settings.laps) \
+		and int(Game.settings.laps) != laps, "a changed setting was not saved at once")
+	Devices._injected.erase("kb_a")
+	Devices._process(0.0)
+	screen.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	Game.settings_path = Game.SAVE_PATH
+	Game.settings = keep
+
+
 func test_options_focusing_back_keeps_screen_open() -> void:
 	var screen: Screen = preload("res://src/ui/options.gd").new()
 	add_child(screen)

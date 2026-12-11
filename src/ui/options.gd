@@ -1,5 +1,6 @@
 extends Screen
-## Options: laps, field size, sound volumes, rumble, touch auto-gas, fullscreen. Saved to user://settings.cfg.
+## Options: laps, field size, sound volumes, rumble, touch auto-gas, fullscreen. Each change is saved to
+## user://settings.cfg at once, so quitting from this screen keeps it.
 
 var sel := 0
 
@@ -58,7 +59,6 @@ func _input_screen() -> void:
 	elif r[1] == "accept":
 		dir = 1
 	if r[1] == "back" or (ids[sel] == "back" and (tap >= 0 or r[1] == "accept")):
-		Game.save_settings()
 		Game.goto("ui/title")
 		return
 	if dir == 0 or ids[sel] == "back":
@@ -77,10 +77,8 @@ func _input_screen() -> void:
 		"touch_gas": s.touch_gas = not s.touch_gas
 		"effects": s.effects = not s.effects
 		"minimap": s.minimap = not s.minimap
-		"fullscreen":
-			var fs := not _is_fullscreen()
-			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fs else DisplayServer.WINDOW_MODE_WINDOWED)
-			s.fullscreen = fs
+		"fullscreen": Game.set_fullscreen(not _is_fullscreen())
+	Game.save_settings()
 
 
 func _adjust_volume(key: String, dir: int) -> void:
