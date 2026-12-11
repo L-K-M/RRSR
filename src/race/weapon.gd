@@ -90,7 +90,7 @@ func step(dt: float) -> void:
 		var best: Car = null
 		var best_d := 420.0
 		for o in race.cars:
-			if o == shooter or not o.active() or o.level != level:
+			if o == shooter or not o.active() or o.finished or o.level != level:
 				continue
 			var rel: Vector2 = o.global_position - position
 			var d := rel.length()
@@ -120,7 +120,7 @@ func step(dt: float) -> void:
 			explode()
 			return
 	for car in race.cars:
-		if not car.active() or car.airborne > 0.0 or car.level != level:
+		if not car.active() or car.finished or car.airborne > 0.0 or car.level != level:
 			continue
 		if car == shooter and (kind != "mine" or arm > -1.0):
 			continue

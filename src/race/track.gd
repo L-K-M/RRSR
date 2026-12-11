@@ -2099,7 +2099,8 @@ func _tick_crossings() -> void:
 		c.busy_a = false
 		c.busy_b = false
 		for car in cars:
-			if not car.active():
+			# A car on its cool-down lap passes through the others: nobody needs to stop for it.
+			if not car.active() or car.finished:
 				continue
 			if fposmod(c.a - car.offset, length) < CROSSING_WARN or absf(_signed_gap(car.offset, c.a)) < clear:
 				c.busy_a = true
@@ -2230,7 +2231,7 @@ func _tick_trains() -> void:
 		if not running:
 			continue
 		for car in cars:
-			if not car.active() or car.airborne > 0.0 or tr.hit.has(car):
+			if not car.active() or car.finished or car.airborne > 0.0 or tr.hit.has(car):
 				continue
 			var rel: Vector2 = car.global_position - tr.centre
 			var along := rel.dot(tr.dir)

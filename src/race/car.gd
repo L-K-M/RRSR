@@ -47,6 +47,7 @@ const DUST_MIN_SPEED := 45.0
 const DUST_INTERVAL_SLOW := 0.16
 const DUST_INTERVAL_FAST := 0.06
 const IMPACT_FX_SPEED := 110.0
+const FINISHED_ALPHA := 0.6        ## how solid a car on its cool-down lap is drawn: out of the race
 const WRONG_WAY_SPEED := 25.0   ## rolling against the road faster than this counts as going the wrong way
 const WRONG_WAY_TIME := 1.0     ## ...once it has gone on this long: a spin or a reverse out of a wall does not
 
@@ -81,7 +82,14 @@ var last_lap := 0.0       ## seconds of the last fully driven lap (0 before the 
 var best_lap := 0.0
 var launch_start := false       ## earned the standing-start bonus
 var _launch_ready := false
-var finished := false
+## Past the line for the last time: the race drives the car round a cool-down lap (Race.step), and it touches
+## only the walls, so it is no obstacle to the cars still racing and nothing hits it.
+var finished := false:
+	set(value):
+		finished = value
+		_set_layers()
+		if _model != null:
+			_model.modulate.a = FINISHED_ALPHA if value else 1.0
 var finish_time := 0.0
 var prev_distance := 0.0   ## race_distance at the start of the current step (Race sets it; see Race._crossing_time)
 var has_prev := false     ## prev_distance belongs to the step being counted
@@ -191,15 +199,16 @@ func place_at(pos: Vector2, h: float, o := NAN) -> void:
 	_update_pose()
 
 
-## Collision layers for the car's state and level: wrecked cars touch nothing, cars in the air only walls
-## (cars on the ground pass under them), others walls and cars of their own level.
+## Collision layers for the car's state and level: wrecked cars touch nothing, cars in the air or on their
+## cool-down lap only walls (cars on the ground pass under or through them), others walls and cars of their
+## own level.
 func _set_layers() -> void:
 	var wall := BRIDGE_WALL_LAYER if level > 0 else WALL_LAYER
 	var cars := BRIDGE_CAR_LAYER if level > 0 else CAR_LAYER
 	if wreck_timer > 0.0 or knocked_out:
 		collision_layer = 0
 		collision_mask = 0
-	elif airborne > 0.0:
+	elif airborne > 0.0 or finished:
 		collision_layer = 0
 		collision_mask = 1 << (wall - 1)
 	else:
@@ -273,10 +282,6 @@ func step(dt: float) -> void:
 		# down must not read as a fresh press on the first step after the respawn.
 		_prev.copy_from(controls)
 		return
-	if finished:
-		controls.clear()
-		controls.brake = 0.4
-		_prev.copy_from(controls)
 	_handle_weapons()
 	_drive(dt)
 	_move(dt)
@@ -585,7 +590,7 @@ func _respawn() -> void:
 	last_hit_at = -INF
 	_set_layers()
 	if _model != null:
-		_model.modulate = Color.WHITE
+		_model.modulate = Color(1.0, 1.0, 1.0, FINISHED_ALPHA if finished else 1.0)
 
 
 ## Put an off-screen laggard back on the road just behind `target` (a car the camera keeps). Returns false,
@@ -731,6 +736,11 @@ func _fall_to_lower_road(jump: Dictionary) -> bool:
 
 func _splash() -> void:
 	surface = "gap"
+	if finished:
+		# Out of the race, so no wreck to sit out: straight back on the road past the water, as after a wreck.
+		var back := track.safe_respawn(fposmod(offset - 70.0, track.length))
+		place_at(track.point_at(back), track.heading_at(back), back)
+		return
 	take_damage(200.0, null)
 
 
@@ -779,7 +789,7 @@ func _track_progress() -> void:
 			_on_pad = false
 			_splash()
 			return
-		on_pad = track.pad_at(global_position, level)
+		on_pad = not finished and track.pad_at(global_position, level)   # a finished car takes no boosts
 		if on_pad:
 			if not _on_pad:
 				track.pad_hits += 1

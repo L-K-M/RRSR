@@ -62,6 +62,7 @@ var effects_enabled := true:
 var _car_layer: Node2D
 var _weapon_layer: Node2D
 var _starting_ammo := {}  # Driver -> ammo at the start of the current attempt
+var _cool_down := {}      # Car -> AIDriver: drives a finished human's cool-down lap
 
 
 func _ready() -> void:
@@ -206,7 +207,9 @@ func step(dt: float) -> void:
 		if line_up_time <= 0.0 and hud != null:
 			hud.round_started()
 	for car in cars:
-		if state != "done" and not ai.has(car):
+		if car.finished:
+			_cool_down_driver(car).think(car, cars, dt)
+		elif state != "done" and not ai.has(car):
 			Devices.read(car.driver.device, car.controls)
 			if clock <= LAUNCH_WINDOW:
 				var auto_gas: bool = car.driver.device == "touch" and Game.settings.get("touch_gas", true)
@@ -289,6 +292,16 @@ func _laps_and_places() -> void:
 	var order := ranking()
 	for i in order.size():
 		order[i].place = i + 1
+
+
+## Who drives `car` once it has finished: its own computer driver, or for a human a new one with its own seed,
+## so the cool-down lap replays the same way.
+func _cool_down_driver(car: Car) -> AIDriver:
+	if ai.has(car):
+		return ai[car]
+	if not _cool_down.has(car):
+		_cool_down[car] = AIDriver.new(5000 + cars.find(car) * 7919, car.driver.lane)
+	return _cool_down[car]
 
 
 ## When in the current step `car` passed the line at `line` distance. A car covers a few pixels per step, so the
@@ -467,11 +480,12 @@ func _line_up_front(o: float, count: int) -> float:
 
 
 ## The car a laggard is put behind: the last kept car that is far enough ahead of it, so the move never takes
-## it backwards (the leading group can include a car behind a dropped one).
+## it backwards (the leading group can include a car behind a dropped one). Never a finished car: the camera
+## keeps finished players while others race, and a place behind one on its cool-down lap is past the line.
 static func catch_up_target(car: Car, kept: Array) -> Car:
 	var best: Car = null
 	for c in kept:
-		if c != car and c.race_distance - CATCH_UP_GAP > car.race_distance:
+		if c != car and not c.finished and c.race_distance - CATCH_UP_GAP > car.race_distance:
 			if best == null or c.race_distance < best.race_distance:
 				best = c
 	return best
@@ -501,7 +515,7 @@ func explode(pos: Vector2, radius: float, dmg: float, by: Car, spin: bool, level
 	_sound("boom", pos)
 	_shake_near(pos, 8.0)
 	for car in cars:
-		if not car.active() or car.airborne > 0.0 or car.level != level:
+		if not car.active() or car.finished or car.airborne > 0.0 or car.level != level:
 			continue
 		var d := car.global_position.distance_to(pos)
 		if d > radius + car.size.x * 0.5:

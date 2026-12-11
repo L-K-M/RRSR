@@ -684,6 +684,176 @@ func _drop(r: Race) -> void:
 	r.free()
 
 
+## Races dropped by earlier tests stay until the end of the frame, after every test has run, and their walls share
+## the physics space with a new headless race. A test that drives a race for a while frees them first.
+func _free_dropped_races() -> void:
+	for n in get_children():
+		if n is Race:
+			n.free()
+
+
+## A car past the line for the last time drives on round a cool-down lap at a gentle pace, clear of the cars
+## still racing. It used to brake to a stop on the racing line just past the finish, then reverse off the track.
+func test_finished_cars_drive_a_cool_down_lap() -> void:
+	_free_dropped_races()
+	Game.start_quick("greenfield")
+	var r := Race.new()
+	r.headless = true
+	add_child(r)
+	r.setup("greenfield", Game.grid_order(), 1)
+	var first: Car = null
+	while r.clock < 120.0 and first == null:
+		r.step(1.0 / 60.0)
+		if not r.finish_order.is_empty():
+			first = r.finish_order[0]
+	check(first != null, "nobody finished a lap")
+	if first == null:
+		_drop(r)
+		return
+	check(first.collision_layer == 0 and first.collision_mask == 1 << (Car.WALL_LAYER - 1),
+		"a finished car still meets other cars (layer %d, mask %d)" % [first.collision_layer, first.collision_mask])
+	var start := first.race_distance
+	var slowest := INF
+	for i in 240:
+		r.step(1.0 / 60.0)
+		slowest = minf(slowest, first.speed())
+	var travelled := first.race_distance - start
+	check(slowest > 0.0, "a finished car stopped or reversed (slowest %.1f)" % slowest)
+	check(travelled > 400.0, "a finished car drove only %.0f px in four seconds" % travelled)
+	var pace := first.speed() / first.max_speed
+	check(pace > AIDriver.COOL_DOWN_THROTTLE - 0.1 and pace < AIDriver.COOL_DOWN_THROTTLE + 0.1,
+		"cool-down pace is %.2f of top speed" % pace)
+	_drop(r)
+
+
+## A player past the line hands the car to a computer driver for the cool-down lap: it drives on along the road,
+## and the player's held keys (here steering into the wall and firing) no longer reach it. Pads give it no boost.
+func test_finished_player_is_driven_round_the_cool_down_lap() -> void:
+	_free_dropped_races()
+	_human("kb_a")
+	var r := _race("greenfield")
+	r.state = "racing"
+	r.clock = 60.0
+	var car: Car = r.humans[0]
+	var o := r.track.length * 0.05
+	car.place_at(r.track.point_at(o), r.track.heading_at(o), o)
+	car.race_distance = r.laps * r.track.length + o
+	r._laps_and_places()
+	check(car.finished, "test setup: the player did not finish")
+	car.driver.ammo.rocket = 3
+	var keys := [KEY_SPACE, KEY_A]
+	for key in keys:
+		var e := InputEventKey.new()
+		e.physical_keycode = key
+		e.keycode = key
+		e.pressed = true
+		Input.parse_input_event(e)
+	Input.flush_buffered_events()
+	var start := car.race_distance
+	var hits := r.track.pad_hits
+	for i in 180:
+		r.step(1.0 / 60.0)
+	check(r._cool_down.has(car), "no cool-down driver for the player")
+	check(not car.controls.fire_front and car.driver.ammo.rocket == 3, "the player's fire key reached a finished car")
+	check(car.race_distance - start > 250.0, "a finished player's car drove only %.0f px in three seconds" % (car.race_distance - start))
+	for key in keys:
+		var e := InputEventKey.new()
+		e.physical_keycode = key
+		e.keycode = key
+		e.pressed = false
+		Input.parse_input_event(e)
+	Input.flush_buffered_events()
+	var pad: Dictionary = r.track.pads[0]
+	var at: float = (pad.from + pad.to) * 0.5
+	car.place_at(r.track.point_at(at) + r.track.right_at(at) * float(pad.lat), r.track.heading_at(at), at)
+	car.boost_timer = 0.0
+	car._track_progress()
+	check(car.boost_timer == 0.0 and r.track.pad_hits == hits, "a boost pad boosted a finished car")
+	_drop(r)
+
+
+## Shots, seekers and blasts pass a car on its cool-down lap: it is out of the race, not a shield.
+func test_weapons_ignore_finished_cars() -> void:
+	var r := _race("greenfield")
+	r.state = "racing"
+	r.clock = 10.0
+	var shooter := r.cars[0]
+	var done := r.cars[1]
+	var o := r.track.length * 0.5
+	done.place_at(r.track.point_at(o), r.track.heading_at(o), o)
+	done.finished = true
+	var damage := done.damage
+	r.spawn_weapon(shooter, "rocket")
+	var rocket: Weapon = r.weapons.back()
+	rocket.position = done.global_position
+	rocket.vel = Vector2.ZERO
+	rocket._from = Vector2.INF
+	rocket.step(1.0 / 60.0)
+	check(not rocket.dead, "a rocket exploded on a finished car")
+	r.spawn_weapon(shooter, "homing")
+	var seeker: Weapon = r.weapons.back()
+	var aim := Vector2.UP.rotated(0.6)
+	seeker.position = done.global_position - aim * 150.0
+	seeker.vel = aim.rotated(0.5) * 400.0
+	seeker._from = Vector2.INF
+	var heading := seeker.vel.angle()
+	seeker.step(1.0 / 60.0)
+	check(is_equal_approx(seeker.vel.angle(), heading), "a seeker turned toward a finished car")
+	var velocity := done.velocity
+	r.explode(done.global_position, 30.0, 34.0, shooter, true)
+	check(done.velocity == velocity and done.damage == damage and done.spin_timer == 0.0,
+		"a blast moved or hurt a finished car")
+	_drop(r)
+
+
+## A car on its cool-down lap is no traffic: the crossing lamps stay dark and drivers on the other road do not
+## stop for it. The camera keeps finished players while others race; a laggard is never put behind one, past
+## the line. A car that finishes while wrecked comes back as translucent as the other finished cars.
+func test_finished_cars_are_out_of_the_traffic() -> void:
+	var r := _race("pretzel_flyover")
+	var t := r.track
+	var c: Dictionary = t.crossings[0]
+	for car in r.cars:
+		car.place_at(t.point_at(c.a - 1500.0), t.heading_at(c.a - 1500.0), c.a - 1500.0)
+	var done: Car = r.cars[1]
+	done.place_at(t.point_at(c.b - 120.0), t.heading_at(c.b - 120.0), c.b - 120.0)
+	done.finished = true
+	t._tick_crossings()
+	check(not c.busy_b, "a finished car approaching a crossing made it busy")
+	var laggard: Car = r.cars[2]
+	laggard.race_distance = 1000.0
+	done.race_distance = 3.0 * t.length
+	check(Race.catch_up_target(laggard, [done]) == null, "a laggard was put behind a finished car")
+	_drop(r)
+	Game.start_quick("greenfield")
+	var shown := Race.new()   # drawn: headless cars have no model
+	add_child(shown)
+	var wrecked: Car = shown.cars[1]
+	wrecked.take_damage(200.0, null)
+	wrecked.finished = true
+	wrecked.step(Car.WRECK_TIME)
+	check(wrecked.active() and is_equal_approx(wrecked._model.modulate.a, Car.FINISHED_ALPHA),
+		"a car that finished wrecked came back drawn as racing")
+	shown.free()
+
+
+## A finished car that misses a jump is put straight back on the road past the water: it cannot wreck, and used
+## to sit in the creek for the rest of the race.
+func test_finished_car_is_lifted_out_of_the_water() -> void:
+	var r := _race("red_mesa")
+	r.state = "racing"
+	var car := r.cars[0]
+	var gap: Dictionary = r.track.gaps[0]
+	var o: float = (gap.from + gap.to) * 0.5
+	car.place_at(r.track.point_at(o), r.track.heading_at(o), o)
+	car.finished = true
+	var damage := car.damage
+	car.step(1.0 / 60.0)
+	check(not r.track.is_gap(car.offset, car.lateral) and car.offset > gap.to, "a finished car stays in the water")
+	check(car.active() and car.damage == damage, "a finished car was wrecked or damaged by the water")
+	_drop(r)
+
+
 func test_takedown_turbo_rewards_recent_hits() -> void:
 	var r := _race("greenfield")
 	r.state = "racing"
