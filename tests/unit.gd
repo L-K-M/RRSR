@@ -1801,12 +1801,20 @@ func test_ground_is_the_same_each_time() -> void:
 	check(not a.cover.spots.is_empty(), "greenfield lays no ground cover")
 	check(a.cover.spots == b.cover.spots, "greenfield lays its ground cover differently each time")
 	var differ := 0
+	var relief_differs := 0
+	var most_lift := 0.0
 	for i in 30:
 		for j in 30:
 			var p := a.bounds.position + a.bounds.size * Vector2(i / 30.0, j / 30.0)
 			if a.terrain.damp_at(p) != b.terrain.damp_at(p):
 				differ += 1
+			var drawn := a.terrain.ground_position(p)
+			if not drawn.is_equal_approx(b.terrain.ground_position(p)):
+				relief_differs += 1
+			most_lift = maxf(most_lift, p.y - drawn.y)
 	check(differ == 0, "greenfield's lie of the land differs at %d of 900 spots" % differ)
+	check(relief_differs == 0, "greenfield's relief differs at %d of 900 spots" % relief_differs)
+	check(most_lift > 10.0, "greenfield has no visible rises")
 	a.free()
 	b.free()
 
@@ -2277,6 +2285,58 @@ func test_the_ground_shows_the_lie_of_the_land() -> void:
 		t.free()
 	check(worn_n > 0 and worn_sum / worn_n < land_sum / land_n - 0.1,
 		"the ground round rocks and buildings lies no drier (%.2f) than the land (%.2f)" % [worn_sum / maxi(worn_n, 1), land_sum / land_n])
+
+
+## Roads, waterways and railways keep their grade where the surrounding ground rises.
+func test_terrain_relief_keeps_the_course_level() -> void:
+	for id in ["red_mesa", "beach_bay"]:
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var level := PackedVector2Array()
+		for i in 48:
+			var o := float(i) / 48.0 * t.length
+			var at := t.point_at(o)
+			level.append(at)
+			for side in [-1.0, 1.0]:
+				level.append(at + t.right_at(o) * side * t.edge_reach(o, side))
+		for route in t.alternate_routes:
+			for i in 12:
+				var at := route.start.lerp(route.end, float(i) / 12.0)
+				level.append(at + route.direction.orthogonal() * route.half_width)
+		for creek in t.creeks:
+			for i in range(0, creek.course.size() - 1, 4):
+				var across := creek.course[i].direction_to(creek.course[i + 1]).orthogonal()
+				var bank := creek.half_widths[i] + creek.banks[i]
+				level.append(creek.course[i] + across * bank)
+				level.append(creek.course[i] - across * bank)
+		for train in t.trains:
+			for i in range(-10, 11):
+				level.append(train.centre + train.dir * (float(train.reach) * i / 10.0))
+		if t.sea != null:
+			for p in t.sea.waterline(t.bounds.grow(350.0), 36.0):
+				level.append(p - t.sea.towards * t.sea.shore_width(p))
+				level.append(p + t.sea.towards * 100.0)
+		for fixture in t.course_fixtures:
+			level.append(fixture.pos)
+		var moved := 0
+		for p in level:
+			if not t.terrain.ground_position(p).is_equal_approx(p):
+				moved += 1
+		check(moved == 0, "%s: relief moved %d of %d level points" % [id, moved, level.size()])
+		t.free()
+
+
+func test_terrain_relief_leaves_the_table_flat() -> void:
+	var t := Track.new()
+	t.build(Track.load_file("tabletop_toys"))
+	var moved := 0
+	for i in 20:
+		for j in 20:
+			var p := t.bounds.position + t.bounds.size * Vector2(i / 20.0, j / 20.0)
+			if not t.terrain.ground_position(p).is_equal_approx(p):
+				moved += 1
+	check(moved == 0, "relief lifted %d tabletop points" % moved)
+	t.free()
 
 
 ## Every kind of scenery a track lists is somewhere on it, and the rare ones (a water tank, a landing craft) no
