@@ -1,14 +1,19 @@
 extends Screen
-## The collection: every car in a grid (locked ones as dark shapes) and a card for the highlighted one.
+## The collection: every car in a grid (locked ones as grey shapes) and a card for the highlighted one. The grid
+## shows ROWS rows at a time and scrolls to keep the highlighted car in view; a tap on the strip above or below it
+## pages it, and the mouse wheel scrolls it.
 
 const COLS := 12
+const ROWS := 9                  ## rows on screen at once
 const CELL := Vector2(24, 32)
 const GRID_POS := Vector2(14, 44)
+const STRIP := 10.0              ## height of the paging strips above and below the grid
 const BACK_SIZE := Vector2(72, 20)
 const LOCKED_PAINT := Color("5c6378")   ## a cool grey silhouette, the same for every unowned car
 
 var sel := 0
 var _ids: Array[String] = []
+var _top := 0                    ## the first row on screen
 
 
 func _enter() -> void:
@@ -17,35 +22,87 @@ func _enter() -> void:
 
 
 func _input_screen() -> void:
-	var n := _ids.size()
-	var dir := 0
+	var to := sel
 	if Devices.any_just_pressed("left") != "":
-		dir = -1
+		to = posmod(sel - 1, _ids.size())
 	elif Devices.any_just_pressed("right") != "":
-		dir = 1
+		to = posmod(sel + 1, _ids.size())
 	elif Devices.any_just_pressed("up") != "":
-		dir = -COLS
+		to = _vertical(-1)
 	elif Devices.any_just_pressed("down") != "":
-		dir = COLS
-	if dir != 0:
-		sel = posmod(sel + dir, n)
+		to = _vertical(1)
+	if to != sel:
+		sel = to
+		_follow()
 		Sfx.play("move", -6.0)
 	if Devices.any_just_pressed("back") != "" and t > 0.3:
 		Game.goto("ui/title")
 
 
+func _gui_input(event: InputEvent) -> void:
+	var button := event as InputEventMouseButton
+	if button != null and button.pressed and button.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		_scroll(-1 if button.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+		accept_event()
+		return
+	super(event)
+
+
 func _on_tap(pos: Vector2) -> void:
-	var cell := ((pos - GRID_POS) / CELL).floor()
 	if _back_rect(get_viewport_rect().size).has_point(pos):
 		Game.goto("ui/title")
 		return
-	var i := int(cell.y) * COLS + int(cell.x)
-	if cell.x >= 0 and cell.x < COLS and cell.y >= 0 and i < _ids.size():
-		sel = i
+	var grid := _grid_rect()
+	if grid.has_point(pos):
+		var cell := ((pos - GRID_POS) / CELL).floor()
+		var i := (int(cell.y) + _top) * COLS + int(cell.x)
+		if i < _ids.size():
+			sel = i
 		return
-	# A tap on the details card does nothing; only a tap in the margins leaves the screen.
-	if not _card_rect(get_viewport_rect().size).has_point(pos):
+	# The strips above and below the grid page it, a tap on the details card does nothing, and only a tap in the
+	# margins leaves the screen.
+	if Rect2(grid.position.x, grid.position.y - STRIP, grid.size.x, STRIP).has_point(pos):
+		_scroll(-ROWS)
+	elif Rect2(grid.position.x, grid.end.y, grid.size.x, STRIP).has_point(pos):
+		_scroll(ROWS)
+	elif not _card_rect(get_viewport_rect().size).has_point(pos):
 		Game.goto("ui/title")
+
+
+## The car above or below the highlighted one, wrapping round within its column (the last row may be short).
+func _vertical(step: int) -> int:
+	var to := sel + step * COLS
+	if to >= 0 and to < _ids.size():
+		return to
+	var col := sel % COLS
+	if step > 0:
+		return col
+	return col + (_ids.size() - 1 - col) / COLS * COLS
+
+
+func _row_count() -> int:
+	return ceili(_ids.size() / float(COLS))
+
+
+## Scrolls just far enough to show the highlighted car.
+func _follow() -> void:
+	var row := sel / COLS
+	_top = clampi(_top, row - ROWS + 1, row)
+
+
+## Scrolls by whole rows and takes the highlight along, so it stays on screen and the arrows carry on from there.
+func _scroll(rows: int) -> void:
+	var top := clampi(_top + rows, 0, maxi(_row_count() - ROWS, 0))
+	if top == _top:
+		return
+	sel = mini(sel + (top - _top) * COLS, _ids.size() - 1)
+	_top = top
+	Sfx.play("move", -6.0)
+
+
+## The part of the grid on screen.
+func _grid_rect() -> Rect2:
+	return Rect2(GRID_POS, CELL * Vector2(COLS, ROWS))
 
 
 ## The details card to the right of the grid (same rect as drawn).
@@ -60,9 +117,9 @@ func _back_rect(size: Vector2) -> Rect2:
 
 func _draw_screen(size: Vector2) -> void:
 	title("GARAGE - %d OF %d CARS" % [Garage.count(), _ids.size()], 24)
-	for i in _ids.size():
+	for i in range(_top * COLS, mini((_top + ROWS) * COLS, _ids.size())):
 		var id: String = _ids[i]
-		var cell := Rect2(GRID_POS + Vector2(i % COLS, i / COLS) * CELL, CELL - Vector2(2, 2))
+		var cell := Rect2(GRID_POS + Vector2(i % COLS, i / COLS - _top) * CELL, CELL - Vector2(2, 2))
 		var c := Cars.get_car(id)
 		var on := i == sel
 		var have := Garage.is_unlocked(id)
@@ -73,6 +130,8 @@ func _draw_screen(size: Vector2) -> void:
 		draw_set_transform(cell.get_center(), 0.0, Vector2(sc, sc))
 		draw_texture(tex, -tex.get_size() / 2.0, Color.WHITE if have else Color(0.78, 0.82, 0.95))
 		draw_set_transform(Vector2.ZERO)
+	var grid := _grid_rect()
+	scroll_marks(grid, _top > 0, _top + ROWS < _row_count(), grid.position.y - 1, grid.end.y - 1)
 	var r := _card_rect(size)
 	panel(r)
 	var id: String = _ids[sel]

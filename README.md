@@ -32,7 +32,7 @@ Android. See [DESIGN.md](DESIGN.md).
   four rounds; the most points wins. Quick Race lets you select any circuit.
 - **Tracks:** widths change around each lap. Loose dirt and sand encourage drifting; wind and low gravity change
   the handling on some circuits. Supply beacons grant a surprise item when collected.
-- **Cars:** 108 original cars in five classes (D to S), each with its own speed, acceleration, handling, armour,
+- **Cars:** 208 original cars in five classes (D to S), each with its own speed, acceleration, handling, armour,
   weight (heavier cars win shoving matches) and off-road ability. Twenty are in the garage at the start; finish
   in the top three of a season race to win another (often one a computer driver you beat was racing), and win
   the cup for a prize car. Everyone picks a car before the first race (cups allow classes D, C, B and A

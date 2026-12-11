@@ -78,6 +78,15 @@ func player_panel_rect(i: int, count: int, top: float, bottom: float) -> Rect2:
 	return Rect2((size.x - total) / 2.0 + col * (w + gap), top + row * (h + gap), w, h)
 
 
+## A list or grid that scrolls: small arrows above and below it show that rows are hidden there.
+func scroll_marks(r: Rect2, above: bool, below: bool, top: float, bottom: float) -> void:
+	var x := r.position.x + r.size.x / 2.0
+	if above:
+		draw_colored_polygon(PackedVector2Array([Vector2(x - 4, top - 1), Vector2(x + 4, top - 1), Vector2(x, top - 5)]), UI.GOLD)
+	if below:
+		draw_colored_polygon(PackedVector2Array([Vector2(x - 4, bottom + 1), Vector2(x + 4, bottom + 1), Vector2(x, bottom + 5)]), UI.GOLD)
+
+
 ## A vertical list; returns the row rectangles for touch hit tests.
 func menu(items: Array, selected: int, top: float, width := 220.0) -> Array[Rect2]:
 	var size := get_viewport_rect().size

@@ -36,15 +36,17 @@ everybody in view. No names, characters, tracks, graphics, sounds or music from 
   slower on loose ground. Release for a boost of 0.45, 0.85 or 1.3 s (up to 20% over top speed). Braking,
   slowing down, a hard wall hit or a wreck cancels the drift. After a cancellation, release and press again
   to start another. Computer drivers in the later cups also drift.
-- **108 cars** (`src/data/cars.gd`): 27 original body styles (hatchback, saloon, pickup, van, muscle car, buggy,
+- **208 cars** (`src/data/cars.gd`): 27 everyday body styles (hatchback, saloon, pickup, van, muscle car, buggy,
   rally car, wedge, prototype, open wheeler, monster truck, limousine, microcar, banger, streamliner and more),
-  four models each, in five classes D, C, B, A, S. Stats come from the class (base speed, acceleration, grip,
+  four models each, and 100 one-off vehicles with a body of their own: tanks, monster trucks with animal heads,
+  buses, work machines, karts, dragsters and rocket cars, cars shaped like animals, food and furniture, and
+  original cars in the spirit of famous film and TV cars. All are in five classes D, C, B, A, S. Stats come from the class (base speed, acceleration, grip,
   armour, price band), the body (multipliers, steering, weight, off-road) and a small fixed per-model variation.
   Weight shares collision impulses and damage (the lighter car is pushed further and hurt more); off-road
   ability reduces the slowdown and grip loss on dirt, grass, sand, snow and shallow water (not on ice or oil).
   Dirt and sand favor drifting over a large speed penalty, especially for off-road cars; pavement restores grip.
   Each model has a livery (stripes, bands, chequers, a roundel) over the body; the driver's colour paints the
-  rest.
+  rest. A one-off body takes only the liveries that suit its shape.
 - **Garage:** the collection, shared by everyone on the device and saved between sessions. 20 cars to start;
   each player on the podium of a season race wins a locked car (one a computer driver they beat was racing,
   else one of the cup's classes), and the cup champion wins a prize car (B, A, S and S respectively).
@@ -149,7 +151,8 @@ and the starting grid clear for traffic. The remaining six circuits have marked 
 - Low internal resolution (640×360, width grows with wider screens), integer-friendly upscale, chunky pixels.
 - 16-bit pixel art: limited palettes per theme, 1-pixel dark outlines on sprites, light from the top-left.
   The race view tilts 32 degrees from overhead. Cars use flat-shaded low-poly bodies with their own
-  silhouettes, driver colours and liveries, drawn at the same low resolution as the track. Cars rise above
+  silhouettes, driver colours and liveries, drawn at the same low resolution as the track: the everyday bodies
+  from profiles, the one-offs from parts (blocks, domes, plates and wheels in `src/race/car_shapes.gd`). Cars rise above
   their ground shadows during jumps. Garage and shop cards use the overhead car art.
 - Scenery has height, in perspective about the camera centre: buildings, stacks and trees are stacked, shaded
   slices, so their walls show and they lean away from the middle of the screen as the camera passes, over the
