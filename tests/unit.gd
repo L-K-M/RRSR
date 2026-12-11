@@ -581,6 +581,15 @@ func _color_distance(a: Color, b: Color) -> float:
 	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
 
 
+func test_lobby_leave_hint_matches_each_device() -> void:
+	var lobby: Control = preload("res://src/ui/join.gd").new()
+	check(lobby.call("_leave_hint", "kb_a") == "Q: LEAVE", "WASD seat did not show Q")
+	check(lobby.call("_leave_hint", "kb_b") == "BACKSPACE: LEAVE", "arrows seat did not show Backspace")
+	check(lobby.call("_leave_hint", "joy:0") == "B: LEAVE", "pad seat did not show B")
+	check(lobby.call("_leave_hint", "touch") == "BACK: LEAVE", "touch seat did not show Android Back")
+	lobby.free()
+
+
 func test_eight_distinct_player_colours() -> void:
 	check(Catalog.PLAYER_COLORS.size() == 8, "%d player colours" % Catalog.PLAYER_COLORS.size())
 	for i in Catalog.PLAYER_COLORS.size():
