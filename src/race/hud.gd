@@ -115,9 +115,10 @@ func final_lap(car: Car) -> void:
 func _process(dt: float) -> void:
 	_finish_time = maxf(0.0, _finish_time - dt)
 	_final_lap_time = maxf(0.0, _final_lap_time - dt)
-	_round_time = maxf(0.0, _round_time - dt)
-	_go_time = maxf(0.0, _go_time - dt)
+	# The round calls wait for the line-up, which waits while the game is paused.
 	if not get_tree().paused:
+		_round_time = maxf(0.0, _round_time - dt)
+		_go_time = maxf(0.0, _go_time - dt)
 		_blasts.step(dt)
 	for m in _messages:
 		m.t -= dt
@@ -414,7 +415,15 @@ func _draw_minimap(ci: Control, size: Vector2) -> void:
 	var touch := race.humans.any(func(c): return c.driver.device == "touch")
 	var view := race.camera.visible_rect()
 	view.position += race.track.road_relief.unproject(view.get_center()) - view.get_center()
-	_minimap.draw_map(ci, Minimap.box_for(size, touch), race.cars, view, race.pickups.boxes)
+	_minimap.draw_map(ci, Minimap.box_for(size, touch), _map_cars(), view, race.pickups.boxes)
+
+
+## The cars the map shows: everyone in play. A car knocked out of a Knockout round is off the road until the
+## line-up, so it has no dot.
+func _map_cars() -> Array[Car]:
+	var shown: Array[Car] = []
+	shown.assign(race.cars.filter(func(c): return not c.knocked_out))
+	return shown
 
 
 ## Corner position for a player slot. Extra slots stack inward without covering the centre of the screen.
@@ -454,9 +463,9 @@ func _panel(ci: Control, at: Vector2, car: Car) -> void:
 		# Rounds decide a Knockout, and the line-ups break up the laps, so the panel shows rounds, not lap times.
 		UI.text(ci, at + Vector2(7, 30), "ROUNDS %d" % car.rounds, UI.S, UI.INK)
 		if car.knocked_out:
-			UI.text(ci, at + Vector2(55, 30), "OUT", UI.S, UI.BAD, HORIZONTAL_ALIGNMENT_RIGHT, 81)
+			UI.text(ci, at + Vector2(7, 43), "OUT", UI.S, UI.BAD)
 		elif car.wreck_timer > 0.0:
-			UI.text(ci, at + Vector2(55, 30), "WRECKED %ds" % ceili(car.wreck_timer), UI.S, UI.BAD, HORIZONTAL_ALIGNMENT_RIGHT, 81)
+			UI.text(ci, at + Vector2(7, 43), "WRECKED %ds" % ceili(car.wreck_timer), UI.S, UI.BAD)
 	else:
 		# The current lap time, flashing gold when it is a new personal best, and the best so far.
 		var flash := float(_best_flash.get(car.get_instance_id(), 0.0))

@@ -295,7 +295,8 @@ func _check_end(dt: float) -> void:
 		end_timer = FINISH_WAIT if finish_order.size() < cars.size() else 1.5
 	if end_timer >= 0.0:
 		end_timer -= dt
-		if end_timer <= 0.0 or finish_order.size() == cars.size():
+		# Knockout waits out its timer, so the call for the last round stays up.
+		if end_timer <= 0.0 or (finish_order.size() == cars.size() and not knockout()):
 			_end()
 	elif clock > laps * 150.0:
 		_end()
@@ -407,13 +408,14 @@ func _line_up(lead: Car) -> void:
 
 
 ## The front of a line-up of `count` cars at or behind offset `o`, on the nearest stretch where every slot is a
-## fair place to start (Track.respawn_clear). If there is none within reach, the safe respawn point for `o`.
+## fair place to start once the line-up has waited (Track.respawn_clear). If there is none within reach, the
+## safe respawn point for `o`.
 func _line_up_front(o: float, count: int) -> float:
 	var front := o
 	for k in LINE_UP_TRIES:
 		var clear := true
 		for i in count:
-			if not track.respawn_clear(fposmod(track.lineup_offset(front, i), track.length)):
+			if not track.respawn_clear(fposmod(track.lineup_offset(front, i), track.length), ROUND_PAUSE):
 				clear = false
 				break
 		if clear:

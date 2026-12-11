@@ -856,11 +856,11 @@ func _gate_closes_in(g: Dictionary) -> float:
 	return g.open - tt if tt < g.open else 0.0
 
 
-## A train is on the crossing or will reach it within about two seconds.
-func _train_near(tr: Dictionary) -> bool:
+## A train is on the crossing or will reach it within about two seconds, and `wait` seconds more.
+func _train_near(tr: Dictionary, wait := 0.0) -> bool:
 	var length_px := float(tr.cars + 1) * 44.0
 	var head: float = tr.head
-	return head > -tr.speed * 2.2 and head - length_px < 40.0
+	return head > -tr.speed * (2.2 + wait) and head - length_px < 40.0
 
 
 func gap_ahead(o: float, ahead: float) -> bool:
@@ -953,15 +953,16 @@ func busy_crossing_ahead(o: float, ahead: float) -> float:
 
 
 ## Is offset `o` a fair place to put a car back on the road: not in or just before a gap (see safe_respawn),
-## not under a closed gate, not on a level crossing with a train coming.
-func respawn_clear(o: float) -> bool:
+## not under a closed gate, not on a level crossing with a train coming. A car held still there for `wait`
+## seconds first, as on a Knockout line-up, needs that much more warning of a closing gate or a train.
+func respawn_clear(o: float, wait := 0.0) -> bool:
 	if safe_respawn(o) != o:
 		return false
 	for g in gates:
-		if absf(_signed_gap(o, g.at)) < 40.0 and (g.shut or _gate_closes_in(g) < 1.0):
+		if absf(_signed_gap(o, g.at)) < 40.0 and (g.shut or _gate_closes_in(g) < 1.0 + wait):
 			return false
 	for tr in trains:
-		if absf(_signed_gap(o, tr.at)) < 60.0 and _train_near(tr):
+		if absf(_signed_gap(o, tr.at)) < 60.0 and _train_near(tr, wait):
 			return false
 	return true
 

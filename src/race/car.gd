@@ -577,7 +577,8 @@ func respawn_behind(target: Car, gap: float) -> bool:
 
 
 ## Knockout: back on the road at a standstill, at `pos` on the next round's line-up, `distance` into the race.
-## A wreck still running is over, as if the car had respawned; the lap it is on is not timed.
+## A wreck still running is over, as if the car had respawned; the lap it is on is not timed. As with the other
+## moves, the lap count never goes down: a car lined up just behind the line keeps the lap it had completed.
 func line_up(pos: Vector2, h: float, o: float, distance: float) -> void:
 	knocked_out = false
 	if wreck_timer > 0.0:
@@ -589,7 +590,7 @@ func line_up(pos: Vector2, h: float, o: float, distance: float) -> void:
 	spin_timer = 0.0
 	place_at(pos, h, o)
 	race_distance = distance
-	lap = maxi(0, floori(race_distance / track.length))
+	lap = maxi(lap, floori(race_distance / track.length))
 	lap_timed = false
 	offscreen_time = 0.0
 	last_hit_by = null

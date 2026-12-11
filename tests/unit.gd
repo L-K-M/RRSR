@@ -899,6 +899,10 @@ func test_knockout_rounds() -> void:
 	check(not a.knocked_out and not b.knocked_out, "a car on the screen was knocked out")
 	check(a.rounds == 0 and r.round_number == 1 and r.line_up_time == 0.0, "the round ended with two players left")
 	check(not (c in r.camera.targets), "the camera still frames a knocked-out car")
+	var hud = preload("res://src/race/hud.gd").new()
+	hud.race = r
+	check(not (c in hud._map_cars()) and a in hud._map_cars(), "the map shows a knocked-out car, or hides one in play")
+	hud.free()
 	var won_at := a.race_distance
 	_put(b, far, L + far)
 	r.camera.frame_targets(0.0, true)
@@ -943,10 +947,59 @@ func test_knockout_finish() -> void:
 	check(r.end_timer == Race.KNOCKOUT_END_WAIT, "the race does not end after the first finisher")
 	var orders := []
 	r.race_over.connect(func(order): orders.append(order))
-	r._check_end(Race.KNOCKOUT_END_WAIT + 0.1)
+	b.race_distance = r.laps * L + 1.0
+	r._laps_and_places()
+	r._check_end(1.0)
+	check(r.state != "done" and b.rounds == 2, "everyone finishing cut the last round's call short")
+	r._check_end(Race.KNOCKOUT_END_WAIT)
 	check(r.state == "done" and orders.size() == 1, "the race did not end")
 	if not orders.is_empty():
 		check(orders[0][0] == b.driver and b.driver.last_rounds == 2 and a.driver.last_rounds == 1, "the result lost the rounds")
+	_drop(r)
+
+
+## A line-up holds the cars still for Race.ROUND_PAUSE, so its slots must stay clear of a coming train or a
+## closing gate for that long, not only for as long as a car that drives off at once needs.
+func test_line_up_keeps_clear_of_coming_hazards() -> void:
+	var r := _race("red_mesa")
+	var t := r.track
+	var tr: Dictionary = t.trains[0]
+	tr.head = -tr.speed * 3.0
+	check(t.respawn_clear(tr.at), "a train three seconds away blocks a respawn")
+	check(not t.respawn_clear(tr.at, Race.ROUND_PAUSE), "a train due during the line-up does not block it")
+	var front := r._line_up_front(tr.at + 20.0, 2)
+	for i in 2:
+		var o := t.lineup_offset(front, i)
+		check(absf(wrapf(o - tr.at, -t.length * 0.5, t.length * 0.5)) >= 60.0, "line-up slot %d is on the crossing" % i)
+	_drop(r)
+	r = _race("greenfield")
+	t = r.track
+	var g: Dictionary = t.gates[0]
+	g.shut = false
+	t.time = fposmod(g.open - 1.5 - g.phase, g.open + g.closed)
+	check(t.respawn_clear(g.at), "a gate closing in 1.5 s blocks a respawn")
+	check(not t.respawn_clear(g.at, Race.ROUND_PAUSE), "a gate closing during the line-up does not block it")
+	_drop(r)
+
+
+## A line-up never takes back a lap: a car that has crossed the line and is lined up just behind it keeps the
+## lap, and crossing again does not count it twice.
+func test_line_up_keeps_laps() -> void:
+	var r := _knockout_race("greenfield", 2)
+	r.state = "racing"
+	r.clock = 30.0
+	var L := r.track.length
+	var a: Car = r.humans[0]
+	var b: Car = r.humans[1]
+	_put(a, 5.0, L + 5.0)
+	_put(b, 1.0, L + 1.0)
+	a.lap = 1
+	b.lap = 1
+	r._win_round(a)
+	check(b.race_distance < L and b.lap == 1, "setup: the line-up did not put the car behind the line, or took its lap")
+	b.race_distance = L + 20.0
+	r._laps_and_places()
+	check(b.lap == 1, "crossing the line again counted lap %d" % b.lap)
 	_drop(r)
 
 
