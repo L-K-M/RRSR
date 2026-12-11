@@ -1,6 +1,6 @@
 extends Screen
 ## Join: each player presses A/Start (or SPACE / ENTER on a keyboard layout, or taps) to take a slot.
-## B / BACKSPACE leaves. Any joined player presses START (or A again) to go on.
+## Back leaves a joined seat. Any joined player presses START (or A again) to go on.
 
 func _enter() -> void:
 	Sfx.music("title")
@@ -65,9 +65,17 @@ func _draw_screen(size: Vector2) -> void:
 			draw_texture(tex, -tex.get_size() / 2.0)
 			draw_set_transform(Vector2.ZERO)
 			UI.text(self, r.position + Vector2(0, 92), Devices.label(h.device), UI.S, UI.INK, HORIZONTAL_ALIGNMENT_CENTER, w)
-			UI.text(self, r.position + Vector2(0, 105), "B: LEAVE", UI.S, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, w)
+			UI.text(self, r.position + Vector2(0, 105), _leave_hint(h.device), UI.S, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, w)
 	if Game.humans.size() > 0:
 		centre("START OR A: GO ON" + ("   (TAP HERE)" if DisplayServer.is_touchscreen_available() else ""), size.y - 50, UI.GOLD)
 	centre("WASD: W/S GAS BRAKE, A/D STEER, SPACE FIRE, C MINE, V ITEM, LEFT SHIFT DRIFT", size.y - 34, UI.DIM)
 	centre("ARROWS: UP/DOWN GAS BRAKE, L FIRE, K MINE, J ITEM, RIGHT SHIFT DRIFT", size.y - 22, UI.DIM)
-	centre("PADS: RT/A GAS, LT/B BRAKE, X FIRE, Y MINE, LB/R3 ITEM/BOOST, RB DRIFT", size.y - 10, UI.DIM)
+	centre("PADS: A GAS, B BRAKE, X FIRE, Y MINE, LB ITEM/BOOST, RB DRIFT", size.y - 10, UI.DIM)
+
+
+func _leave_hint(device: String) -> String:
+	match device:
+		"kb_a": return "Q: LEAVE"
+		"kb_b": return "BACKSPACE: LEAVE"
+		"touch": return "BACK: LEAVE"
+	return "B: LEAVE"

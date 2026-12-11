@@ -28,7 +28,7 @@ static func draw(ci: CanvasItem, at: Vector2) -> void:
 	_shoulder(ci, Vector2(118, 31), "LB")
 	_shoulder(ci, Vector2(213, 31), "RB")
 	_stick(ci, Vector2(139, 63), "")
-	_stick(ci, Vector2(197, 84), "R3")
+	_stick(ci, Vector2(197, 84), "")
 	_dpad(ci, Vector2(160, 87))
 	var start := Rect2(181, 46, 13, 9)
 	ci.draw_rect(start, RECESS)
@@ -41,16 +41,16 @@ static func draw(ci: CanvasItem, at: Vector2) -> void:
 	_face_button(ci, Vector2(239, 69), "B")
 	_face_button(ci, Vector2(227, 81), "A")
 
-	_callout(ci, "BRAKE", "LT / B", Vector2(4, 17), [Vector2(107, 20), Vector2(125, 20)])
-	_callout(ci, "ITEM / BOOST", "LB / R3", Vector2(4, 51), [Vector2(107, 45), Vector2(117, 38)])
+	_callout(ci, "ITEM / BOOST", "LB", Vector2(4, 17), [Vector2(107, 20), Vector2(112, 38), Vector2(117, 38)])
 	_callout(ci, "STEER", "STICK / D-PAD", Vector2(4, 91),
 		[Vector2(99, 84), Vector2(117, 84), Vector2(130, 69)])
 	ci.draw_polyline(PackedVector2Array([Vector2(117, 84), Vector2(129, 94), Vector2(149, 87)]), GUIDE)
 
-	_callout(ci, "GAS", "RT / A", Vector2(278, 17), [Vector2(240, 20), Vector2(269, 20)])
-	_callout(ci, "DRIFT", "RB", Vector2(278, 51), [Vector2(248, 38), Vector2(269, 45)])
-	UI.text(ci, Vector2(278, 85), "Y  MINE / OIL")
-	UI.text(ci, Vector2(278, 101), "X  FIRE")
+	_callout(ci, "DRIFT", "RB", Vector2(278, 17), [Vector2(248, 38), Vector2(260, 20), Vector2(269, 20)])
+	UI.text(ci, Vector2(278, 53), "A  GAS")
+	UI.text(ci, Vector2(278, 69), "B  BRAKE")
+	UI.text(ci, Vector2(278, 85), "X  FIRE")
+	UI.text(ci, Vector2(278, 101), "Y  MINE / OIL")
 
 	ci.draw_line(Vector2(187, 46), Vector2(187, 13), GUIDE)
 	UI.text(ci, Vector2(154, 9), "START PAUSE")
