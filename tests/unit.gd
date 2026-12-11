@@ -1145,6 +1145,26 @@ func test_pause_entry_discards_held_and_queued_touches() -> void:
 	race.free()
 
 
+func test_quick_touch_is_read_by_physics() -> void:
+	var t: CanvasLayer = preload("res://src/race/touch_controls.gd").new()
+	add_child(t)
+	t._layout()
+	for role in ["fire_front", "fire_rear", "item"]:
+		var button: Dictionary = t._buttons.filter(func(b): return b.role == role)[0]
+		var e := InputEventScreenTouch.new()
+		e.position = button.pos
+		e.pressed = true
+		t._input(e)
+		e.pressed = false
+		t._input(e)
+		var controls := Controls.new()
+		Devices.read("touch", controls)
+		check(controls.get(role), "%s quick tap lost before physics read" % role)
+		Devices.read("touch", controls)
+		check(not controls.get(role), "%s quick tap repeated after consumption" % role)
+	t.free()
+
+
 ## QUIT TO TITLE in a cup asks first, with KEEP RACING selected: the cup's points, money and parts would be lost.
 ## KEEP RACING, B or ESC, and a tap on it go back to the pause menu, on QUIT TO TITLE.
 func test_quitting_a_cup_asks_first() -> void:
@@ -1179,26 +1199,6 @@ func test_quitting_a_cup_asks_first() -> void:
 	check(not get_tree().paused, "RESUME did not resume after the question")
 	race.free()
 	get_tree().paused = false
-
-
-func test_quick_touch_is_read_by_physics() -> void:
-	var t: CanvasLayer = preload("res://src/race/touch_controls.gd").new()
-	add_child(t)
-	t._layout()
-	for role in ["fire_front", "fire_rear", "item"]:
-		var button: Dictionary = t._buttons.filter(func(b): return b.role == role)[0]
-		var e := InputEventScreenTouch.new()
-		e.position = button.pos
-		e.pressed = true
-		t._input(e)
-		e.pressed = false
-		t._input(e)
-		var controls := Controls.new()
-		Devices.read("touch", controls)
-		check(controls.get(role), "%s quick tap lost before physics read" % role)
-		Devices.read("touch", controls)
-		check(not controls.get(role), "%s quick tap repeated after consumption" % role)
-	t.free()
 
 
 func test_dirt_sections_cover_the_road() -> void:
