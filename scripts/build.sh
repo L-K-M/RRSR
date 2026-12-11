@@ -106,7 +106,7 @@ if $CHECK; then
   if $INSTALL && have_target android; then
     echo "  adb:        $(find_adb || echo 'not found')${ANDROID_SERIAL:+ (ANDROID_SERIAL=$ANDROID_SERIAL)}"
   fi
-  echo "  commands:   godot --headless --import; tools/check.sh; godot --headless res://tests/unit.tscn"
+  echo "  commands:   godot --headless --import; tools/check.sh; tests/unit.sh"
   exit 0
 fi
 
@@ -132,7 +132,7 @@ run() {
 if [[ "$SKIP_VALIDATION" != true ]]; then
   run "$GODOT" --headless --import
   run tools/check.sh
-  run "$GODOT" --headless res://tests/unit.tscn
+  run tests/unit.sh
 fi
 if $SIM; then
   run "$GODOT" --headless --fixed-fps 60 res://tests/sim.tscn
