@@ -823,6 +823,28 @@ func test_last_lap_time_is_recorded() -> void:
 	_drop(r)
 
 
+## Moving the mouse over a menu row lights it without moving the selection, and a click still works.
+func test_menu_hover_lights_a_row_without_selecting_it() -> void:
+	var screen: Control = load("res://src/ui/options.gd").new()
+	add_child(screen)
+	screen._rows.assign([Rect2(100, 70, 260, 16), Rect2(100, 88, 260, 16)])
+	var motion := InputEventMouseMotion.new()
+	motion.position = Vector2(120, 92)
+	screen._gui_input(motion)
+	check(screen._hover == 1, "the row under the pointer is not the hovered one")
+	check(screen.sel == 0, "the pointer moved the selection")
+	motion.position = Vector2(400, 300)
+	screen._gui_input(motion)
+	check(screen._hover == -1, "a row stays lit with the pointer elsewhere")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = Vector2(120, 92)
+	screen._gui_input(click)
+	check(screen.take_tap() == 1, "a click on the row did not register")
+	screen.queue_free()
+
+
 ## The catch-up never moves a car backwards (a kept car can be behind a dropped one).
 func test_catch_up_never_backwards() -> void:
 	var r := _race("greenfield")

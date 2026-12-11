@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Menu rows light up under the mouse pointer and show the pointing-hand cursor, so the menus
+  respond before a click. The pointer never moves the keyboard or gamepad selection.
 - 100 new one-off cars, 208 in all: tanks, monster trucks, a cat bus,
   go-karts, a hot dog car, buses, fire engines and bulldozers, dragsters and
   rocket cars, cars shaped like animals, food and furniture, and original
