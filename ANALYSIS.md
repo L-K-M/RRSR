@@ -2,53 +2,21 @@
 
 Reviewed on 2026-12-09 at main revision `12e8676` with Godot 4.7.2 on macOS. The design target is a fast local arcade game for a solo driver or a couch of up to eight. The track should supply the spectacle, and the UI should tell each player where they are, what they can do, and what they are about to commit to. Keep the original circuits, pixel art, deliberately physical hazards and the short race-to-shop loop.
 
-A third review pass on 2026-12-09 (same revision `12e8676`, full tree read plus local runs; its working notes were kept in `tmp.md` and are folded into this document) produced six patches, listed under Evidence. Where they overlap the DeepSeek pass's open PRs #55 (minimap) and #56 (lap timer), keep one implementation and close the other.
+The 2026-12-11 review used main revision `3d77604` with Godot 4.7.2 on macOS. See the historical evidence for measurements and PRs from the earlier reviews. The active items below reflect the current source where it was checked.
 
-## Evidence
+## Current evidence
 
-- Ran the game's two-keyboard Horizon cup walkthrough at 1280×720 and 1280×800. Both reached the podium. An absent output directory during the first run left the early 720p captures missing. The 800p run captured the full flow from title through podium. Inspected the title, join, car picker, garage, race, results, shop and podium. Captured eight-driver Greenfield Ring and Pretzel Flyover race frames at 1280×800.
-- The eight-car pack is readable at the grid. Once it spreads, tiny colored tags can be hard to match to cars, and center-screen pickup notices compete with the racing line. The overpass still reads clearly at race zoom. The shop makes prices legible but its quick exit and trade actions depend heavily on the bottom key legend.
-- The baseline compile, full unit suite and two-lap AI simulations across all 18 circuits passed. The flow and screenshots use autopilot for driving. Physical pads, handheld viewing distance, Android touch and VoiceOver were outside this run.
-- A second full read by DeepSeek V4.1 Flash on 2026-12-09 covered the same revision and ran the compile check, the unit suite and all 18 circuit sims green. It added the four open patches below and the smaller findings folded into the sections that follow.
-- The third pass (2026-12-09) read all of `src/`, the tests, the build/CI scripts and the design docs; ran `tools/check.sh` (COMPILE OK), `tests/unit.tscn` (125 tests, failures=0 after a fresh `--import` — earlier failures were only a stale local import cache), `tests/sim.tscn` (all 18 circuits finish) and `tests/flow.tscn` locally ([flow] DONE); screenshotted six circuits via `tests/shot.tscn` and every menu via the flow captures; and measured an 8-car Pretzel Flyover race with vsync off on the M4 Max: ~2-4 ms average frame, 250-470 fps, process time peaking ~8-16 ms when zoomed out, and one ~140 ms first frame while the track builds. No stutter on this machine; the per-frame script costs worth watching on phones are the life-layer redraws, the per-tick beacon redraw and the camera's per-frame array churn (see Performance).
+- A 1280×800 keyboard-driven Horizon cup reached the podium with two autopilot seats. At 1280×720 the baseline capture reached race four before its wall-clock limit. The three patches together completed the cup at that size. The capture is the game's internal low-resolution viewport. A fresh import passed all 187 unit tests. All 19 circuits passed the two-lap headless simulation.
+- The chrome title and low-poly race cars give the game a recognisable identity. In the Greenfield capture, small saturated car tags and centre-screen pickup text compete with the racing line. On Alpine the terrain and car shadows sell the grade, while textured drivable snow and solid banks can look alike in a busy bend. The two-car pick leaves ample space below each car's stats. The shop uses that space for twelve decisions and relies on small text.
+- Current main includes volume buses, persisted fullscreen, Help, minimap, live/best lap times, countdown lamps, shop header hit testing, restart ammo and held-button tracking through wrecks. The previous device measurements predate the graded-race compositor. Fixed-FPS captures and headless simulations cannot measure presentation pacing. Physical controllers, Android touch, VoiceOver and viewing distance on a handheld still need a pass.
 
-Six implementation patches from the second Mac review are tracked separately: [shop touch boundaries](https://github.com/L-K-M/RRSR/pull/41), [circuit names outside redraws](https://github.com/L-K-M/RRSR/pull/42), [results column alignment](https://github.com/L-K-M/RRSR/pull/43), [fresh flow screenshots](https://github.com/L-K-M/RRSR/pull/46), [valid preference ranges](https://github.com/L-K-M/RRSR/pull/50) and [touch input during pause](https://github.com/L-K-M/RRSR/pull/51). Their combined tree passed the unit suite and the rendered two-keyboard cup flow. To reproduce the stale screenshot failure, run the flow with `--disable-render-loop` and compare the last results, standings and podium images.
+- In a 1280×800 Tabletop Toys run with eight autopilot seats, Godot reported 54–115 fps across the first 20 racing seconds. This quick read used default VSync and concurrent local work. It covers throughput at one-second intervals. Collect frame-time percentiles with a quiet machine before attributing the lows to a specific layer.
 
-Four more are open from the DeepSeek pass: [an optional minimap](https://github.com/L-K-M/RRSR/pull/55), [a live lap timer and best lap](https://github.com/L-K-M/RRSR/pull/56), [title menu and podium polish](https://github.com/L-K-M/RRSR/pull/57) and [an EFFECTS option](https://github.com/L-K-M/RRSR/pull/58). All four passed the compile check, the unit suite, the sim and the flow test.
+### Implementation proposed in this review
 
-Six patches from the third pass, all with CI (compile + unit + sim + flow, exports) green at writing; the GLM review workflow was startup-failing repo-wide, so no automated review comments exist on them: [volume sliders and persistent fullscreen in Options](https://github.com/L-K-M/RRSR/pull/53), [a minimap in the race HUD](https://github.com/L-K-M/RRSR/pull/54), [a HOW TO PLAY screen](https://github.com/L-K-M/RRSR/pull/59), [small menu fixes (1 LAP, garage card taps, podium-coloured places)](https://github.com/L-K-M/RRSR/pull/60), [race feel (last lap time in the HUD panels, camera shake, FINISHED banner)](https://github.com/L-K-M/RRSR/pull/61) and [no held/wreck-time button press firing on respawn](https://github.com/L-K-M/RRSR/pull/62). PR #54 covers the minimap that #55 also proposes, and #61 the per-panel lap time that #56 also proposes — merge one of each pair.
-
-### Live race measurement on macOS
-
-In fresh processes on an M4 Max at a 1280×800 window, the probe measured synchronous race setup, first `frame_post_draw`, and nine seconds of application frame intervals beginning four seconds after race setup began. Eight autopilot seats shared the camera.
-
-| Circuit | Effects | Setup | First draw | Frame p50 | Frame p95 | Frame p99 |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Greenfield Ring | On | 186 ms | 239 ms | 5.34 ms | 13.45 ms | 13.86 ms |
-| Greenfield Ring | Off | 151 ms | 204 ms | 5.11 ms | 12.87 ms | 13.16 ms |
-| Pretzel Flyover | On | 202 ms | 255 ms | 7.27 ms | 11.00 ms | 11.27 ms |
-| Pretzel Flyover | Off | 200 ms | 243 ms | 6.29 ms | 12.98 ms | 13.21 ms |
-| Countertop Dash | On | 104 ms | 143 ms | 6.83 ms | 13.46 ms | 13.82 ms |
-| Countertop Dash | Off | 99 ms | 141 ms | 11.63 ms | 12.91 ms | 13.10 ms |
-
-Each run recorded 1,081 intervals and none exceeded 25 ms. The effects toggle covered particles, tyre marks and scenery life. These are application frame intervals from one short run of each case with concurrent machine load. Repeat at a controlled refresh rate before drawing conclusions about display presentation or the effect of any one layer. The three sampled circuits reached a first draw roughly 0.14 to 0.26 seconds after starting race setup. Profile that transition before cutting scenery for sustained frame rate.
-
-A separate 60-race-second Red Mesa sample on baseline `12e8676` used eight computer-driven human seats, one rival, seed 73513, GL Compatibility, dummy audio and a 1280×720 window. The M4 Max recorded 5,788 intervals between draw callbacks. Median was 8.56 ms, p95 13.31 ms and p99 13.89 ms. Ten exceeded 16.67 ms and six exceeded 33.33 ms. The largest callback gap was 8.28 s. Scene entry to first draw took 329 ms. Window visibility and OS scheduling were uncontrolled. Repeat in the foreground with separate physics, process and render traces to determine what happened during the long gap.
-
-### Live race measurement on the Deck and a phone
-
-A scratch benchmark scene (not in the repository) ran a rendered eight-car race on each circuit, with one seat on autopilot and touch controls on for Android. It warmed up for 4 s and then recorded 20 s of frame intervals at the default display and VSync settings. On the Steam Deck it ran full screen at 1280×800 in the foreground of the Steam session, with a 640×400 viewport and GL Compatibility on Mesa radeonsi. On the Huawei Mate XT it ran in the foreground with a 797×360 viewport on a 2232×1008 display, using OpenGL ES 3.2 Compatibility on the Maleoon 910.
-
-| Device | Build | Circuit | Mean | p50 | p95 | p99 | FPS |
-| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Steam Deck | `2ac1113` | Greenfield Ring | 11.11 ms | 11.06 ms | 14.83 ms | 15.45 ms | 90.0 |
-| Steam Deck | `2ac1113` | Fae Woods | 11.24 ms | 11.12 ms | 15.60 ms | 17.02 ms | 89.0 |
-| Steam Deck | `2ac1113` | Pretzel Flyover | 11.11 ms | 11.10 ms | 14.02 ms | 14.31 ms | 90.0 |
-| Mate XT | `12e8676` | Greenfield Ring | 15.44 ms | 16.21 ms | 18.98 ms | 21.00 ms | 64.8 |
-| Mate XT | `12e8676` | Fae Woods | 16.71 ms | 16.69 ms | 18.94 ms | 20.13 ms | 59.8 |
-| Mate XT | `12e8676` | Pretzel Flyover | 16.71 ms | 16.71 ms | 19.14 ms | 20.25 ms | 59.9 |
-
-The intervals are between process frames, not presented frames. The Deck averages about 90 fps on all three circuits, the rate of its 90 Hz display, while its p95 and p99 intervals reach 14 to 17 ms. An earlier Deck run on `12e8676` matched these figures within 0.5 ms at every percentile. The phone averages about 60 fps, with p99 intervals of 20 to 21 ms. The phone was not available to repeat the run on `2ac1113`. These runs cover only the full pack with effects on.
+- [Correct touch geometry after a resize](https://github.com/L-K-M/RRSR/pull/80). Update the overlay before the next tap and clear touches that began at the old size. Confirm on the Mate XT when folding and unfolding, with auto gas on and off.
+- [Mark distance-ranked non-finishers in results](https://github.com/L-K-M/RRSR/pull/81). Preserve the awarded order and distinguish a valid timed lap from a finish.
+- [Show the leave input for each joined device](https://github.com/L-K-M/RRSR/pull/82). The two keyboard layouts use Q and Backspace, a pad uses B, and touch uses Back.
 
 ## Correctness and interaction
 
@@ -74,13 +42,9 @@ In `src/ui/garage.gd`, tapping the car details or the space outside the 108-car 
 
 `DESIGN.md` and the current cup test guarantee a start in every round even after poor finishes. Nothing in gameplay ever writes `Driver.out` or spends `licence`, so the shop's NEW LICENCE row and `can_buy_licence` are dead branches (only tests reach them). PR #60 already removed the last misleading surface — `Game.qualify_count()` and the gold/red half-field HUD place colours; places 1-3 are gold (the podium that wins cars), the rest plain ink. Remaining: trace live writers of `Driver.out` and the licence fields, their effects on the grid and shop buy-back, and any saved-data dependencies; decide which dormant branches can be retired together. Verify a last-place human reaches round four. `Driver.car_value()` is likewise unused and can go with the licence fields.
 
-### ~~Keep a wrecked car's held input from firing on respawn~~ Done: PR #62
+### Settle cup ties explicitly
 
-`Car.step()` used to return before `_prev.copy_from(controls)` while `wreck_timer > 0` and once `finished`, so a fire or item button pressed while the car was down read as a fresh press on the first step after the respawn. `_prev` now follows the controls on both early-return paths; `test_held_fire_does_not_fire_after_respawn` covers a held button, a press during the wreck and a fresh press after the respawn (which still fires).
-
-### Show provisional finishers and settle cup ties explicitly
-
-`Race.ranking()` combines finishers with unfinished racers ranked by distance, and Results prints a place and rewards for everyone. Keep the game's continued-participation rule, but label racers who did not cross as time-expired, with the same order the game awarded. For equal cup points, specify whether race wins, best finishes or a shared place decide the champion. Use the same rule in standings, podium and the prize-car award. Cover a two-way tie and an AI/human tie, including the last round. (Related small fix from the third pass: `Game.standings()` currently sorts by points only, so ties keep field order — a money-then-last-place tie-break is one line.)
+A results marker for unfinished racers is tracked above. For equal cup points, specify whether race wins, best finishes or a shared place decide the champion. Use the same rule in standings, podium and the prize-car award. Cover a two-way tie and an AI/human tie, including the last round. (Related small fix from the third pass: `Game.standings()` currently sorts by points only, so ties keep field order — a money-then-last-place tie-break is one line.)
 
 ### Decide whether swapping cars is a free repair
 
@@ -92,9 +56,15 @@ In `src/ui/garage.gd`, tapping the car details or the space outside the 108-car 
 
 The title starts a full `Race` under a SubViewport, and every race synchronously builds terrain, patches, props, elevation and life in `Track.build()`. Existing headless unit timings for combinations of track builds reach several seconds in this run. Those timings include assertions and concurrent machine load. Repeat the initial measurements above with fresh-process and warm-run timings per track, separately measuring JSON/curve and wall building, terrain/scenery building, first rendered frame and first responsive menu frame. Then sample render/physics frame times (median, p95, p99) during a full eight-car pack and a spread pack, with and without scenery life and particles, on the Mac and Deck or a phone. The device runs above cover the full pack with effects on. The spread pack and the runs without life and particles remain. Use Greenfield, Pretzel Flyover and a dense themed track. Preserve race replay results when changing visuals. Compare measured savings with the proposed 16.7 ms budget for 60 fps.
 
+`RoadReliefView` renders a padded world SubViewport in `UPDATE_ALWAYS`, rebuilds a 16-world-pixel mesh on race entry, then warps the world texture. Record cold and warm setup, first draw, shader/canvas and script times on level Tabletop Toys and graded Alpine Pass, then the busy Pretzel bridge. Capture nine cars both bunched and spread, with effects on and off, at 60 and 120 Hz. Compare p95/p99 and missed presentation intervals on a Mac and Deck or phone. Include ten seconds of paused menu to see whether rendering an unchanged world costs a pass. If the paused render dominates, try updating the source only when the race camera or world changes, and force a refresh on resize/unpause. Keep a reference screenshot and compare world/bridge/lamp pixels before shipping.
+
 ### Design the menus around the paddock
 
 Use the printed timing sheet for standings, the pit board for in-race updates and a scrutineering bay for the garage and car picker. The existing chrome logo and circuit art can carry the expressive parts. Keep Departure Mono for headings and numbers. Try the existing near-black ink panel (`#0C0E1C`) and warm text (`#F4F0E6`) as stable reading surfaces, timing-board yellow (`#FFD84A`) for focus, and player stripes for ownership. Keep each warning distinct through text or shape as well as hue. Let one clear moment own the motion on each screen, such as a moving car in the demo window or the podium reveal. Prototype the title and one information-dense shop panel before rolling the style through the game. Check contrast, mouse/focus states, crisp text at fractional window sizes and readability on the Deck before choosing the final density.
+
+### Make grades and natural courses readable at driving speed
+
+Review Alpine, kitchen and cloud courses in motion at the solo and farthest shared-camera zooms. Give a snow route a continuous pair of packed wheel lines through the blindest bend, with a repeatable shadow or silhouette on solid snowbanks. Keep bank mass legible in grayscale and leave the bright specular patch to ice where it means something. On the kitchen counter use the grain and crumbs to frame the narrow pass; avoid the same orange border everywhere. Test with first-time drivers: have them call the pending turn, shortcut entrance, hazard and safe landing before reaching each. Record the turns they misread, compare with route data and keep dressing aligned with collision.
 
 ### Cut repeated work from the shop
 
@@ -122,17 +92,23 @@ At 800p, the compact HUD fits in the corners, but the player identifier is remot
 
 Include foliage, sand, an explosion and podium labels in the contrast test. At minimum camera zoom, time how quickly a player reacquires their own car after a wreck.
 
+Use the same ownership marker on the panel, car tag and offscreen arrow so a player can locate their slot after a wreck. Briefly show “REJOIN IN 2” only in the affected player's panel once the existing timer starts. Use an explicit placed/rejoined state when the camera snaps them near the pack. Verify the same simulation outcome with HUD hidden, walled bends with heavy dust, and two simultaneous offscreen players.
+
 ### Use the menu space for decisions
 
-The join screen spends most of its pixels on eight empty cards and repeats the same join instruction. Keep the eight seats visible, put the join call once above the lobby, and show the actual Leave input for the joined device. Reserve the big header type for the current action. The single-car and two-car picker leave a large blank bottom half, while the dense shop offers little purchase context. Fill decision space with a short, data-driven handling trait and show before/after stats for a part or trade-in. In Quick Race replace the text-only list with circuit silhouettes from the existing route data, plus surface and hazard icons. Keep pad focus and show Previous/Next actions that behave consistently with the page controls. Verify one, two, four and eight players and the last page.
+The join screen spends most of its pixels on eight empty cards and repeats the same join instruction. Keep the eight seats visible, and put the join call once above the lobby. Reserve the big header type for the current action. The single-car and two-car picker leave a large blank bottom half, while the dense shop offers little purchase context. Fill decision space with a short, data-driven handling trait and show before/after stats for a part or trade-in. Verify one, two, four and eight players.
 
-Try device-specific confirm hints alongside Leave. Check that a keyboard pair can discover the second layout after the first seat joins, and repeat with touch and a pad.
+Pair each device-specific leave hint with its confirm input. Check that a keyboard pair can discover the second layout after the first seat joins, and repeat with touch and a pad.
+
+### Give quick-race hosts a better track and rules picker
+
+Start with the existing minimap route geometry and one larger preview of the highlighted course. Include the meaningful choice for a first-timer, such as “timed gate cuts the last turn,” and a count of laps and entrants. The current Previous/Next rows are mouse-only and still appear at the list ends. Give pad/keyboard and pointer matching page actions, disable unavailable directions, and keep the current rules just above the circuit choice. Validate all three rules on a shorter last page. Existing rematch and remembered-circuit proposals can reuse this picker.
 
 ### Test semantic controls and reduced motion on macOS
 
-`Screen` draws nearly every menu and its hit targets on one Control. Prototype real focusable controls with the same pixel styling in Options first, retaining shared keyboard, pad and touch input. Check keyboard focus order and whether the platform exposes button names and values to VoiceOver on the shipped Godot build. Provide a static-menu option that freezes scroll and attract motion while preserving all text. Separately check standard macOS window behavior and Settings access, including Command-comma, focus loss during a race, reopening windowed mode and resizing on a Retina display. Keep native affordances at the window boundary and original game styling in the viewport.
+`Screen` draws nearly every menu and its hit targets on one Control. Prototype real focusable controls with the same pixel styling in Options first, retaining shared keyboard, pad and touch input. Check keyboard focus order and whether the platform exposes button names and values to VoiceOver on the shipped Godot build. Provide a static-menu option that freezes scroll and attract motion while preserving all text. Separately check standard macOS window behavior and Settings access, including Command-comma, focus loss during a race, reopening windowed mode and resizing on a Retina display. Keep native affordances at the window boundary and original game styling in the viewport. Prototype integer-scale window presets alongside reversible fullscreen changes. Measure click targets and text at 1×/2× and a fractional Retina resize. Pause on focus loss and require an explicit resume. Include camera shake in the reduced-motion setting.
 
-For audio, expose the existing music and effects gains independently in Options. **Done: PR #53** added SFX/MUSIC VOLUME rows (0-10, wrapping so a touch tap reaches every step), an audible preview on the sfx row, a live music volume update without restart (`Sfx.refresh_volume`), and persisted fullscreen applied at boot. Still open: verify engine loops inherit the effects level, silent zero setting, step size with keyboard/pad/touch, and that opening Settings during a race preserves pause ownership.
+Verify that the existing Effects bus controls engine loops, zero mutes music and effects, and step sizes are usable on keyboard, pad and touch. When Settings becomes available during a race, preserve pause ownership.
 
 ### Plan a clean macOS download experience
 
@@ -142,7 +118,7 @@ The documented macOS package is ad-hoc signed. When a verified Developer ID iden
 
 ### Practice a circuit before committing to a cup
 
-Add a repeatable solo trial reached from Quick Race, with a rolling restart, no AI or weapon economy, and one personal best per circuit and car class. Use `Race` lap validity rules and a separate versioned records file. Start with sector splits and a time delta. A position-snapshot ghost can follow once the valid start/finish and time format are stable. Verify no writes to garage progress, invalid laps after recovery and restart speed.
+Add a repeatable solo trial reached from Quick Race, with a rolling restart, no AI or weapon economy, and one personal best per circuit and car class. Use `Race` lap validity rules and a separate versioned records file. Start with sector splits and a time delta. Pilot a one-lap challenge around a fork using one fixed car. Give the player a split at the merge and a damage target. Verify the next restart starts from the same conditions and a beginner can tell where they improved across three attempts. A position-snapshot ghost can follow once the valid start/finish and time format are stable. Verify no writes to garage progress, invalid laps after recovery and restart speed.
 
 ### Put a choice on one dangerous line per pilot circuit
 
@@ -188,10 +164,6 @@ The HUD message feed (`hud.message`) already prints pickups and wrecks at the ce
 
 Two one-line settings: store the last Quick Race circuit like `Garage.last_pick` for cars, and store a per-slot player name on the join screen (replacing PLAYER 1..8 in labels, standings and the press room). Both are `user://` config entries with the same wrong-type guards the settings loader already has.
 
-### Draw the countdown as lights
-
-The countdown is text-only ("3 2 1 GO!"). Three small lamps that light in turn (plus a green GO) read better at a glance at race zoom. Pure HUD drawing; keep the beeps.
-
 ### Keep garage stats per car
 
 Show races/wins per car on the garage card (a small counter in `user://garage.cfg` next to `last`), so the collection screen tells a story. Cheap; pairs with the replay viewer below if lap times get recorded.
@@ -199,3 +171,55 @@ Show races/wins per car on the garage card (a small counter in `user://garage.cf
 ### Prototype a replay viewer from the deterministic sim
 
 The race is fully deterministic (seeded RNGs, fixed 60 Hz step, and `test_effects_do_not_change_race` guards it). A "WATCH REPLAY" on the results screen could re-run the same seed headlessly and render it — same track, grid, seeds. Start by capturing the seed and inputs per race; verify the replay matches the sim tests before rendering anything.
+
+### Let the pit crew leave a calling card
+
+Prototype one printable “pit receipt” after a shop or at the podium: each driver can see what they spent and the biggest consequence next race, such as new tyres raising the grip bar one segment. For the final receipt, print a nickname from a short deterministic set tied to counters the sim already records. Give “Rail Magnet” only to a driver whose hard rail impacts cleared a threshold. Skip it for incomplete evidence and place flavor below the finishing order. Start from in-memory cup stats, cover ties and repeats, and keep the player's name and real result readable.
+
+## Historical evidence
+
+- Ran the game's two-keyboard Horizon cup walkthrough at 1280×720 and 1280×800. Both reached the podium. An absent output directory during the first run left the early 720p captures missing. The 800p run captured the full flow from title through podium. Inspected the title, join, car picker, garage, race, results, shop and podium. Captured eight-driver Greenfield Ring and Pretzel Flyover race frames at 1280×800.
+- The eight-car pack is readable at the grid. Once it spreads, tiny colored tags can be hard to match to cars, and center-screen pickup notices compete with the racing line. The overpass still reads clearly at race zoom. The shop makes prices legible but its quick exit and trade actions depend heavily on the bottom key legend.
+- The baseline compile, full unit suite and two-lap AI simulations across all 18 circuits passed. The flow and screenshots use autopilot for driving. Physical pads, handheld viewing distance, Android touch and VoiceOver were outside this run.
+- A second full read by DeepSeek V4.1 Flash on 2026-12-09 covered the same revision and ran the compile check, the unit suite and all 18 circuit sims green. It added the four open patches below and the smaller findings folded into the sections that follow.
+- The third pass (2026-12-09) read all of `src/`, the tests, the build/CI scripts and the design docs; ran `tools/check.sh` (COMPILE OK), `tests/unit.tscn` (125 tests, failures=0 after a fresh `--import` — earlier failures were only a stale local import cache), `tests/sim.tscn` (all 18 circuits finish) and `tests/flow.tscn` locally ([flow] DONE); screenshotted six circuits via `tests/shot.tscn` and every menu via the flow captures; and measured an 8-car Pretzel Flyover race with vsync off on the M4 Max: ~2-4 ms average frame, 250-470 fps, process time peaking ~8-16 ms when zoomed out, and one ~140 ms first frame while the track builds. No stutter on this machine; the per-frame script costs worth watching on phones are the life-layer redraws, the per-tick beacon redraw and the camera's per-frame array churn (see Performance).
+
+Six implementation patches from the second Mac review are tracked separately: [shop touch boundaries](https://github.com/L-K-M/RRSR/pull/41), [circuit names outside redraws](https://github.com/L-K-M/RRSR/pull/42), [results column alignment](https://github.com/L-K-M/RRSR/pull/43), [fresh flow screenshots](https://github.com/L-K-M/RRSR/pull/46), [valid preference ranges](https://github.com/L-K-M/RRSR/pull/50) and [touch input during pause](https://github.com/L-K-M/RRSR/pull/51). Their combined tree passed the unit suite and the rendered two-keyboard cup flow. To reproduce the stale screenshot failure, run the flow with `--disable-render-loop` and compare the last results, standings and podium images.
+
+Four patches from the DeepSeek pass: [an optional minimap](https://github.com/L-K-M/RRSR/pull/55), [a live lap timer and best lap](https://github.com/L-K-M/RRSR/pull/56), [title menu and podium polish](https://github.com/L-K-M/RRSR/pull/57) and [an EFFECTS option](https://github.com/L-K-M/RRSR/pull/58). All four passed the compile check, the unit suite, the sim and the flow test.
+
+Six patches from the third pass, all with CI (compile + unit + sim + flow, exports) green at writing; the GLM review workflow was startup-failing repo-wide, so no automated review comments exist on them: [volume sliders and persistent fullscreen in Options](https://github.com/L-K-M/RRSR/pull/53), [a minimap in the race HUD](https://github.com/L-K-M/RRSR/pull/54), [a HOW TO PLAY screen](https://github.com/L-K-M/RRSR/pull/59), [small menu fixes (1 LAP, garage card taps, podium-coloured places)](https://github.com/L-K-M/RRSR/pull/60), [race feel (last lap time in the HUD panels, camera shake, FINISHED banner)](https://github.com/L-K-M/RRSR/pull/61) and [no held/wreck-time button press firing on respawn](https://github.com/L-K-M/RRSR/pull/62). The approaches in #54 and #61 overlap the minimap and timing work. Current main includes both features through #55 and #56.
+
+### Live race measurement on macOS
+
+In fresh processes on an M4 Max at a 1280×800 window, the probe measured synchronous race setup, first `frame_post_draw`, and nine seconds of application frame intervals beginning four seconds after race setup began. Eight autopilot seats shared the camera.
+
+| Circuit | Effects | Setup | First draw | Frame p50 | Frame p95 | Frame p99 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Greenfield Ring | On | 186 ms | 239 ms | 5.34 ms | 13.45 ms | 13.86 ms |
+| Greenfield Ring | Off | 151 ms | 204 ms | 5.11 ms | 12.87 ms | 13.16 ms |
+| Pretzel Flyover | On | 202 ms | 255 ms | 7.27 ms | 11.00 ms | 11.27 ms |
+| Pretzel Flyover | Off | 200 ms | 243 ms | 6.29 ms | 12.98 ms | 13.21 ms |
+| Countertop Dash | On | 104 ms | 143 ms | 6.83 ms | 13.46 ms | 13.82 ms |
+| Countertop Dash | Off | 99 ms | 141 ms | 11.63 ms | 12.91 ms | 13.10 ms |
+
+Each run recorded 1,081 intervals and none exceeded 25 ms. The effects toggle covered particles, tyre marks and scenery life. These are application frame intervals from one short run of each case with concurrent machine load. Repeat at a controlled refresh rate before drawing conclusions about display presentation or the effect of any one layer. The three sampled circuits reached a first draw roughly 0.14 to 0.26 seconds after starting race setup. Profile that transition before cutting scenery for sustained frame rate.
+
+A separate 60-race-second Red Mesa sample on baseline `12e8676` used eight computer-driven human seats, one rival, seed 73513, GL Compatibility, dummy audio and a 1280×720 window. The M4 Max recorded 5,788 intervals between draw callbacks. Median was 8.56 ms, p95 13.31 ms and p99 13.89 ms. Ten exceeded 16.67 ms and six exceeded 33.33 ms. The largest callback gap was 8.28 s. Scene entry to first draw took 329 ms. Window visibility and OS scheduling were uncontrolled. Repeat in the foreground with separate physics, process and render traces to determine what happened during the long gap.
+
+### Live race measurement on the Deck and a phone
+
+A scratch benchmark scene (not in the repository) ran a rendered eight-car race on each circuit, with one seat on autopilot and touch controls on for Android. It warmed up for 4 s and then recorded 20 s of frame intervals at the default display and VSync settings. On the Steam Deck it ran full screen at 1280×800 in the foreground of the Steam session, with a 640×400 viewport and GL Compatibility on Mesa radeonsi. On the Huawei Mate XT it ran in the foreground with a 797×360 viewport on a 2232×1008 display, using OpenGL ES 3.2 Compatibility on the Maleoon 910.
+
+| Device | Build | Circuit | Mean | p50 | p95 | p99 | FPS |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Steam Deck | `2ac1113` | Greenfield Ring | 11.11 ms | 11.06 ms | 14.83 ms | 15.45 ms | 90.0 |
+| Steam Deck | `2ac1113` | Fae Woods | 11.24 ms | 11.12 ms | 15.60 ms | 17.02 ms | 89.0 |
+| Steam Deck | `2ac1113` | Pretzel Flyover | 11.11 ms | 11.10 ms | 14.02 ms | 14.31 ms | 90.0 |
+| Mate XT | `12e8676` | Greenfield Ring | 15.44 ms | 16.21 ms | 18.98 ms | 21.00 ms | 64.8 |
+| Mate XT | `12e8676` | Fae Woods | 16.71 ms | 16.69 ms | 18.94 ms | 20.13 ms | 59.8 |
+| Mate XT | `12e8676` | Pretzel Flyover | 16.71 ms | 16.71 ms | 19.14 ms | 20.25 ms | 59.9 |
+
+The intervals are between process frames, not presented frames. The Deck averages about 90 fps on all three circuits, the rate of its 90 Hz display, while its p95 and p99 intervals reach 14 to 17 ms. An earlier Deck run on `12e8676` matched these figures within 0.5 ms at every percentile. The phone averages about 60 fps, with p99 intervals of 20 to 21 ms. The phone was not available to repeat the run on `2ac1113`. These runs cover only the full pack with effects on.
+
+The shipped volume controls wrap across eleven steps, preview effects level and apply the music level live. The Effects bus also owns engine loops. The wreck input fix keeps previous controls current on both wrecked and finished paths. Its regression, `test_held_fire_does_not_fire_after_respawn`, checks a held button, a press during a wreck and a fresh press after respawn.
