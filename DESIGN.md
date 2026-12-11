@@ -156,8 +156,9 @@ and the starting grid clear for traffic. The remaining six circuits have marked 
 - Option: split screen (two halves, or four quarters) for players who prefer it.
 - Controllers: any number Godot sees (SDL on desktop, Android's own input on Android), hot-plug, a "press to join"
   screen, per-player device. Two keyboard layouts on desktop. On Android phones, on-screen touch controls for one
-  player (steer, gas, brake, fire front, fire rear, item, drift), hidden when a controller is in use. Hold RT for gas
-  and RB to drift. LB and a right-stick press both use the item. The keyboard layouts use left or right SHIFT
+  player (steer, gas, brake, fire front, fire rear, item, drift), hidden when a controller is in use. Pads use the
+  classic kart layout with one button per action: hold A for gas and RB to drift, B brakes and LB uses the
+  item; the triggers are unbound. The keyboard layouts use left or right SHIFT
   to drift. The pause screen shows the controller and the active keyboard and touch layouts.
 
 ## Look

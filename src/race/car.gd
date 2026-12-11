@@ -80,10 +80,14 @@ var launch_start := false       ## earned the standing-start bonus
 var _launch_ready := false
 var finished := false
 var finish_time := 0.0
+var prev_distance := 0.0   ## race_distance at the start of the current step (Race sets it; see Race._crossing_time)
+var has_prev := false     ## prev_distance belongs to the step being counted
+var moved_by_teleport := false   ## put somewhere else during the current step: that is not a distance driven
 var place := 0
 var alternate_route: AlternateRoute
 var airborne := 0.0
 var _over_crest := false
+var _ramp_touchdown := false   ## a ramp flight ended this tick; land after _move() has advanced the car
 var _altitude := 0.0              ## absolute height in crest flight
 var _vertical_speed := 0.0
 var level := 0            ## 0 on the ground, 1 on a bridge (Track.level_at)
@@ -176,6 +180,7 @@ func place_at(pos: Vector2, h: float, o := NAN) -> void:
 	_drift_used = false
 	_drift_released_in_air = false
 	_on_pad = false   # a car put onto a pad arrives on it, like one that drives onto it
+	moved_by_teleport = true
 	level = track.level_at(offset)
 	_set_layers()
 	_update_pose()
@@ -294,7 +299,10 @@ func _drive(dt: float) -> void:
 		else:
 			airborne -= dt
 			if airborne <= 0.0:
-				_land()
+				# Touch down in _track_progress(), after this tick's movement, so a jump that
+				# reaches the far bank this tick is not splashed against the water behind it.
+				airborne = 0.0
+				_ramp_touchdown = true
 		return
 	var vf := speed()
 	_update_drift(dt, vf)
@@ -498,15 +506,18 @@ func _hit_car(o: Car, n: Vector2) -> void:
 	if rel >= 0.0:
 		return
 	# Impulse shared by mass: the heavier car is pushed less (equal masses: half each, as before).
+	var impact := -rel
+	# Decide who drove into whom before the impulse: unequal masses shift both velocities enough to
+	# flip the comparison and credit the rammed car with the ram.
+	var attacker := velocity.dot(-n) > o.velocity.dot(n)
 	var j := -1.4 * rel / (1.0 / mass + 1.0 / o.mass)
 	velocity += j / mass * n
 	o.velocity -= j / o.mass * n
-	var impact := -rel
 	if impact > 60.0:
 		var base := (impact - 60.0) * 0.06
 		# The car that drove into the other one hurts it more (ram plates double that).
-		var mine := base * (0.6 if velocity.dot(-n) > o.velocity.dot(n) else 1.0)
-		var theirs := base * (1.0 if velocity.dot(-n) > o.velocity.dot(n) else 0.6)
+		var mine := base * (0.6 if attacker else 1.0)
+		var theirs := base * (1.0 if attacker else 0.6)
 		# The lighter car suffers more.
 		mine *= sqrt(o.mass / mass)
 		theirs *= sqrt(mass / o.mass)
@@ -602,6 +613,12 @@ func credited_distance() -> float:
 	return race_distance - _line_up_shift
 
 
+## The race distance at which the car has covered `laps` whole laps. Without a line-up this is a multiple of
+## the lap length; after one it is as far past it as the line-up moved the car.
+func lap_line(laps: int) -> float:
+	return laps * track.length + _line_up_shift
+
+
 ## The first painted finish line at or after the credited distance needed to finish.
 func finish_distance(laps: int) -> float:
 	return (laps + ceilf(snappedf(_line_up_shift, 0.001) / track.length)) * track.length
@@ -619,6 +636,7 @@ func _reset_flight() -> void:
 	airborne = 0.0
 	air_total = 0.0
 	_over_crest = false
+	_ramp_touchdown = false
 	_altitude = 0.0
 	_vertical_speed = 0.0
 
@@ -704,6 +722,8 @@ func _splash() -> void:
 
 func _track_progress() -> void:
 	var crest_touchdown := _over_crest and _altitude <= track.road_relief.height_at(global_position)
+	var ramp_touchdown := _ramp_touchdown
+	_ramp_touchdown = false
 	var o := track.offset_near(global_position, offset)
 	if alternate_route != null:
 		if not alternate_route.contains(global_position, AlternateRoute.SHOULDER + 8.0):
@@ -733,7 +753,7 @@ func _track_progress() -> void:
 	if lv != level:
 		level = lv
 		_set_layers()
-	if crest_touchdown and not _land():
+	if (crest_touchdown or ramp_touchdown) and not _land():
 		return
 	var on_pad := false
 	if airborne <= 0.0:

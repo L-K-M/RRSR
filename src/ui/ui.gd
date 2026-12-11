@@ -65,6 +65,12 @@ static func time(t: float) -> String:
 	return "%.2f" % t if t > 0.0 else "--.--"
 
 
+## A whole race time as minutes:seconds.centiseconds (rounded once, so 59.996 never prints as 0:60.00).
+static func race_time(t: float) -> String:
+	var cs := roundi(t * 100.0)
+	return "%d:%02d.%02d" % [cs / 6000, (cs / 100) % 60, cs % 100]
+
+
 static func theme() -> Theme:
 	var t := Theme.new()
 	t.default_font = font()

@@ -2,9 +2,15 @@ extends Screen
 ## Race results: finishing order, prize money, points, and race bonuses. A Knockout race is ordered by rounds
 ## won, so it shows them in place of the best lap.
 
-const LAP_COLUMN := Vector2(195, 71)
-const PRIZE_COLUMN := Vector2(277, 62)
-const POINTS_COLUMN := Vector2(350, 50)
+## Each numeric column is its left edge and width, measured from the table's left edge.
+## The pixel font is 7 px a character: the widest heading or value of a column is 8 characters.
+const NAME_CHARS := 13
+const TIME_COLUMN := Vector2(159, 56)
+const GAP_COLUMN := Vector2(219, 49)
+const LAP_COLUMN := Vector2(276, 56)
+const PRIZE_COLUMN := Vector2(336, 49)
+const POINTS_COLUMN := Vector2(389, 21)
+const TABLE_WIDTH := 410.0
 
 var _notes: Array[Dictionary] = []
 var _track_name := ""
@@ -49,28 +55,40 @@ func _on_tap(_p: Vector2) -> void:
 
 func _draw_screen(size: Vector2) -> void:
 	title("RESULTS - " + _track_name, 24)
-	var x0 := size.x / 2.0 - 200
+	var x0 := floorf(size.x / 2.0 - TABLE_WIDTH / 2.0)
 	var y := 50.0
 	UI.text(self, Vector2(x0, y), "POS", UI.S, UI.DIM)
 	UI.text(self, Vector2(x0 + 64, y), "DRIVER", UI.S, UI.DIM)
 	var knockout := Game.quick and Game.quick_rules == Game.QuickRules.KNOCKOUT
+	_number(Vector2(x0, y), TIME_COLUMN, "TIME", UI.DIM)
+	_number(Vector2(x0, y), GAP_COLUMN, "GAP", UI.DIM)
 	_number(Vector2(x0, y), LAP_COLUMN, "ROUNDS" if knockout else "BEST LAP", UI.DIM)
 	_number(Vector2(x0, y), PRIZE_COLUMN, "PRIZE", UI.DIM)
 	_number(Vector2(x0, y), POINTS_COLUMN, "PTS", UI.DIM)
 	y += 6
+	# The winner's time is the reference for everyone else's gap; nobody has one without a finisher.
+	var winner := Game.last_order[0] if not Game.last_order.is_empty() else null
+	if winner != null and winner.finish_time <= 0.0:
+		winner = null
 	for d in Game.last_order:
 		y += 15
-		var row := Rect2(x0 - 4, y - 11, 408, 14)
+		var row := Rect2(x0 - 4, y - 11, TABLE_WIDTH + 8.0, 14)
 		if d.human:
 			draw_rect(row, Color(d.color, 0.25))
 		draw_rect(Rect2(x0 + 30, y - 9, 8, 10), d.color)
 		var lap := "%.2f" % d.best_lap if d.best_lap > 0.0 else "-"
-		var nm: String = (d.name if not d.human else "%s (%s)" % [d.name, d.label()]).substr(0, 18)
+		var nm: String = (d.name if not d.human else "%s (%s)" % [d.name, d.label()]).substr(0, NAME_CHARS)
 		var ink := UI.INK if d.human else Color(0.8, 0.82, 0.9)
 		var at := Vector2(x0, y)
 		var points: int = Catalog.POINTS[mini(d.last_pos - 1, Catalog.POINTS.size() - 1)]
+		var finished := d.finish_time > 0.0
+		var gap := ""
+		if finished and d != winner:
+			gap = "+%.3f" % (d.finish_time - winner.finish_time)
 		UI.text(self, at, UI.ordinal(d.last_pos), UI.S, ink)
 		UI.text(self, at + Vector2(64, 0), nm, UI.S, ink)
+		_number(at, TIME_COLUMN, UI.race_time(d.finish_time) if finished else "-", ink)
+		_number(at, GAP_COLUMN, gap, ink)
 		_number(at, LAP_COLUMN, str(d.last_rounds) if knockout else lap, ink)
 		_number(at, PRIZE_COLUMN, UI.money(d.last_prize + d.last_bonus), ink)
 		_number(at, POINTS_COLUMN, str(points), ink)
