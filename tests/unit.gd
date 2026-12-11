@@ -48,6 +48,7 @@ func _ready() -> void:
 		return
 	if shard.y > 1:
 		_test_garage = "user://test_garage_%d.cfg" % shard.x
+		_test_records = "user://test_records_%d.cfg" % shard.x
 		print("UNIT SHARD %d/%d" % [shard.x, shard.y])
 	OS.add_logger(_errors)
 	var index := -1
@@ -113,13 +114,16 @@ func _check_errors() -> void:
 	_expected.clear()
 
 
-## Never the player's real garage, and one per shard: shards run at the same time in one user:// folder.
+## Never the player's real garage or records, and one per shard: shards run at the same time in one user:// folder.
 var _test_garage := "user://test_garage.cfg"
+var _test_records := "user://test_records.cfg"
 
 
 func _reset() -> void:
 	DirAccess.remove_absolute(_test_garage)
 	Garage.reset(_test_garage)
+	DirAccess.remove_absolute(_test_records)
+	Records.reset(_test_records)
 	Game.new_unlocks = []
 	Game.humans.clear()
 	Game.field.clear()
@@ -872,6 +876,51 @@ func test_last_lap_time_is_recorded() -> void:
 	check(lag.lap == 1, "skipped lap not counted (lap %d)" % lag.lap)
 	check(lag.last_lap == 0.0, "a catch-up set a last lap (%.2f)" % lag.last_lap)
 	_drop(r)
+
+
+## Lap records survive a save, ignore a damaged file and only move to a faster lap.
+func test_lap_records_round_trip() -> void:
+	Records.reset(_test_records)
+	DirAccess.remove_absolute(_test_records)
+	check(Records.best("greenfield") == 0.0 and Records.holder("greenfield") == "", "a fresh file has a record")
+	check(Records.submit("greenfield", 30.0, "P1"), "the first lap is not a record")
+	check(not Records.submit("greenfield", 31.0, "P2"), "a slower lap replaced the record")
+	check(not Records.submit("greenfield", 30.0, "P2"), "an equal lap replaced the record")
+	check(Records.submit("greenfield", 29.5, "P2"), "a faster lap is not a record")
+	check(not Records.submit("no_such_circuit", 10.0, "P1"), "an unknown circuit took a record")
+	check(not Records.submit("beach_bay", 0.0, "P1"), "a missing time took a record")
+	Records.reset(_test_records)
+	check(is_equal_approx(Records.best("greenfield"), 29.5) and Records.holder("greenfield") == "P2", "the record did not survive a reload")
+	# A hand-edited file with the wrong types is ignored rather than breaking the game.
+	var cfg := ConfigFile.new()
+	cfg.set_value("records", "best", {"greenfield": {"time": "fast", "by": "P1"}, "beach_bay": {"time": 40.0, "by": 7},
+		"frostbite": 12.0, "red_mesa": {"time": -3.0, "by": "P1"}, "castle_keep": {"time": 44.0, "by": "P3"}})
+	cfg.save(_test_records)
+	Records.reset(_test_records)
+	check(Records.best("greenfield") == 0.0 and Records.best("beach_bay") == 0.0 and Records.best("frostbite") == 0.0
+		and Records.best("red_mesa") == 0.0, "a damaged entry was kept")
+	check(is_equal_approx(Records.best("castle_keep"), 44.0), "a valid entry beside damaged ones was dropped")
+	DirAccess.remove_absolute(_test_records)
+
+
+## A player's best lap of a race becomes the circuit's record; a slower one does not, and nobody else is credited.
+func test_race_sets_a_lap_record() -> void:
+	_human("kb_a")
+	var r := _race("greenfield")
+	r.state = "racing"
+	r.humans[0].best_lap = 24.0
+	r.cars[1].best_lap = 21.0     # a computer driver: its laps do not enter the records
+	r._end()
+	check(is_equal_approx(Records.best("greenfield"), 24.0) and Records.holder("greenfield") == "P1", "the human's lap is not the record")
+	check(Game.new_records.size() == 1 and is_equal_approx(Game.new_records[0].time, 24.0)
+		and Game.new_records[0].previous == 0.0, "the race did not report its new record")
+	_drop(r)
+	var again := _race("greenfield")
+	again.state = "racing"
+	again.humans[0].best_lap = 26.0
+	again._end()
+	check(is_equal_approx(Records.best("greenfield"), 24.0) and Game.new_records.is_empty(), "a slower lap was reported as a record")
+	_drop(again)
 
 
 ## Two cars that cross the line in the same step finish in the order they crossed, not in grid order, and their

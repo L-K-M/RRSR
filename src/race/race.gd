@@ -340,6 +340,7 @@ func _check_end(dt: float) -> void:
 func _end() -> void:
 	state = "done"
 	var order: Array[Driver] = []
+	var records: Array[Dictionary] = []
 	for c in ranking():
 		c.driver.best_lap = c.best_lap
 		c.driver.last_rounds = c.rounds
@@ -348,7 +349,12 @@ func _end() -> void:
 		c.driver.last_wrecks = c.wrecks
 		if c.driver.human:
 			c.driver.damage = c.damage
+			# A player's best lap of the race is a candidate for the circuit's record (a fully driven lap only).
+			var previous := Records.best(track.id)
+			if c.best_lap > 0.0 and Records.submit(track.id, c.best_lap, c.driver.label()):
+				records.append({"driver": c.driver, "time": c.best_lap, "previous": previous})
 		order.append(c.driver)
+	Game.new_records = records
 	race_over.emit(order)
 	if headless:
 		return

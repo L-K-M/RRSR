@@ -29,6 +29,7 @@ var last_track := ""
 var autopilot := false              ## tests and demos: computer drives the human cars
 var season_id := 0                  ## counts started seasons and quick races (keys per-race caches)
 var new_unlocks: Array[Dictionary] = []  ## cars won in the last race: {driver, id, why}
+var new_records: Array[Dictionary] = []  ## lap records set by humans in the last race: {driver, time, previous}
 
 
 func _ready() -> void:
@@ -39,6 +40,7 @@ func _ready() -> void:
 	if settings.fullscreen and not OS.has_feature("mobile") and not OS.has_feature("web"):
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	Garage.load_file()
+	Records.load_file()
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 
 

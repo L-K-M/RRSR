@@ -80,6 +80,8 @@ func _draw_screen(size: Vector2) -> void:
 		_displayed_page_start = start
 		_rows = menu(_labels().slice(start, end), sel - start, 94.0, 420.0)
 		_draw_pagination(size.x, start, end)
+		if Records.best(_tracks[sel]) > 0.0:
+			centre("LAP RECORD %s  %s" % [UI.time(Records.best(_tracks[sel])), Records.holder(_tracks[sel])], 296, UI.GOLD)
 	else:
 		title("CHOOSE A CUP")
 		_rows = menu(_labels(), sel, 90.0, 420.0)

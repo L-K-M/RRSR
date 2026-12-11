@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Lap records: each circuit keeps its fastest lap, saved on the device. A new record is
+  called out in the race and on the results screen, and the circuit screen shows the time
+  to beat.
 - Finishes and laps are timed to the moment a car crosses the line, not to the end of the
   sixtieth of a second it happens in: two cars that finish in the same step are placed in the
   order they crossed. The results table shows each race time and the gap to the winner, and a
