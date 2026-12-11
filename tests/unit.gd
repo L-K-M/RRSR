@@ -84,6 +84,28 @@ func _check_errors() -> void:
 	_expected.clear()
 
 
+func test_touch_controls_follow_viewport_resize() -> void:
+	var view := SubViewport.new()
+	view.size = Vector2i(640, 360)
+	add_child(view)
+	var overlay: CanvasLayer = preload("res://src/race/touch_controls.gd").new()
+	view.add_child(overlay)
+	var fire_centres := func() -> Array:
+		return overlay._buttons.filter(func(b): return b.role == "fire_front").map(func(b): return b.pos)
+
+	check(fire_centres.call() == [Vector2(596, 290)], "layout was missing before the first tap")
+	view.size = Vector2i(800, 400)
+	check(fire_centres.call() == [Vector2(756, 330)], "buttons did not move on viewport resize")
+	var tap := InputEventScreenTouch.new()
+	tap.position = Vector2(756, 330)
+	tap.pressed = true
+	overlay._input(tap)
+	check(Devices.touch.fire_front, "tap at the resized FIRE centre missed")
+	view.size = Vector2i(760, 400)
+	check(not Devices.touch.fire_front and Devices.touch_presses.is_empty(), "resize kept input from the old viewport")
+	view.free()
+
+
 const TEST_GARAGE := "user://test_garage.cfg"
 
 
