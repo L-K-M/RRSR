@@ -14,7 +14,7 @@ The 2026-12-11 review used main revision `3d77604` with Godot 4.7.2 on macOS. Se
 
 - In a 1280×800 Tabletop Toys run with eight autopilot seats, Godot reported 54–115 fps across the first 20 racing seconds. This quick read used default VSync and concurrent local work. It covers throughput at one-second intervals. Collect frame-time percentiles with a quiet machine before attributing the lows to a specific layer.
 
-The current main build includes the HUD ownership, ammo spacing and garage Back fixes from `4342ed5`. Verify them on the Deck and phone, and keep the remaining usability checks below.
+Main includes HUD ownership, ammo spacing and garage Back fixes from `4342ed5`, plus the How to Play overflow fix and layout regression from `48d20f9`. Verify the HUD and garage on the Deck and phone.
 
 ### Frame intervals on the graded build
 
@@ -39,7 +39,8 @@ The follow-up review opened these independent PRs. Keep them out of the active b
 - [Remove striped embankments and restore Tabletop Toys wood joints](https://github.com/L-K-M/RRSR/pull/85). The patch uses opaque ground tiles for the rims of Frostbite, Giant Garden, Clockwork, Storm Spire, Cloud Causeway and Inferno Caldera. The shader's random threshold now falls in the hash's output range.
 - [Expire synthetic input](https://github.com/L-K-M/RRSR/pull/88), [resolve ramp touchdown after movement](https://github.com/L-K-M/RRSR/pull/89), and [pause on application focus loss](https://github.com/L-K-M/RRSR/pull/90).
 - [Cap press fines at available cash](https://github.com/L-K-M/RRSR/pull/92) and [use incoming speeds to assign collision damage](https://github.com/L-K-M/RRSR/pull/93).
-- [Reflow How to Play](https://github.com/L-K-M/RRSR/pull/94), [separate circuit pagination from the list](https://github.com/L-K-M/RRSR/pull/95), [show takedowns on Quick Race results](https://github.com/L-K-M/RRSR/pull/96), and [make the podium legible](https://github.com/L-K-M/RRSR/pull/97).
+- The [two-column How to Play](https://github.com/L-K-M/RRSR/pull/94) is a design alternative to the single-column fix already on main. It adds instructions for launching with automatic throttle.
+- [Separate circuit pagination from the list](https://github.com/L-K-M/RRSR/pull/95), [show takedowns on Quick Race results](https://github.com/L-K-M/RRSR/pull/96), and [make the podium legible](https://github.com/L-K-M/RRSR/pull/97).
 - [Reuse indexed and rendered wall runs](https://github.com/L-K-M/RRSR/pull/98). The wall geometry and spatial index matched on all 19 circuits. In a noisy local run, the median of the per-circuit time differences was about −2 ms, within normal variation.
 - [Share the ground-road survey](https://github.com/L-K-M/RRSR/pull/100). Road-wear and tyre-mark geometry matched on all 19 circuits. Bridge marks retain their own survey.
 
