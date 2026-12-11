@@ -36,7 +36,7 @@ func _draw_screen(size: Vector2) -> void:
 	title("%s CUP - AFTER ROUND %d OF %d" % [s.name, Game.round_index + 1, Game.series_length()], 24)
 	var x0 := size.x / 2.0 - 190
 	var y := 52.0
-	UI.text(self, Vector2(x0, y), "     DRIVER              POINTS      MONEY", UI.S, UI.DIM)
+	UI.text(self, Vector2(x0, y), "     %-18s  %6s  %9s" % ["DRIVER", "POINTS", "MONEY"], UI.S, UI.DIM)
 	var i := 0
 	for d in Game.standings():
 		i += 1
@@ -44,6 +44,6 @@ func _draw_screen(size: Vector2) -> void:
 		if d.human:
 			draw_rect(Rect2(x0 - 4, y - 11, 388, 14), Color(d.color, 0.25))
 		draw_rect(Rect2(x0 + 12, y - 9, 8, 10), d.color)
-		var nm: String = (d.name if not d.human else "%s (%s)" % [d.name, d.label()]).substr(0, 18)
+		var nm: String = d.name.substr(0, 18)
 		UI.text(self, Vector2(x0, y), "%-2d   %-18s  %6d  %9s" % [i, nm, d.points, UI.money(d.money) if d.human else ""], UI.S, UI.INK)
 	centre(_footer, size.y - 14, UI.GOLD)
