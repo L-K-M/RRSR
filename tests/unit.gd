@@ -48,6 +48,7 @@ func _ready() -> void:
 		return
 	if shard.y > 1:
 		_test_garage = "user://test_garage_%d.cfg" % shard.x
+		_test_records = "user://test_records_%d.cfg" % shard.x
 		print("UNIT SHARD %d/%d" % [shard.x, shard.y])
 	OS.add_logger(_errors)
 	var index := -1
@@ -113,13 +114,16 @@ func _check_errors() -> void:
 	_expected.clear()
 
 
-## Never the player's real garage, and one per shard: shards run at the same time in one user:// folder.
+## Never the player's real garage or records, and one per shard: shards run at the same time in one user:// folder.
 var _test_garage := "user://test_garage.cfg"
+var _test_records := "user://test_records.cfg"
 
 
 func _reset() -> void:
 	DirAccess.remove_absolute(_test_garage)
 	Garage.reset(_test_garage)
+	DirAccess.remove_absolute(_test_records)
+	Records.reset(_test_records)
 	Game.new_unlocks = []
 	Game.humans.clear()
 	Game.field.clear()
@@ -283,17 +287,20 @@ func test_quick_race_pages_reach_all_circuits() -> void:
 	var screen = load("res://src/ui/select.tscn").instantiate()
 	add_child(screen)
 	check(screen._labels().size() == Catalog.all_tracks().size(), "quick race does not list all tracks")
-	screen._tapped = 9
-	screen._input_screen()
+	var width: float = screen.get_viewport_rect().size.x
+	var previous: Vector2 = screen._page_button(width, 0).get_center()
+	var next: Vector2 = screen._page_button(width, 1).get_center()
+	screen._on_tap(previous)
+	check(screen.sel == 0, "previous changed the selection on the first page")
+	screen._on_tap(next)
 	check(screen.sel == 8, "next page did not select the ninth track")
-	screen._tapped = 9
-	screen._input_screen()
+	screen._on_tap(next)
 	check(screen.sel == 16 and screen._tracks[16] == Catalog.QUICK_RACE_TRACKS[0], "third page did not reach the quick-race circuits")
-	screen._tapped = Catalog.all_tracks().size() - 16   # "< PREVIOUS PAGE" follows the circuits on the page
-	screen._input_screen()
+	screen._on_tap(next)
+	check(screen.sel == 16, "next changed the selection on the last page")
+	screen._on_tap(previous)
 	check(screen.sel == 8, "previous page did not return to the ninth track")
-	screen._tapped = 8
-	screen._input_screen()
+	screen._on_tap(previous)
 	check(screen.sel == 0, "previous page did not return to first track")
 	screen.free()
 
@@ -519,6 +526,86 @@ func test_garage_tap_targets() -> void:
 	g._on_tap(card.get_center())
 	check(get_tree().current_scene == current, "a tap on the details card left the screen")
 	check(g.sel == g.COLS + 2, "a tap on the details card changed the selection (or left the screen)")
+	# A touch player needs a deliberate, visible way out; it must not sit on the grid or the card.
+	var back: Rect2 = g._back_rect(size)
+	check(back.size.x >= 44.0 and back.size.y >= 18.0, "garage back target is too small to tap")
+	check(Rect2(Vector2.ZERO, size).encloses(back), "garage back target leaves the view")
+	check(not back.intersects(card), "garage back target overlaps the details card")
+	var grid: Rect2 = g._grid_rect().grow_individual(0, g.STRIP, 0, g.STRIP)
+	check(not back.intersects(grid), "garage back target overlaps the car grid or its paging strips")
+	g.free()
+
+
+## The garage grid scrolls: the view follows the highlight, the arrows wrap round within a column (the last row is
+## short), the strips above and below the grid page it, and the mouse wheel scrolls it a row at a time.
+func test_garage_scrolls() -> void:
+	var g: Control = preload("res://src/ui/garage.gd").new()
+	add_child(g)
+	var n: int = g._ids.size()
+	var rows: int = g._row_count()
+	var grid: Rect2 = g._grid_rect()
+	check(rows > g.ROWS, "the whole garage fits on one screen")
+	check(grid.end.y + g.STRIP <= 360 - 18, "the grid runs into the footer")
+	for i in rows - 1:
+		g.sel = g._vertical(1)
+		g._follow()
+	check(g.sel == (rows - 1) * g.COLS, "down the first column ended on %d" % g.sel)
+	check(g._top == rows - g.ROWS, "the view did not follow the highlight down: top row %d" % g._top)
+	check(g._vertical(1) == 0, "down from the bottom of a column did not wrap to its top")
+	for c in g.COLS:
+		g.sel = c
+		var up: int = g._vertical(-1)
+		check(up % g.COLS == c and up < n and up + g.COLS >= n, "up from the top of column %d went to %d" % [c, up])
+	g.sel = 0
+	g._top = 0
+	g._on_tap(Vector2(grid.get_center().x, grid.end.y + g.STRIP / 2.0))
+	var page: int = mini(g.ROWS, rows - g.ROWS)
+	check(g._top == page and g.sel == page * g.COLS, "a tap below the grid did not page it (top %d, sel %d)" % [g._top, g.sel])
+	g._on_tap(g.GRID_POS + g.CELL * Vector2(2.5, 1.5))
+	check(g.sel == (page + 1) * g.COLS + 2, "a tap on the scrolled grid selected %d" % g.sel)
+	g._on_tap(Vector2(grid.get_center().x, grid.position.y - g.STRIP / 2.0))
+	check(g._top == 0 and g.sel == g.COLS + 2, "a tap above the grid did not page it back (top %d, sel %d)" % [g._top, g.sel])
+	g._scroll(rows)
+	var last: Vector2 = g.GRID_POS + g.CELL * Vector2(g.COLS - 0.5, g.ROWS - 0.5)
+	if n % g.COLS != 0:
+		var keep: int = g.sel
+		g._on_tap(last)
+		check(g.sel == keep, "a tap on an empty cell changed the highlight to %d" % g.sel)
+	g._top = 0
+	g.sel = 0
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	g._gui_input(wheel)
+	check(g._top == 1 and g.sel == g.COLS, "the mouse wheel did not scroll one row (top %d, sel %d)" % [g._top, g.sel])
+	g.free()
+
+
+## Paging and the wheel keep the highlight on a real car on screen from every view and highlight, including at the
+## ends of the grid where the scroll is clamped and in the short last row. The highlight keeps its row on screen.
+func test_garage_scroll_keeps_the_highlight() -> void:
+	var g: Control = preload("res://src/ui/garage.gd").new()
+	add_child(g)
+	var n: int = g._ids.size()
+	var max_top: int = g._row_count() - g.ROWS
+	var bad := 0
+	for top in max_top + 1:
+		for sel in n:
+			for by in [-g.ROWS, -1, 1, g.ROWS]:
+				g._top = top
+				g.sel = sel
+				g._scroll(by)
+				var row: int = g.sel / g.COLS
+				var moved: bool = g._top != top
+				var valid: bool = g.sel >= 0 and g.sel < n and row >= g._top and row < g._top + g.ROWS
+				var on_screen: bool = sel / g.COLS >= top and sel / g.COLS < top + g.ROWS
+				# From a highlight on screen, it keeps its row on screen unless the short last row moves it up.
+				var kept: bool = not on_screen or row - g._top == sel / g.COLS - top or g.sel == n - 1
+				if (moved or on_screen) and not (valid and kept):
+					bad += 1
+					if bad <= 3:
+						check(false, "scrolling %d from top %d, sel %d gave top %d, sel %d" % [by, top, sel, g._top, g.sel])
+	check(bad == 0, "%d scrolls lost the highlight" % bad)
 	g.free()
 
 
@@ -537,6 +624,15 @@ func test_eight_humans_join_and_ninth_is_refused() -> void:
 
 func _color_distance(a: Color, b: Color) -> float:
 	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
+
+
+func test_lobby_leave_hint_matches_each_device() -> void:
+	var lobby: Control = preload("res://src/ui/join.gd").new()
+	check(lobby.call("_leave_hint", "kb_a") == "Q: LEAVE", "WASD seat did not show Q")
+	check(lobby.call("_leave_hint", "kb_b") == "BACKSPACE: LEAVE", "arrows seat did not show Backspace")
+	check(lobby.call("_leave_hint", "joy:0") == "B: LEAVE", "pad seat did not show B")
+	check(lobby.call("_leave_hint", "touch") == "BACK: LEAVE", "touch seat did not show Android Back")
+	lobby.free()
 
 
 func test_eight_distinct_player_colours() -> void:
@@ -623,8 +719,180 @@ func _race(track_id: String, parent: Node = self) -> Race:
 	return r
 
 
+## Free a race at once. The whole suite runs inside one frame, so a queued deletion would leave its cars and
+## walls in the physics space for every test that follows, on the same track and grid slots.
 func _drop(r: Race) -> void:
-	r.queue_free()
+	r.free()
+
+
+## Races dropped by earlier tests stay until the end of the frame, after every test has run, and their walls share
+## the physics space with a new headless race. A test that drives a race for a while frees them first.
+func _free_dropped_races() -> void:
+	for n in get_children():
+		if n is Race:
+			n.free()
+
+
+## A car past the line for the last time drives on round a cool-down lap at a gentle pace, clear of the cars
+## still racing. It used to brake to a stop on the racing line just past the finish, then reverse off the track.
+func test_finished_cars_drive_a_cool_down_lap() -> void:
+	_free_dropped_races()
+	Game.start_quick("greenfield")
+	var r := Race.new()
+	r.headless = true
+	add_child(r)
+	r.setup("greenfield", Game.grid_order(), 1)
+	var first: Car = null
+	while r.clock < 120.0 and first == null:
+		r.step(1.0 / 60.0)
+		if not r.finish_order.is_empty():
+			first = r.finish_order[0]
+	check(first != null, "nobody finished a lap")
+	if first == null:
+		_drop(r)
+		return
+	check(first.collision_layer == 0 and first.collision_mask == 1 << (Car.WALL_LAYER - 1),
+		"a finished car still meets other cars (layer %d, mask %d)" % [first.collision_layer, first.collision_mask])
+	var start := first.race_distance
+	var slowest := INF
+	for i in 240:
+		r.step(1.0 / 60.0)
+		slowest = minf(slowest, first.speed())
+	var travelled := first.race_distance - start
+	check(slowest > 0.0, "a finished car stopped or reversed (slowest %.1f)" % slowest)
+	check(travelled > 400.0, "a finished car drove only %.0f px in four seconds" % travelled)
+	var pace := first.speed() / first.max_speed
+	check(pace > AIDriver.COOL_DOWN_THROTTLE - 0.1 and pace < AIDriver.COOL_DOWN_THROTTLE + 0.1,
+		"cool-down pace is %.2f of top speed" % pace)
+	_drop(r)
+
+
+## A player past the line hands the car to a computer driver for the cool-down lap: it drives on along the road,
+## and the player's held keys (here steering into the wall and firing) no longer reach it. Pads give it no boost.
+func test_finished_player_is_driven_round_the_cool_down_lap() -> void:
+	_free_dropped_races()
+	_human("kb_a")
+	var r := _race("greenfield")
+	r.state = "racing"
+	r.clock = 60.0
+	var car: Car = r.humans[0]
+	var o := r.track.length * 0.05
+	car.place_at(r.track.point_at(o), r.track.heading_at(o), o)
+	car.race_distance = r.laps * r.track.length + o
+	r._laps_and_places()
+	check(car.finished, "test setup: the player did not finish")
+	car.driver.ammo.rocket = 3
+	var keys := [KEY_SPACE, KEY_A]
+	for key in keys:
+		var e := InputEventKey.new()
+		e.physical_keycode = key
+		e.keycode = key
+		e.pressed = true
+		Input.parse_input_event(e)
+	Input.flush_buffered_events()
+	var start := car.race_distance
+	var hits := r.track.pad_hits
+	for i in 180:
+		r.step(1.0 / 60.0)
+	check(r._cool_down.has(car), "no cool-down driver for the player")
+	check(not car.controls.fire_front and car.driver.ammo.rocket == 3, "the player's fire key reached a finished car")
+	check(car.race_distance - start > 250.0, "a finished player's car drove only %.0f px in three seconds" % (car.race_distance - start))
+	for key in keys:
+		var e := InputEventKey.new()
+		e.physical_keycode = key
+		e.keycode = key
+		e.pressed = false
+		Input.parse_input_event(e)
+	Input.flush_buffered_events()
+	var pad: Dictionary = r.track.pads[0]
+	var at: float = (pad.from + pad.to) * 0.5
+	car.place_at(r.track.point_at(at) + r.track.right_at(at) * float(pad.lat), r.track.heading_at(at), at)
+	car.boost_timer = 0.0
+	car._track_progress()
+	check(car.boost_timer == 0.0 and r.track.pad_hits == hits, "a boost pad boosted a finished car")
+	_drop(r)
+
+
+## Shots, seekers and blasts pass a car on its cool-down lap: it is out of the race, not a shield.
+func test_weapons_ignore_finished_cars() -> void:
+	var r := _race("greenfield")
+	r.state = "racing"
+	r.clock = 10.0
+	var shooter := r.cars[0]
+	var done := r.cars[1]
+	var o := r.track.length * 0.5
+	done.place_at(r.track.point_at(o), r.track.heading_at(o), o)
+	done.finished = true
+	var damage := done.damage
+	r.spawn_weapon(shooter, "rocket")
+	var rocket: Weapon = r.weapons.back()
+	rocket.position = done.global_position
+	rocket.vel = Vector2.ZERO
+	rocket._from = Vector2.INF
+	rocket.step(1.0 / 60.0)
+	check(not rocket.dead, "a rocket exploded on a finished car")
+	r.spawn_weapon(shooter, "homing")
+	var seeker: Weapon = r.weapons.back()
+	var aim := Vector2.UP.rotated(0.6)
+	seeker.position = done.global_position - aim * 150.0
+	seeker.vel = aim.rotated(0.5) * 400.0
+	seeker._from = Vector2.INF
+	var heading := seeker.vel.angle()
+	seeker.step(1.0 / 60.0)
+	check(is_equal_approx(seeker.vel.angle(), heading), "a seeker turned toward a finished car")
+	var velocity := done.velocity
+	r.explode(done.global_position, 30.0, 34.0, shooter, true)
+	check(done.velocity == velocity and done.damage == damage and done.spin_timer == 0.0,
+		"a blast moved or hurt a finished car")
+	_drop(r)
+
+
+## A car on its cool-down lap is no traffic: the crossing lamps stay dark and drivers on the other road do not
+## stop for it. The camera keeps finished players while others race; a laggard is never put behind one, past
+## the line. A car that finishes while wrecked comes back as translucent as the other finished cars.
+func test_finished_cars_are_out_of_the_traffic() -> void:
+	var r := _race("pretzel_flyover")
+	var t := r.track
+	var c: Dictionary = t.crossings[0]
+	for car in r.cars:
+		car.place_at(t.point_at(c.a - 1500.0), t.heading_at(c.a - 1500.0), c.a - 1500.0)
+	var done: Car = r.cars[1]
+	done.place_at(t.point_at(c.b - 120.0), t.heading_at(c.b - 120.0), c.b - 120.0)
+	done.finished = true
+	t._tick_crossings()
+	check(not c.busy_b, "a finished car approaching a crossing made it busy")
+	var laggard: Car = r.cars[2]
+	laggard.race_distance = 1000.0
+	done.race_distance = 3.0 * t.length
+	check(Race.catch_up_target(laggard, [done]) == null, "a laggard was put behind a finished car")
+	_drop(r)
+	Game.start_quick("greenfield")
+	var shown := Race.new()   # drawn: headless cars have no model
+	add_child(shown)
+	var wrecked: Car = shown.cars[1]
+	wrecked.take_damage(200.0, null)
+	wrecked.finished = true
+	wrecked.step(Car.WRECK_TIME)
+	check(wrecked.active() and is_equal_approx(wrecked._model.modulate.a, Car.FINISHED_ALPHA),
+		"a car that finished wrecked came back drawn as racing")
+	shown.free()
+
+
+## A finished car that misses a jump is put straight back on the road past the water: it cannot wreck, and used
+## to sit in the creek for the rest of the race.
+func test_finished_car_is_lifted_out_of_the_water() -> void:
+	var r := _race("red_mesa")
+	r.state = "racing"
+	var car := r.cars[0]
+	var gap: Dictionary = r.track.gaps[0]
+	var o: float = (gap.from + gap.to) * 0.5
+	car.place_at(r.track.point_at(o), r.track.heading_at(o), o)
+	car.finished = true
+	var damage := car.damage
+	car.step(1.0 / 60.0)
+	check(not r.track.is_gap(car.offset, car.lateral) and car.offset > gap.to, "a finished car stays in the water")
+	check(car.active() and car.damage == damage, "a finished car was wrecked or damaged by the water")
+	_drop(r)
 
 
 func test_takedown_turbo_rewards_recent_hits() -> void:
@@ -821,6 +1089,347 @@ func test_last_lap_time_is_recorded() -> void:
 	_drop(r)
 
 
+## The shop's info line says what the next level of a part changes, and the legend matches the devices shopping.
+func test_shop_part_info_states_the_gain() -> void:
+	var shop: GDScript = load("res://src/ui/shop.gd")
+	var d := Driver.new()
+	check(shop._info({"id": "part:engine"}, d) == "TOP SPEED +6%", "engine: %s" % shop._info({"id": "part:engine"}, d))
+	check(shop._info({"id": "part:turbo"}, d) == "ACCELERATION +11%", "turbo: %s" % shop._info({"id": "part:turbo"}, d))
+	check(shop._info({"id": "part:tyres"}, d) == "GRIP +8%", "tyres: %s" % shop._info({"id": "part:tyres"}, d))
+	check(shop._info({"id": "part:armour"}, d) == "DAMAGE TAKEN -13%", "armour: %s" % shop._info({"id": "part:armour"}, d))
+	d.parts.armour = 1
+	check(shop._info({"id": "part:armour"}, d) == "DAMAGE TAKEN -12%", "second armour level: %s" % shop._info({"id": "part:armour"}, d))
+	d.parts.engine = 3
+	check(shop._info({"id": "part:engine"}, d) == "TOP SPEED MAXED", "a maxed part: %s" % shop._info({"id": "part:engine"}, d))
+	check(shop._info({"id": "item:rocket"}, d) == "FIRE FORWARD", "an item row")
+	# The legend names the devices that are actually shopping.
+	var screen: Control = load("res://src/ui/shop.gd").new()
+	var pad := Driver.new()
+	pad.device = "joy:0"
+	var touch := Driver.new()
+	touch.device = "touch"
+	screen.panels.assign([{"driver": pad}])
+	check(screen._footer().begins_with("A / SPACE / ENTER"), "the legend for a pad player: %s" % screen._footer())
+	screen.panels.assign([{"driver": pad}, {"driver": touch}])
+	check(screen._footer().begins_with("TOUCH: TAP A ROW"), "the legend with a touch player: %s" % screen._footer())
+	screen.free()
+	# The gains are the multipliers the car really applies.
+	_human("kb_a")
+	var r := _race("greenfield")
+	var car := r.humans[0]
+	car.driver.parts = {"engine": 2, "turbo": 1, "tyres": 3, "armour": 1}
+	car.setup(car.driver, r.track, r)
+	var c: Dictionary = Cars.get_car(car.driver.model)
+	check(is_equal_approx(car.max_speed, c.speed * 1.12) and is_equal_approx(car.accel, c.accel * 1.11)
+		and is_equal_approx(car.grip, c.grip * 1.24) and is_equal_approx(car.armour, c.armour * 1.15), "a part no longer changes its stat")
+	_drop(r)
+
+
+## Driving against the road for more than a second raises the state the HUD shows as WRONG WAY.
+func test_wrong_way_warning() -> void:
+	const DT := 1.0 / 60.0
+	var r := _race("greenfield")
+	r.state = "racing"
+	var t := r.track
+	var car: Car = r.cars[0]
+	var o := t.length * 0.3
+	car.place_at(t.point_at(o), t.heading_at(o), o)
+	var along := t.tangent_at(o)
+	car.velocity = along * 150.0
+	for i in 90:
+		car._update_visuals(DT)
+	check(not car.wrong_way(), "driving with the road counts as the wrong way")
+	car.velocity = -along * 150.0
+	for i in 50:
+		car._update_visuals(DT)
+	check(not car.wrong_way(), "half a second backwards already counts as the wrong way")
+	for i in 20:
+		car._update_visuals(DT)
+	check(car.wrong_way(), "driving backwards for over a second does not count")
+	car.velocity = along * 150.0
+	car._update_visuals(DT)
+	check(not car.wrong_way(), "the warning stays after turning round")
+	car.velocity = -along * (Car.WRONG_WAY_SPEED - 5.0)
+	for i in 120:
+		car._update_visuals(DT)
+	check(not car.wrong_way(), "creeping back below the speed threshold counts as the wrong way")
+	car.velocity = -along * 150.0
+	for i in 90:
+		car._update_visuals(DT)
+	car.take_damage(200.0, null)
+	check(not car.wrong_way(), "a wrecked car still counts as the wrong way")
+	# On a shortcut the road is the branch's own line, not the main road's.
+	var route := t.alternate_routes[0]
+	car.place_at(route.start + route.direction * (route.length * 0.5), route.direction.angle() + PI / 2.0)
+	car.alternate_route = route
+	car.velocity = route.direction * 150.0
+	for i in 90:
+		car._update_visuals(DT)
+	check(not car.wrong_way(), "a shortcut driven forwards counts as the wrong way")
+	car.velocity = -route.direction * 150.0
+	for i in 90:
+		car._update_visuals(DT)
+	check(car.wrong_way(), "a shortcut driven backwards does not count")
+	_drop(r)
+
+
+## Lap records survive a save, ignore a damaged file and only move to a faster lap.
+func test_lap_records_round_trip() -> void:
+	Records.reset(_test_records)
+	DirAccess.remove_absolute(_test_records)
+	check(Records.best("greenfield") == 0.0 and Records.holder("greenfield") == "", "a fresh file has a record")
+	check(Records.submit("greenfield", 30.0, "P1"), "the first lap is not a record")
+	check(not Records.submit("greenfield", 31.0, "P2"), "a slower lap replaced the record")
+	check(not Records.submit("greenfield", 30.0, "P2"), "an equal lap replaced the record")
+	check(Records.submit("greenfield", 29.5, "P2"), "a faster lap is not a record")
+	check(not Records.submit("no_such_circuit", 10.0, "P1"), "an unknown circuit took a record")
+	check(not Records.submit("beach_bay", 0.0, "P1"), "a missing time took a record")
+	Records.reset(_test_records)
+	check(is_equal_approx(Records.best("greenfield"), 29.5) and Records.holder("greenfield") == "P2", "the record did not survive a reload")
+	# A hand-edited file with the wrong types is ignored rather than breaking the game.
+	var cfg := ConfigFile.new()
+	cfg.set_value("records", "best", {"greenfield": {"time": "fast", "by": "P1"}, "beach_bay": {"time": 40.0, "by": 7},
+		"frostbite": 12.0, "red_mesa": {"time": -3.0, "by": "P1"}, "castle_keep": {"time": 44.0, "by": "P3"}})
+	cfg.save(_test_records)
+	Records.reset(_test_records)
+	check(Records.best("greenfield") == 0.0 and Records.best("beach_bay") == 0.0 and Records.best("frostbite") == 0.0
+		and Records.best("red_mesa") == 0.0, "a damaged entry was kept")
+	check(is_equal_approx(Records.best("castle_keep"), 44.0), "a valid entry beside damaged ones was dropped")
+	DirAccess.remove_absolute(_test_records)
+
+
+## A player's best lap of a race becomes the circuit's record; a slower one does not, and nobody else is credited.
+func test_race_sets_a_lap_record() -> void:
+	_human("kb_a")
+	var r := _race("greenfield")
+	r.state = "racing"
+	r.humans[0].best_lap = 24.0
+	r.cars[1].best_lap = 21.0     # a computer driver: its laps do not enter the records
+	r._end()
+	check(is_equal_approx(Records.best("greenfield"), 24.0) and Records.holder("greenfield") == "P1", "the human's lap is not the record")
+	check(Game.new_records.size() == 1 and is_equal_approx(Game.new_records[0].time, 24.0)
+		and Game.new_records[0].previous == 0.0, "the race did not report its new record")
+	_drop(r)
+	var again := _race("greenfield")
+	again.state = "racing"
+	again.humans[0].best_lap = 26.0
+	again._end()
+	check(is_equal_approx(Records.best("greenfield"), 24.0) and Game.new_records.is_empty(), "a slower lap was reported as a record")
+	_drop(again)
+
+
+## Two cars that cross the line in the same step finish in the order they crossed, not in grid order, and their
+## times differ by when in the step each one crossed.
+func test_finish_order_follows_crossing_time() -> void:
+	const DT := 1.0 / 60.0
+	_human("kb_a")
+	_human("kb_b")
+	var r := _race("greenfield")
+	var L := r.track.length
+	r.state = "racing"
+	r.laps = 1
+	r.clock = 10.0
+	var slow: Car = r.humans[0]    # first in the array: it is 1.5 px short and takes 0.9 of the step
+	var fast: Car = r.humans[1]    # 0.5 px short: it crosses after 0.075 of the step
+	slow.race_distance = L - 1.5
+	fast.race_distance = L - 0.5
+	slow.velocity = slow.forward() * 100.0
+	fast.velocity = fast.forward() * 400.0
+	# Nothing may deflect them: the races of earlier tests are only queued for deletion, so their cars are
+	# still standing on these very grid slots.
+	for car: Car in [slow, fast]:
+		car.collision_layer = 0
+		car.collision_mask = 0
+	r.step(DT)
+	check(slow.finished and fast.finished, "both cars should have finished in the same step")
+	check(r.finish_order == [fast, slow], "same-step finishers are in grid order: %s" % [r.finish_order.map(func(c): return c.driver.label())])
+	var lead := slow.finish_time - fast.finish_time
+	check(absf(lead - 0.825 * DT) < 0.001, "the gap between the two crossings is %.4f s, not %.4f" % [lead, 0.825 * DT])
+	check(is_equal_approx(fast.place, 1) and is_equal_approx(slow.place, 2), "places do not follow the crossing order")
+	_drop(r)
+
+
+## A lap time is measured to the moment the car crossed the line inside the step, not to the end of the step.
+func test_lap_time_uses_crossing_time() -> void:
+	const DT := 1.0 / 60.0
+	_human("kb_a")
+	var r := _race("greenfield")
+	var L := r.track.length
+	r.state = "racing"
+	r.clock = 30.0
+	var car := r.humans[0]
+	car.lap_start = 10.0
+	car.race_distance = L - 3.0   # 5 px a step: it crosses after three fifths of the step
+	car.velocity = car.forward() * 300.0
+	car.collision_layer = 0   # see test_finish_order_follows_crossing_time: nothing may deflect it
+	car.collision_mask = 0
+	r.step(DT)
+	check(car.lap == 1, "lap not counted")
+	var whole_step := 30.0 + DT - 10.0
+	check(absf(car.last_lap - (whole_step - 0.4 * DT)) < 0.001, "lap time %.4f is not the crossing time %.4f" % [car.last_lap, whole_step - 0.4 * DT])
+	check(absf(car.lap_start - (30.0 + 0.6 * DT)) < 0.001, "the next lap does not start at the crossing")
+	_drop(r)
+
+
+## A car put somewhere else during the step did not drive that distance: its crossing counts as the end of the step.
+func test_teleport_does_not_interpolate_a_crossing() -> void:
+	var r := _race("greenfield")
+	var L := r.track.length
+	r.state = "racing"
+	r.clock = 50.0
+	var car: Car = r.cars[0]
+	car.lap_start = 30.0
+	car.prev_distance = L - 1.0
+	car.has_prev = true
+	car.moved_by_teleport = true
+	car.race_distance = L + 400.0
+	r._laps_and_places()
+	check(is_equal_approx(car.last_lap, 20.0), "a teleport produced an interpolated lap time %.4f" % car.last_lap)
+	_drop(r)
+
+
+## The finish call names a photo finish when the car crossed within a few hundredths of the one before it.
+func test_photo_finish_call() -> void:
+	_human("kb_a")
+	var r := _race("greenfield")
+	# Not added to the tree: the call only sets what the next frame draws.
+	var hud: Node = load("res://src/race/hud.gd").new()
+	var car := r.humans[0]
+	hud.player_finished(car)
+	check(hud._finish_banner == "%s FINISHED" % car.driver.label(), "the first finisher is not simply announced")
+	hud.player_finished(car, 0.4)
+	check(hud._finish_banner == "%s FINISHED" % car.driver.label(), "a clear finish was called a photo finish")
+	hud.player_finished(car, 0.012)
+	check(hud._finish_banner == "PHOTO FINISH" and hud._finish_detail.contains("0.012"), "a close finish was not called")
+	hud.free()
+	_drop(r)
+
+
+## No heading or value of the results table is cut off, and no two columns touch.
+func test_results_columns_fit_their_text() -> void:
+	var results: GDScript = load("res://src/ui/results.gd")
+	var columns: Array = [results.TIME_COLUMN, results.GAP_COLUMN, results.LAP_COLUMN, results.PRIZE_COLUMN, results.POINTS_COLUMN]
+	var widest := ["10:00.00", "+59.999", "BEST LAP", "$25,000", "PTS"]
+	for i in columns.size():
+		check(UI.text_width(widest[i]) <= float(columns[i].y), "%s needs %.0f px and has %.0f" % [widest[i], UI.text_width(widest[i]), columns[i].y])
+		if i > 0:
+			check(float(columns[i - 1].x) + float(columns[i - 1].y) <= float(columns[i].x), "column %d touches the one before it" % i)
+	check(64.0 + UI.text_width("PLAYER 1 (P1)") <= float(results.TIME_COLUMN.x), "the longest driver name runs into the time column")
+	check(results.TABLE_WIDTH <= 640.0 - 80.0, "the table does not fit the narrowest view")
+
+
+## The results table's time and gap columns read what the race measured.
+func test_results_time_and_gap() -> void:
+	check(UI.race_time(83.456) == "1:23.46", "race time %s" % UI.race_time(83.456))
+	check(UI.race_time(59.996) == "1:00.00", "race time %s" % UI.race_time(59.996))
+	check(UI.race_time(7.0) == "0:07.00", "race time %s" % UI.race_time(7.0))
+	var r := _race("greenfield")
+	r.state = "racing"
+	var winner: Car = r.cars[0]
+	var next: Car = r.cars[1]
+	var rest: Car = r.cars[2]
+	winner.race_distance = r.track.length * 3.0 + 2.0
+	winner.finished = true
+	winner.finish_time = 100.0
+	r.finish_order.append(winner)
+	next.race_distance = r.track.length * 3.0 + 1.0
+	next.finished = true
+	next.finish_time = 100.25
+	r.finish_order.append(next)
+	r._end()
+	check(is_equal_approx(winner.driver.finish_time, 100.0) and is_equal_approx(next.driver.finish_time, 100.25), "finish times did not reach the drivers")
+	check(rest.driver.finish_time == 0.0, "a car that did not finish has a time")
+	_drop(r)
+
+
+## Moving the mouse over a menu row lights it without moving the selection, and a click still works.
+func test_menu_hover_lights_a_row_without_selecting_it() -> void:
+	var screen: Control = load("res://src/ui/options.gd").new()
+	add_child(screen)
+	screen._rows.assign([Rect2(100, 70, 260, 16), Rect2(100, 88, 260, 16)])
+	var motion := InputEventMouseMotion.new()
+	motion.position = Vector2(120, 92)
+	screen._gui_input(motion)
+	check(screen._hover == 1, "the row under the pointer is not the hovered one")
+	check(screen.sel == 0, "the pointer moved the selection")
+	motion.position = Vector2(400, 300)
+	screen._gui_input(motion)
+	check(screen._hover == -1, "a row stays lit with the pointer elsewhere")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = Vector2(120, 92)
+	screen._gui_input(click)
+	check(screen.take_tap() == 1, "a click on the row did not register")
+	screen.queue_free()
+
+
+## A train that hits a car without wrecking it is still felt: it bumps like a hard wall hit.
+func test_train_hit_is_felt() -> void:
+	var r := _race("red_mesa")
+	var t := r.track
+	check(not t.trains.is_empty(), "red_mesa has no train")
+	var tr: Dictionary = t.trains[0]
+	var car: Car = r.cars[0]
+	var bumps: Array[float] = []
+	car.bumped.connect(func(_c: Car, strength: float): bumps.append(strength))
+	# The moment the train's head is level with the crossing.
+	t.time = -float(tr.phase) + float(tr.reach) / float(tr.speed)
+	car.place_at(tr.centre, t.heading_at(float(tr.at)), float(tr.at))
+	var before := car.damage
+	t._tick_trains()
+	check(t.train_hits == 1 and car.damage > before and car.damage < 100.0, "the train did not hit the car once")
+	check(bumps == [Track.TRAIN_HIT], "the hit did not bump: %s" % [bumps])
+	_drop(r)
+
+
+## The first red light sounds: the countdown clock starts on -3.0, so step() never sees it change.
+func test_first_countdown_light_beeps() -> void:
+	Sfx._last.erase("beep")
+	Game.start_quick("greenfield")
+	var r := Race.new()   # a rendered race: setup() only sounds the lights when it has a HUD
+	add_child(r)
+	check(Sfx._last.has("beep"), "the countdown started without its first beep")
+	_drop(r)
+
+
+## A paused race keeps its last world frame instead of rendering the course again every frame.
+func test_paused_race_stops_rendering_the_world() -> void:
+	Game.start_quick("greenfield")
+	var r := Race.new()
+	add_child(r)
+	var view: RoadReliefView = null
+	for child in r.get_children():
+		if child is RoadReliefView:
+			view = child
+	check(view != null and view.source.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "the world is not drawn while the race runs")
+	get_tree().paused = true
+	view._sync_camera()
+	check(view.source.render_target_update_mode == SubViewport.UPDATE_DISABLED, "the world is still redrawn while paused")
+	# A window resize clears the render target, so that one frame is drawn again.
+	view._resize()
+	check(view.source.render_target_update_mode == SubViewport.UPDATE_ONCE, "a resize while paused did not redraw the world once")
+	get_tree().paused = false
+	view._sync_camera()
+	check(view.source.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "the world is not redrawn after resuming")
+	_drop(r)
+
+
+
+## Equal race distances keep grid order, and more distance wins: sort_custom is not stable, so a tie
+## could otherwise flicker between ticks.
+func test_ranking_is_stable_for_equal_distance() -> void:
+	var r := _race("greenfield")
+	var a: Car = r.cars[0]
+	var b: Car = r.cars[1]
+	a.race_distance = 500.0
+	b.race_distance = 500.0
+	var first := r.ranking()
+	check(first == r.ranking(), "ranking changed between identical calls")
+	check(first.find(a) < first.find(b), "equal distances did not keep grid order")
+	b.race_distance = 501.0
+	check(r.ranking().find(b) < r.ranking().find(a), "more distance did not win")
+	_drop(r)
 ## The catch-up never moves a car backwards (a kept car can be behind a dropped one).
 func test_catch_up_never_backwards() -> void:
 	var r := _race("greenfield")
@@ -846,6 +1455,283 @@ func test_catch_up_avoids_gap() -> void:
 	var before := lag.global_position
 	check(not lag.respawn_behind(lead, Race.CATCH_UP_GAP), "catch-up into the gap")
 	check(lag.global_position == before, "car moved although the spot was refused")
+	_drop(r)
+
+
+## A Knockout race with `players` computer-driven players, and the game's camera in a viewport the size of the
+## game's: who is knocked out depends on what the screen shows.
+func _knockout_race(track_id: String, players: int) -> Race:
+	for i in players:
+		_human("ai%d" % i).device = "ai"
+	Game.start_quick(track_id, Game.QuickRules.KNOCKOUT)
+	var r := Race.new()
+	r.headless = true
+	add_child(r)
+	r.setup(track_id, Game.grid_order(), 3)
+	var view := SubViewport.new()
+	view.size = Vector2i(640, 360)
+	r.add_child(view)
+	var cam := RaceCamera.new()
+	cam.relief = r.track.road_relief
+	cam.far = RaceCamera.KNOCKOUT_FAR
+	view.add_child(cam)
+	cam.make_current()
+	cam.targets = r.humans.duplicate()
+	r.camera = cam
+	return r
+
+
+static func _put(car: Car, o: float, distance: float) -> void:
+	car.place_at(car.track.point_at(o), car.track.heading_at(o), o)
+	car.race_distance = distance
+
+
+## An offset behind `o` whose point is at least `gap` px in a straight line from the point at `o`: far enough
+## to be off any screen the camera shows.
+static func _far_behind(track: Track, o: float, gap: float) -> float:
+	var back := o - 200.0
+	while track.point_at(back).distance_to(track.point_at(o)) < gap:
+		back -= 40.0
+	return back
+
+
+## Knockout is the players alone, with the Classic loadout.
+func test_knockout_field_is_the_players() -> void:
+	for i in 3:
+		_human("ai%d" % i)
+	Game.start_quick("greenfield", Game.QuickRules.KNOCKOUT)
+	Game.fit_quick_field()
+	check(Game.field.size() == 3 and Game.field.all(func(d): return d.human), "computer cars in a Knockout field")
+	check(Game.field_size() == 3, "the Knockout field is not the players")
+	check(Game.field.all(func(d): return d.ammo == Catalog.START_AMMO and not d.ram), "Knockout changed the Classic loadout")
+	Game.quick_rules = Game.QuickRules.CLASSIC
+	check(Game.field_size() == maxi(int(Game.settings.cars), 4), "the Classic field size changed")
+
+
+## Knockout needs two players: with one, picking a circuit does not start the race.
+func test_knockout_needs_two_players() -> void:
+	Game.quick = true
+	Game.quick_rules = Game.QuickRules.KNOCKOUT
+	_human("kb_a")
+	Devices._now = {}
+	Devices._prev = {}
+	var screen = load("res://src/ui/select.tscn").instantiate()
+	add_child(screen)
+	check(not screen._rules_playable(), "Knockout playable by one player")
+	screen._tapped = 0
+	screen._input_screen()
+	check(Game.field.is_empty(), "a one-player Knockout started")
+	_human("kb_b")
+	check(screen._rules_playable(), "Knockout not playable by two players")
+	Game.quick_rules = Game.QuickRules.CLASSIC
+	Game.leave("kb_b")
+	check(screen._rules_playable(), "Classic not playable by one player")
+	screen.free()
+
+
+## A knocked-out car is out of play until the next line-up: hidden, touching nothing, standing still and immune.
+## The line-up puts it back at a standstill and ends a wreck it was knocked out in, as a respawn would.
+func test_knocked_out_car_is_inert() -> void:
+	var r := _race("greenfield")
+	r.state = "racing"
+	r.clock = 10.0
+	var car: Car = r.cars[0]
+	var at := car.global_position
+	car.knocked_out = true
+	car.velocity = Vector2(0, -200)
+	car.controls.throttle = 1.0
+	car.step(1.0 / 60.0)
+	check(car.global_position == at, "a knocked-out car moved")
+	check(not car.active() and not car.visible, "a knocked-out car is in play or visible")
+	check(car.collision_layer == 0 and car.collision_mask == 0, "a knocked-out car collides")
+	car.take_damage(200.0, r.cars[1])
+	check(car.wrecks == 0 and car.damage == 0.0, "a knocked-out car took damage")
+	car.knocked_out = false
+	car.take_damage(200.0, null)
+	car.knocked_out = true
+	var o := r.track.length * 0.25
+	car.line_up(r.track.point_at(o), r.track.heading_at(o), o, r.track.length * 1.25)
+	check(car.active() and car.visible and car.collision_layer != 0, "a lined-up car is not back in play")
+	check(car.damage == Car.RESPAWN_DAMAGE and car.wreck_timer == 0.0, "the line-up did not end the wreck")
+	check(car.velocity == Vector2.ZERO and car.lap == 0 and not car.lap_timed, "the lined-up car's lap state is wrong")
+	_drop(r)
+
+
+## Knockout: a player who falls off the screen is out of the round, and the last one on it wins the round. Then
+## everyone lines up again behind the winner, held still until the next round starts.
+func test_knockout_rounds() -> void:
+	var r := _knockout_race("greenfield", 3)
+	r.state = "racing"
+	r.clock = 20.0
+	var L := r.track.length
+	var a: Car = r.humans[0]
+	var b: Car = r.humans[1]
+	var c: Car = r.humans[2]
+	var o := L * 0.3
+	_put(a, o, L + o)
+	_put(b, o - 60.0, L + o - 60.0)
+	var far := _far_behind(r.track, o, 1400.0)
+	_put(c, far, L + far)
+	check(c in r.camera.frame_targets(0.0, true), "setup: the last car fits the picture")
+	r._camera(1.0 / 60.0)
+	check(c.knocked_out and not c.active(), "the car off the screen was not knocked out")
+	check(not a.knocked_out and not b.knocked_out, "a car on the screen was knocked out")
+	check(a.rounds == 0 and r.round_number == 1 and r.line_up_time == 0.0, "the round ended with two players left")
+	check(not (c in r.camera.targets), "the camera still frames a knocked-out car")
+	var hud = preload("res://src/race/hud.gd").new()
+	hud.race = r
+	check(not (c in hud._map_cars()) and a in hud._map_cars(), "the map shows a knocked-out car, or hides one in play")
+	hud.free()
+	var won_at := a.race_distance
+	_put(b, far, L + far)
+	r.camera.frame_targets(0.0, true)
+	r._camera(1.0 / 60.0)
+	check(a.rounds == 1 and b.rounds == 0 and c.rounds == 0 and r.round_number == 2, "the last car on the screen did not win the round")
+	check(not b.knocked_out and not c.knocked_out and r.camera.targets.size() == 3, "the line-up left a car out")
+	check(r.line_up_time == Race.ROUND_PAUSE and r.ranking()[0] == a, "no line-up, or the winner does not lead")
+	for car: Car in [a, b, c]:
+		var behind := won_at - car.race_distance
+		check(car.velocity == Vector2.ZERO and not car.lap_timed, "a lined-up car is moving or timing its lap")
+		check(behind >= 0.0 and behind < 150.0, "a lined-up car is %.0f px from the winner" % behind)
+	var held := b.global_position
+	for i in int(Race.ROUND_PAUSE * 60.0) - 2:
+		r.step(1.0 / 60.0)
+	check(b.global_position == held and r.line_up_time > 0.0, "a lined-up car moved before the round started")
+	for i in 30:
+		r.step(1.0 / 60.0)
+	check(b.global_position.distance_to(held) > 5.0, "the cars did not drive after the line-up")
+	check(not a.knocked_out and not b.knocked_out and not c.knocked_out, "a car was knocked out at the start of a round")
+	_drop(r)
+
+
+## Knockout: the first car across the line on the last lap wins the last round, and the race ends soon after.
+## Rounds won decide the order; the race order breaks ties.
+func test_knockout_finish() -> void:
+	var r := _knockout_race("greenfield", 2)
+	r.state = "racing"
+	r.clock = 90.0
+	var L := r.track.length
+	var a: Car = r.humans[0]
+	var b: Car = r.humans[1]
+	b.rounds = 2
+	a.race_distance = r.laps * L + 1.0
+	b.race_distance = r.laps * L - 40.0
+	r._laps_and_places()
+	check(a.finished and a.rounds == 1 and b.rounds == 2, "the first finisher did not win the last round")
+	check(r.ranking()[0] == b and b.place == 1, "rounds won do not lead the standings")
+	b.rounds = 1
+	check(r.ranking()[0] == a, "the race order does not break a tie on rounds")
+	b.rounds = 2
+	r._check_end(0.0)
+	check(r.end_timer == Race.KNOCKOUT_END_WAIT, "the race does not end after the first finisher")
+	var orders := []
+	r.race_over.connect(func(order): orders.append(order))
+	b.race_distance = r.laps * L + 1.0
+	r._laps_and_places()
+	r._check_end(1.0)
+	check(r.state != "done" and b.rounds == 2, "everyone finishing cut the last round's call short")
+	r._check_end(Race.KNOCKOUT_END_WAIT)
+	check(r.state == "done" and orders.size() == 1, "the race did not end")
+	if not orders.is_empty():
+		check(orders[0][0] == b.driver and b.driver.last_rounds == 2 and a.driver.last_rounds == 1, "the result lost the rounds")
+	_drop(r)
+
+
+## A line-up holds the cars still for Race.ROUND_PAUSE, so its slots must stay clear of a coming train or a
+## closing gate for that long, not only for as long as a car that drives off at once needs.
+func test_line_up_keeps_clear_of_coming_hazards() -> void:
+	var r := _race("red_mesa")
+	var t := r.track
+	var tr: Dictionary = t.trains[0]
+	tr.head = -tr.speed * 3.0
+	check(t.respawn_clear(tr.at), "a train three seconds away blocks a respawn")
+	check(not t.respawn_clear(tr.at, Race.ROUND_PAUSE), "a train due during the line-up does not block it")
+	var front := r._line_up_front(tr.at + 20.0, 2)
+	for i in 2:
+		var o := t.lineup_offset(front, i)
+		check(absf(wrapf(o - tr.at, -t.length * 0.5, t.length * 0.5)) >= 60.0, "line-up slot %d is on the crossing" % i)
+	_drop(r)
+	r = _race("greenfield")
+	t = r.track
+	var g: Dictionary = t.gates[0]
+	g.shut = false
+	t.time = fposmod(g.open - 1.5 - g.phase, g.open + g.closed)
+	check(t.respawn_clear(g.at), "a gate closing in 1.5 s blocks a respawn")
+	check(not t.respawn_clear(g.at, Race.ROUND_PAUSE), "a gate closing during the line-up does not block it")
+	_drop(r)
+
+
+## Moving cars across the painted line preserves each driver's progress and the race-order tiebreak.
+func test_line_up_keeps_laps() -> void:
+	var r := _knockout_race("greenfield", 3)
+	r.state = "racing"
+	r.clock = 30.0
+	var length := r.track.length
+	var a := r.humans[0]
+	var b := r.humans[1]
+	var c := r.humans[2]
+	_put(a, 5.0, 2.0 * length + 5.0)
+	_put(b, length - 1.0, length - 1.0)
+	_put(c, length - 100.0, 3.0 * length - 100.0)
+	r._laps_and_places()
+	r._win_round(a)
+	r._laps_and_places()
+	check(b.lap == 0, "the line-up gave the laggard a lap")
+	check(c.lap == 2, "the line-up took a lap from the race leader")
+	check(r.ranking() == [a, c, b], "the line-up changed the race-order tiebreak")
+	b.race_distance += 2.0
+	r._laps_and_places()
+	check(b.lap == 1, "the driver advanced enough to complete their first lap")
+	c.race_distance += 100.0
+	r._laps_and_places()
+	check(not c.finished and c.lap == 2, "the driver finished before reaching the painted line")
+	c.race_distance = (floorf(c.race_distance / length) + 1.0) * length
+	r._laps_and_places()
+	check(c.finished and c.rounds == 1, "crossing the painted line after covering the race distance did not finish")
+	_drop(r)
+
+
+## A gate ignores eliminated cars, but still waits for cars at the same spot that are in the round.
+func test_knocked_out_car_does_not_block_gate() -> void:
+	var r := _knockout_race("greenfield", 2)
+	var g: Dictionary = r.track.gates[0]
+	var car := r.humans[0]
+	car.global_position = g.centre
+	g.shut = false
+	r.track.time = fposmod(g.open + g.closed * 0.5 - g.phase, g.open + g.closed)
+	r.track._tick_gates()
+	check(not g.shut, "the gate closed on the car")
+	car.knocked_out = true
+	r.track._tick_gates()
+	check(g.shut, "the eliminated car kept the gate open")
+	_drop(r)
+
+
+## The off-screen arrow, and the blast that replaces it, sit 12 px inside the edge of the screen towards the car.
+func test_edge_point() -> void:
+	var hud := preload("res://src/race/hud.gd")
+	var size := Vector2(640, 360)
+	check(hud._edge_point(Vector2(1000, 180), size).is_equal_approx(Vector2(628, 180)), "right edge")
+	check(hud._edge_point(Vector2(320, -500), size).is_equal_approx(Vector2(320, 12)), "top edge")
+	var corner: Vector2 = hud._edge_point(Vector2(-2000, 2000), size)
+	check(is_equal_approx(corner.y, 348.0) and corner.x > 12.0 and corner.x < 320.0, "bottom-left")
+
+
+## The blast for a car that left the screen at a corner is not hidden under the panel in that corner.
+func test_edge_blast_clears_panels() -> void:
+	for i in 3:
+		_human("ai%d" % i)
+	var r := _race("greenfield")
+	var hud = preload("res://src/race/hud.gd").new()
+	hud.race = r
+	var size := Vector2(640, 360)
+	var panel := Rect2(hud._panel_position(2, size), hud.PANEL)
+	check(panel.has_point(hud._edge_point(Vector2(-1000, 1000), size)), "setup: the arrow is not under the panel")
+	var corner: Vector2 = hud._blast_point(Vector2(-1000, 1000), size)
+	check(not panel.grow(hud.BLAST_CLEARANCE).has_point(corner), "the blast is under the bottom-left panel")
+	check(corner.x > 0.0 and corner.y < size.y, "the blast left the screen")
+	check(hud._blast_point(Vector2(1000, 180), size).is_equal_approx(Vector2(628, 180)), "a blast on a clear edge moved")
+	hud.free()
 	_drop(r)
 
 
@@ -1184,6 +2070,90 @@ func test_pause_entry_discards_held_and_queued_touches() -> void:
 	Devices.read("touch", controls)
 	check(controls.fire_front, "a fresh touch after resume did not fire")
 	race.free()
+
+
+## The key that chooses RESUME fires on most keyboard layouts: SPACE and L fire forward, K drops a mine. Still held
+## on the first step back, it used to fire as a fresh press. Letting go and pressing again still fires.
+func test_resuming_with_a_fire_key_fires_nothing() -> void:
+	for binding in [["kb_a", KEY_SPACE, "rocket"], ["kb_b", KEY_L, "rocket"], ["kb_b", KEY_K, "mine"]]:
+		Game.humans.clear()
+		_human(binding[0])
+		Game.start_quick("greenfield")
+		var race := Race.new()
+		add_child(race)
+		race.state = "racing"
+		race.clock = 5.0
+		var car: Car = race.humans[0]
+		var kind: String = binding[2]
+		car.driver.ammo.rocket = 0
+		car.driver.ammo.homing = 0
+		car.driver.ammo.mine = 0
+		car.driver.ammo[kind] = 3
+		race.hud._pause(binding[0])
+		_key(binding[1], true)
+		race.hud._choose(0)
+		check(not get_tree().paused, "%s did not resume" % binding[0])
+		race.step(1.0 / 60.0)
+		check(car.driver.ammo[kind] == 3, "%s: the key that resumed the race fired a %s" % [binding[0], kind])
+		_key(binding[1], false)
+		race.step(1.0 / 60.0)
+		_key(binding[1], true)
+		race.step(1.0 / 60.0)
+		check(car.driver.ammo[kind] == 2, "%s: a fresh press after resuming did not fire" % binding[0])
+		_key(binding[1], false)
+		race.free()
+	# Resumed in the countdown: a fresh press before the green light still fires at it.
+	Game.humans.clear()
+	_human("kb_a")
+	Game.start_quick("greenfield")
+	var r := Race.new()
+	add_child(r)
+	r.clock = -1.0
+	var c: Car = r.humans[0]
+	c.driver.ammo.rocket = 3
+	r.hud._pause("kb_a")
+	_key(KEY_SPACE, true)
+	r.hud._choose(0)
+	_key(KEY_SPACE, false)
+	r.step(1.0 / 60.0)
+	_key(KEY_SPACE, true)
+	while r.state == "countdown":
+		r.step(1.0 / 60.0)
+	r.step(1.0 / 60.0)
+	check(c.driver.ammo.rocket == 2, "a press before the green light, after resuming in the countdown, did not fire")
+	_key(KEY_SPACE, false)
+	r.free()
+
+
+func _key(key: Key, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = key
+	e.keycode = key
+	e.pressed = down
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
+func test_touch_controls_follow_viewport_resize() -> void:
+	var view := SubViewport.new()
+	view.size = Vector2i(640, 360)
+	add_child(view)
+	var overlay: CanvasLayer = preload("res://src/race/touch_controls.gd").new()
+	view.add_child(overlay)
+	var fire_centres := func() -> Array:
+		return overlay._buttons.filter(func(b): return b.role == "fire_front").map(func(b): return b.pos)
+
+	check(fire_centres.call() == [Vector2(596, 290)], "layout was missing before the first tap")
+	view.size = Vector2i(800, 400)
+	check(fire_centres.call() == [Vector2(756, 330)], "buttons did not move on viewport resize")
+	var tap := InputEventScreenTouch.new()
+	tap.position = Vector2(756, 330)
+	tap.pressed = true
+	overlay._input(tap)
+	check(Devices.touch.fire_front, "tap at the resized FIRE centre missed")
+	view.size = Vector2i(760, 400)
+	check(not Devices.touch.fire_front and Devices.touch_presses.is_empty(), "resize kept input from the old viewport")
+	view.free()
 
 
 func test_quick_touch_is_read_by_physics() -> void:
@@ -3384,6 +4354,55 @@ func test_pause_menu_with_lost_controller() -> void:
 	_drop(r)
 
 
+func test_losing_focus_pauses_until_a_player_resumes() -> void:
+	var race := Race.new()
+	var hud: CanvasLayer = preload("res://src/race/hud.gd").new()
+	hud.race = race
+	add_child(hud)
+	hud.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(get_tree().paused, "leaving the app did not pause the countdown")
+	check(hud._pause_device == "", "focus loss assigned the pause menu to a device")
+	hud.notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	check(get_tree().paused, "returning to the app resumed the countdown")
+	hud._choose(0)
+	check(not get_tree().paused, "explicit resume did not unpause the countdown")
+	hud._pause("kb_a")
+	hud.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(hud._pause_device == "kb_a", "focus loss stole a player's pause menu")
+	hud._choose(0)
+	race.state = "done"
+	hud.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(not get_tree().paused, "focus loss paused a completed race")
+	get_tree().paused = false
+	hud.free()
+	race.free()
+
+
+## Every corner panel stays inside the view and clear of the other panels at 16:9, 16:10, 4:3 and a wide
+## window, and the panel marker is the same P-number the car tag and the offscreen arrow use.
+func test_hud_panels_stay_inside_and_apart() -> void:
+	var hud_script := preload("res://src/race/hud.gd")
+	var hud: CanvasLayer = hud_script.new()
+	add_child(hud)
+	for view in [Vector2(640, 360), Vector2(640, 400), Vector2(640, 480), Vector2(800, 360)]:
+		var rects: Array[Rect2] = []
+		for slot in 8:
+			var r := Rect2(hud._panel_position(slot, view), hud_script.PANEL)
+			check(Rect2(Vector2.ZERO, view).encloses(r), "slot %d panel leaves a %dx%d view" % [slot, int(view.x), int(view.y)])
+			for i in rects.size():
+				check(not rects[i].intersects(r), "slot %d panel overlaps slot %d at %dx%d" % [slot, i, int(view.x), int(view.y)])
+			rects.append(r)
+	var d := _human("kb_a")
+	check(d.label() == "P1", "a seated player is not labelled with their P-number")
+	# Two-digit ammo counts must clear the next icon instead of being overlapped by it.
+	for count in ["0", "12"]:
+		var step: float = hud_script._ammo_advance(count)
+		check(step >= 11.0 + UI.text_width(count, UI.S), "ammo count %s runs into the next icon" % count)
+	check(hud_script._ammo_advance("12") > hud_script._ammo_advance("0"), "two-digit ammo does not advance further")
+	Game.humans.clear()
+	hud.free()
+
+
 ## Engine loops go quiet while the game is paused (the race stops updating them).
 func test_engines_quiet_when_paused() -> void:
 	var car := Node.new()
@@ -3418,6 +4437,51 @@ func test_back_gesture_does_not_sell() -> void:
 	shop.free()
 
 
+## B is back everywhere else (ESC or Q on the WASD keys, BACKSPACE or K on the arrows) and used to sell one of
+## the highlighted ammunition. Now LEFT sells one and RIGHT buys one; B only steps back out of READY.
+func test_shop_sells_on_left_not_on_back() -> void:
+	var d := _human("kb_a")
+	Game.start_season(0)
+	d.money = 2000
+	var shop: Control = load("res://src/ui/shop.gd").new()
+	add_child(shop)
+	shop.t = 1.0
+	var p: Dictionary = shop.panels[0]
+	var rows: Array = shop._rows_for(d)
+	p.sel = rows.map(func(row): return row.id).find("item:rocket")
+	var price: int = Catalog.ITEMS.rocket.price
+	var rockets: int = d.ammo.rocket
+	var money := d.money
+	_shop_press(shop, "back")
+	check(d.ammo.rocket == rockets and d.money == money, "B sold a rocket")
+	_shop_press(shop, "left")
+	check(d.ammo.rocket == rockets - 1 and d.money == money + int(price / 2), "LEFT did not sell one rocket")
+	_shop_press(shop, "right")
+	check(d.ammo.rocket == rockets and d.money == money + int(price / 2) - price, "RIGHT did not buy one rocket")
+	p.sel = rows.map(func(row): return row.id).find("part:engine")
+	var engine: int = d.parts.engine
+	money = d.money
+	_shop_press(shop, "left")
+	_shop_press(shop, "right")
+	check(d.parts.engine == engine and d.money == money, "LEFT or RIGHT changed a part")
+	p.sel = rows.map(func(row): return row.id).find("item:rocket")
+	d.ammo.rocket = 0
+	_shop_press(shop, "left")
+	check(d.ammo.rocket == 0 and d.money == money and p.msg == "NONE TO SELL", "LEFT on an empty line did not say NONE TO SELL")
+	p.ready = true
+	_shop_press(shop, "back")
+	check(not p.ready, "B did not step back out of READY")
+	Devices._prev = {}
+	Devices._now = {}
+	shop.free()
+
+
+func _shop_press(shop: Control, action: String) -> void:
+	Devices._prev = {}
+	Devices._now = {"kb_a": {action: true}}
+	shop._input_screen()
+
+
 ## Cars show their grid position before the start, not "0TH".
 func test_grid_places() -> void:
 	var r := _race("greenfield")
@@ -3445,6 +4509,62 @@ func test_roster() -> void:
 	for b in Cars.BODIES:
 		check(ResourceLoader.exists("res://assets/sprites/car_%s.png" % b), "no sprite for " + b)
 	check(Cars.has(Catalog.DEFAULT_CAR) and Cars.get_car(Catalog.DEFAULT_CAR).start, "default car not a starter")
+
+
+## A car model projects its vertices through one matrix; for any pose and tilt it must put every point exactly where
+## projecting it step by step does (this breaks if the projection ever stops being linear in height).
+func test_car_projection_is_one_matrix() -> void:
+	var model := CarModel.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var worst := 0.0
+	for k in 40:
+		var grade := Vector2(rng.randf_range(-0.4, 0.4), rng.randf_range(-0.4, 0.4))
+		model.pose(rng.randf_range(-PI, PI), rng.randf_range(0.0, 16.0), grade, Vector2(rng.randf_range(-0.4, 0.4), rng.randf_range(-0.4, 0.4)))
+		var tilt := Basis(Vector3(rng.randf(), rng.randf(), rng.randf()).normalized(), rng.randf_range(-0.5, 0.5))
+		var heading := Transform2D(rng.randf_range(-PI, PI), Vector2.ZERO)
+		var to_screen := model._screen_transform(tilt, heading)
+		for j in 20:
+			var v := Vector3(rng.randf_range(-12.0, 12.0), rng.randf_range(0.0, 14.0), rng.randf_range(-22.0, 22.0))
+			worst = maxf(worst, (to_screen * v - model._project(v, tilt, heading)).length())
+	check(worst < 0.001, "the projection matrix is off by %.5f px" % worst)
+	model.free()
+
+## Every body has one race model: a profile for the everyday bodies, parts for the one-offs. The parts use known
+## kinds, colours and options, the bodies fit the starting grid, and their liveries are real ones.
+func test_car_shapes() -> void:
+	const KINDS := ["box", "round", "dome", "panel", "wheel"]
+	const NUMBER := [TYPE_FLOAT, TYPE_INT]
+	for body in Cars.BODIES:
+		var b: Dictionary = Cars.BODIES[body]
+		check(CarShapes.SHAPES.has(body) != CarModel.PROFILES.has(body), body + " needs a profile or a shape, not both")
+		check(b.size.x <= 20 and b.size.y <= 40, "%s is too big for the starting grid: %s" % [body, b.size])
+		for livery in b.get("liveries", []):
+			check(livery in Cars.LIVERIES, "%s has an unknown livery %s" % [body, livery])
+	for body in CarShapes.SHAPES:
+		var parts: Array = CarShapes.SHAPES[body].parts
+		check(Cars.BODIES.has(body) and not parts.is_empty(), "shape %s has no body or no parts" % body)
+		for part: Array in parts:
+			var ok: bool = part.size() in [8, 9] and part[0] in KINDS
+			ok = ok and part.slice(1, 7).all(func(v): return typeof(v) in NUMBER) and part[3] > 0 and part[4] > 0
+			ok = ok and (part[7] in CarShapes.COLOURS or part[7] in CarShapes.PAINTS)
+			var options: Dictionary = part[8] if part.size() == 9 else {}
+			for key in options:
+				var v: Variant = options[key]
+				match key:
+					"top", "nose", "tail":
+						ok = ok and typeof(v) in NUMBER
+					"in":
+						ok = ok and v is Array and v.size() == 2
+					"cap":
+						ok = ok and (v in CarShapes.COLOURS or v in CarShapes.PAINTS)
+					"livery", "round":
+						ok = ok and v is bool
+					"mirror":
+						ok = ok and v is bool and part[1] != 0
+					_:
+						ok = false
+			check(ok, "%s has a bad part %s" % [body, part])
 
 
 ## The garage starts with the starters, keeps what is won across loads and ignores a damaged file.
@@ -3515,6 +4635,76 @@ func test_champion_wins_prize_car() -> void:
 	_finish(order)
 	var prize := Game.new_unlocks.filter(func(u): return u.why.ends_with("CHAMPION"))
 	check(prize.size() == 1 and Cars.get_car(prize[0].id).class == Catalog.SERIES[0].prize_car, "no prize car: %s" % [Game.new_unlocks])
+
+
+## Drivers level on points are split by countback: more wins first, then more second places and so on. The sort
+## used to leave their order to chance, so it could differ between the table, the grid and the title.
+func test_cup_ties_go_to_more_wins() -> void:
+	_human("kb_a")
+	Game.start_season(0)
+	var b: Driver = Game.field[1]
+	var a: Driver = Game.field[3]   # after b in the field, which settled the tie before
+	var rest: Array[Driver] = Game.field.filter(func(d): return d != a and d != b)
+	var first: Array[Driver] = [a, b]
+	first.append_array(rest)
+	_finish(first)
+	Game.round_index += 1
+	var second: Array[Driver] = [rest[0], rest[1], b, rest[2], a]
+	second.append_array(rest.slice(3))
+	_finish(second)
+	check(a.points == b.points, "test setup: %d and %d points" % [a.points, b.points])
+	var table := Game.standings()
+	check(table.find(a) < table.find(b), "a win (1st and 5th) lost a tie to 2nd and 3rd")
+	var grid := Game.grid_order()
+	check(grid.find(a) > grid.find(b), "the grid does not start the cup leader behind")
+
+
+## With the same places in a different order, the better place in the latest race decides.
+func test_cup_ties_go_to_the_latest_race_on_equal_countback() -> void:
+	_human("kb_a")
+	Game.start_season(0)
+	var a: Driver = Game.field[1]
+	var b: Driver = Game.field[3]
+	var rest: Array[Driver] = Game.field.filter(func(d): return d != a and d != b)
+	var first: Array[Driver] = [a, b]
+	first.append_array(rest)
+	_finish(first)
+	Game.round_index += 1
+	var second: Array[Driver] = [b, a]
+	second.append_array(rest)
+	_finish(second)
+	var table := Game.standings()
+	check(table.find(b) < table.find(a), "the winner of the latest race lost a full countback tie")
+	check(table == Game.standings(), "the standings changed between two calls")
+
+
+## The title, and with it the prize car, follows the same rule: a human level on points with a computer driver is
+## champion with more wins, and is not champion with fewer, though humans come first in the field.
+func test_cup_title_tie_decides_the_prize_car() -> void:
+	for human_wins in [true, false]:
+		Game.humans.clear()
+		var h := _human("kb_a")
+		Game.start_season(0)
+		Game.round_index = Game.series_length() - 1
+		var ai: Driver = Game.field[1]
+		var winner := h if human_wins else ai
+		var loser := ai if human_wins else h
+		# Before the final: the one with a win has 13 points (1st, 6th, out), the other 14 (2nd, 3rd, out).
+		winner.places = [1, 6, 0]
+		winner.points = 13
+		loser.places = [2, 3, 0]
+		loser.points = 14
+		for d in Game.field:
+			if d != h and d != ai:
+				d.places = [0, 0, 0]
+		var rest: Array[Driver] = Game.field.filter(func(d): return d != h and d != ai)
+		var final: Array[Driver] = [rest[0], rest[1], winner, loser]
+		final.append_array(rest.slice(2))
+		_finish(final)
+		check(h.points == ai.points, "test setup: %d and %d points" % [h.points, ai.points])
+		check(Game.standings()[0] == winner, "the title went to %s" % Game.standings()[0].name)
+		var prize := Game.new_unlocks.filter(func(u): return u.why.ends_with("CHAMPION"))
+		check(prize.size() == (1 if human_wins else 0), "prize cars with human_wins=%s: %s" % [human_wins, prize])
 
 
 ## A season limits the starting car to the series' class; a quick race offers the whole garage.
@@ -3785,45 +4975,55 @@ func test_drift_boost_beats_top_speed() -> void:
 	boosted.free()
 
 
+## Pads use the classic kart layout with one button per action: A gas, B brake, RB drift, LB item,
+## X fire and Y mine. The triggers and the right-stick press do nothing in a race.
 func test_controller_shoulders_and_weapons() -> void:
 	var out := Controls.new()
 	# Keep the gas and steering held while trying each action as in a real drift.
-	var gas := InputEventJoypadMotion.new()
-	gas.device = 7
-	gas.axis = JOY_AXIS_TRIGGER_RIGHT
-	gas.axis_value = 0.8
-	var steer := InputEventJoypadMotion.new()
-	steer.device = gas.device
-	steer.axis = JOY_AXIS_LEFT_X
-	steer.axis_value = -0.8
-	Input.parse_input_event(gas)
-	Input.parse_input_event(steer)
+	_move_joy(JOY_AXIS_LEFT_X, -0.8)
+	_press_joy(JOY_BUTTON_A, true)
 	var bindings := {
-		JOY_BUTTON_LEFT_SHOULDER: "drift", JOY_BUTTON_RIGHT_SHOULDER: "item", JOY_BUTTON_RIGHT_STICK: "item",
+		JOY_BUTTON_RIGHT_SHOULDER: "drift", JOY_BUTTON_LEFT_SHOULDER: "item", JOY_BUTTON_RIGHT_STICK: "",
 		JOY_BUTTON_X: "fire_front", JOY_BUTTON_Y: "fire_rear",
 	}
 	for button in bindings:
-		var event := InputEventJoypadButton.new()
-		event.device = 7
-		event.button_index = button
-		event.pressed = true
-		Input.parse_input_event(event)
-		Input.flush_buffered_events()
+		_press_joy(button, true)
 		Devices.read("joy:7", out)
-		check(is_equal_approx(out.throttle, 0.8) and out.steer < -0.5 and is_zero_approx(out.brake),
-			"button %s did not work alongside accelerator and steering" % button)
+		check(is_equal_approx(out.throttle, 1.0) and out.steer < -0.5 and is_zero_approx(out.brake),
+			"button %s did not work alongside gas and steering" % button)
 		for action in ["drift", "item", "fire_front", "fire_rear"]:
 			check(out.get(action) == (action == bindings[button]), "button %s incorrectly mapped for %s" % [button, action])
-		event = event.duplicate()
-		event.pressed = false
-		Input.parse_input_event(event)
-		Input.flush_buffered_events()
-	gas = gas.duplicate()
-	steer = steer.duplicate()
-	gas.axis_value = 0.0
-	steer.axis_value = 0.0
-	Input.parse_input_event(gas)
-	Input.parse_input_event(steer)
+		_press_joy(button, false)
+	_press_joy(JOY_BUTTON_A, false)
+
+	_press_joy(JOY_BUTTON_B, true)
+	Devices.read("joy:7", out)
+	check(is_zero_approx(out.throttle) and is_equal_approx(out.brake, 1.0), "B does not brake on its own")
+	_press_joy(JOY_BUTTON_B, false)
+
+	for axis in [JOY_AXIS_TRIGGER_RIGHT, JOY_AXIS_TRIGGER_LEFT]:
+		_move_joy(axis, 1.0)
+		Devices.read("joy:7", out)
+		check(is_zero_approx(out.throttle) and is_zero_approx(out.brake), "trigger axis %d still drives the car" % axis)
+		_move_joy(axis, 0.0)
+	_move_joy(JOY_AXIS_LEFT_X, 0.0)
+
+
+func _press_joy(button: JoyButton, pressed: bool) -> void:
+	var event := InputEventJoypadButton.new()
+	event.device = 7
+	event.button_index = button
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func _move_joy(axis: JoyAxis, value: float) -> void:
+	var event := InputEventJoypadMotion.new()
+	event.device = 7
+	event.axis = axis
+	event.axis_value = value
+	Input.parse_input_event(event)
 	Input.flush_buffered_events()
 
 
@@ -4015,6 +5215,26 @@ func test_jump_can_clear_or_fall_to_an_earlier_road() -> void:
 		car._land()
 		check(jump.drops == 2 and car.level == 0, "%s: a sideways miss left the car outside the deck" % id)
 		_drop(r)
+
+
+func test_pretzel_jump_clears_at_damaged_car_speed() -> void:
+	var r := _race("pretzel_flyover")
+	var t := r.track
+	var jump := t.drop_jumps[0]
+	var car: Car = r.cars[0]
+	var approach: float = jump.from - 25.0
+	car.place_at(t.point_at(approach), t.heading_at(approach), approach)
+	car.race_distance = approach
+	# The stalled car reached the ramp at about 150 px/s with near-terminal damage.
+	car.max_speed = 212.0
+	car.damage = 99.0
+	car.velocity = car.forward() * 150.0
+	car.controls.throttle = 1.0
+	for step in 60:
+		car.step(1.0 / 60.0)
+	check(jump.drops == 0 and car.race_distance > jump.to,
+		"a lined-up damaged car could not clear the flyover at full throttle")
+	_drop(r)
 
 
 # --- Crossings ------------------------------------------------------------------
@@ -4712,6 +5932,30 @@ func test_new_best_lap_detection() -> void:
 ## The minimap projects the whole circuit inside its box, keeps the aspect ratio, and puts the
 ## track's middle at the box's middle. It is only a look, but a wrong projection would draw cars
 ## off the map, so the maths is pinned here.
+func test_results_remember_who_finished() -> void:
+	var race := Race.new()
+	race.headless = true
+	var winner := Car.new()
+	winner.driver = Driver.new()
+	winner.finished = true
+	var stopped := Car.new()
+	stopped.driver = Driver.new()
+	stopped.best_lap = 31.25
+	race.cars.assign([winner, stopped])
+	race.finish_order.append(winner)
+	race._end()
+	check(winner.driver.last_finished, "finisher was marked as unfinished")
+	check(not stopped.driver.last_finished, "a timed lap was mistaken for a finish")
+
+	stopped.finished = true
+	race.finish_order.append(stopped)
+	race._end()
+	check(stopped.driver.last_finished, "DNF was carried into the next result")
+	race.free()
+	winner.free()
+	stopped.free()
+
+
 func test_minimap_projects_the_circuit_into_its_box() -> void:
 	var bounds := Rect2(-100, -50, 1000, 500)
 	var box := Rect2(10, 20, 80, 60)
@@ -4742,3 +5986,116 @@ func test_minimap_fits_every_circuit() -> void:
 				outside += 1
 		check(outside == 0, "%s: %d of %d centre samples projected outside the map" % [id, outside, t.centre.size()])
 		t.free()
+
+
+func test_help_fits_above_the_back_row() -> void:
+	var help_script := preload("res://src/ui/help.gd")
+	for view in [Vector2(640, 360), Vector2(640, 400), Vector2(800, 360), Vector2(1280, 720)]:
+		var l: Dictionary = help_script._layout(view)
+		var p: Rect2 = l.panel
+		check(Rect2(Vector2.ZERO, view).encloses(p), "help panel leaves a %dx%d view" % [int(view.x), int(view.y)])
+		# menu(["BACK"], 0, size.y - 25.0) draws a 16 px row there.
+		check(p.end.y <= view.y - 29.0, "help panel runs into the BACK row at %dx%d" % [int(view.x), int(view.y)])
+		var ys: PackedFloat32Array = l.ys
+		check(ys.size() == help_script.LINES.size(), "help layout dropped lines")
+		check(ys[ys.size() - 1] + 3.0 <= p.end.y, "the last help line falls outside the panel")
+		for i in ys.size():
+			var text: String = help_script.LINES[i][0]
+			check(l.x + UI.text_width(text, UI.S) <= p.end.x - 4.0,
+				"help line %d does not fit the panel: %s" % [i, text])
+## A press-room fine can empty a purse but never push it below zero: a negative balance made even a
+## $0 trade-down car unaffordable in the shop.
+func test_press_fine_stops_at_zero() -> void:
+	var d := _human("kb_a")
+	d.money = 250
+	Press._pay(d, -400)
+	check(d.money == 0, "a fine left a negative balance of %d" % d.money)
+	d.money = 250
+	Press._pay(d, 300)
+	check(d.money == 550, "a reward was not added")
+	Game.humans.clear()
+
+
+## The press screen shows the amount actually charged, not the fine the question asked for: a fine
+## larger than the purse is floored at zero and must read as the smaller charge.
+func test_press_fine_cannot_overdraw_cash() -> void:
+	var driver := _human("kb_a")
+	for balance in [125, 550]:
+		var press := Press.new()
+		press.player = driver
+		press.q = Press.QUESTIONS.rough[0]
+		press.t = 1.0
+		press._tapped = 0
+		driver.money = balance
+		press._input_screen()
+		check(press.answered == 0, "the press room did not record the answer")
+		check(driver.money == maxi(0, balance - 400), "the fine charged the wrong amount")
+		check(press._cash_change == driver.money - balance, "displayed amount differs from the charge")
+		press.free()
+	Game.humans.clear()
+
+
+## An injected press (Android Back, touch) is gone after its couple of frames, including the device
+## itself, so it cannot keep offering touch input on a machine without a touchscreen.
+func test_injected_press_is_forgotten() -> void:
+	var keep: Dictionary = Devices._injected.duplicate(true)
+	Devices._injected.clear()
+	Devices.inject("touch", "back")
+	check(Devices._injected.has("touch"), "the injected press was dropped at once")
+	Devices._process(0.0)
+	check(Devices.pressed("touch", "back"), "the injected press was not visible")
+	Devices._process(0.0)
+	check(Devices.pressed("touch", "back"), "the injected press lasted one frame only")
+	Devices._process(0.0)
+	check(not Devices.pressed("touch", "back"), "the injected press never ended")
+	check(Devices._injected.is_empty(), "an expired injected press was kept")
+	if not DisplayServer.is_touchscreen_available():
+		check(not ("touch" in Devices.list()), "touch stayed available without a touchscreen")
+	Devices._injected = keep
+
+
+## A ramp touchdown is judged at the position the car reaches this tick, so a jump that clears a gap
+## and touches down on the far bank does not splash against the water it has just left.
+func test_a_ramp_lands_after_this_ticks_movement() -> void:
+	const DT := 1.0 / 60.0
+	var space := _isolated_physics_space()
+	var r := _race("red_mesa", space)
+	var car := r.cars[0]
+	var gap: Dictionary = r.track.gaps[0]
+	var edge := float(gap.to) - 2.0
+	car.place_at(r.track.point_at(edge), r.track.heading_at(edge), edge)
+	car.armour = 1.0
+	car.velocity = car.forward() * 240.0
+	car.controls.throttle = 1.0
+	car.airborne = DT
+	car.air_total = 0.6
+	car._set_layers()
+	car.step(DT)
+	check(car.airborne <= 0.0, "the ramp flight did not end")
+	check(car.surface != "gap" and car.damage == 0.0, "a ramp landing on the far bank splashed in the gap")
+	space.free()
+
+
+## The car that drove into the other one is credited before the impulse, which unequal masses can
+## shift enough to blame the rammed car instead.
+func test_the_rammer_is_credited_before_the_impulse() -> void:
+	var r := _race("greenfield")
+	var a: Car = r.cars[0]
+	var b: Car = r.cars[1]
+	a.driver.ram = false
+	b.driver.ram = false
+	a.mass = 0.2
+	b.mass = 5.0
+	a.armour = 1.0
+	b.armour = 1.0
+	a.damage = 0.0
+	b.damage = 0.0
+	a.velocity = Vector2(0, -260)
+	b.velocity = Vector2.ZERO
+	a._hit_car(b, Vector2(0, 1))
+	var base := (260.0 - 60.0) * 0.06
+	var mine := base * 0.6 * sqrt(b.mass / a.mass)
+	var theirs := base * 1.0 * sqrt(a.mass / b.mass)
+	check(is_equal_approx(a.damage, mine), "the rammer took %.3f, expected %.3f" % [a.damage, mine])
+	check(is_equal_approx(b.damage, theirs), "the rammed car took %.3f, expected %.3f" % [b.damage, theirs])
+	_drop(r)

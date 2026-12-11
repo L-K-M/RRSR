@@ -5,11 +5,13 @@ class_name Catalog
 const TRADE_IN := 0.6   ## share of the old car's price paid back when buying another
 
 ## Upgrades: price of each level (level 0 is stock). Effects in Car.apply_setup().
+## gain: what each level adds to the stat, as a share of the car's stock value (Car.setup). cost: the stat the
+## info line names is a cost, which falls as the part's own number rises (armour: the damage taken).
 const PARTS := {
-	"engine": {"name": "ENGINE", "prices": [1200, 2800, 5500], "info": "TOP SPEED"},
-	"turbo": {"name": "TURBO", "prices": [1000, 2400, 4800], "info": "ACCELERATION"},
-	"tyres": {"name": "TYRES", "prices": [800, 1900, 3800], "info": "GRIP"},
-	"armour": {"name": "ARMOUR", "prices": [900, 2200, 4400], "info": "LESS DAMAGE"},
+	"engine": {"name": "ENGINE", "prices": [1200, 2800, 5500], "info": "TOP SPEED", "gain": 0.06},
+	"turbo": {"name": "TURBO", "prices": [1000, 2400, 4800], "info": "ACCELERATION", "gain": 0.11},
+	"tyres": {"name": "TYRES", "prices": [800, 1900, 3800], "info": "GRIP", "gain": 0.08},
+	"armour": {"name": "ARMOUR", "prices": [900, 2200, 4400], "info": "DAMAGE TAKEN", "gain": 0.15, "cost": true},
 }
 const PART_ORDER := ["engine", "turbo", "tyres", "armour"]
 

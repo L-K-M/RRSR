@@ -39,7 +39,7 @@ jobs:
         run: tools/check.sh
 
       - name: Unit tests
-        # The suite outgrew a serial 300 s run on these runners: one shard per CPU, all at once.
+        # One shard per CPU, all at once, under a 600 s ceiling; the suite outgrew a serial 300 s run.
         run: timeout 600 tests/unit.sh
 
       - name: Headless race simulation
