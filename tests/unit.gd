@@ -1175,6 +1175,27 @@ func test_resuming_with_a_fire_key_fires_nothing() -> void:
 		check(car.driver.ammo[kind] == 2, "%s: a fresh press after resuming did not fire" % binding[0])
 		_key(binding[1], false)
 		race.free()
+	# Resumed in the countdown: a fresh press before the green light still fires at it.
+	Game.humans.clear()
+	_human("kb_a")
+	Game.start_quick("greenfield")
+	var r := Race.new()
+	add_child(r)
+	r.clock = -1.0
+	var c: Car = r.humans[0]
+	c.driver.ammo.rocket = 3
+	r.hud._pause("kb_a")
+	_key(KEY_SPACE, true)
+	r.hud._choose(0)
+	_key(KEY_SPACE, false)
+	r.step(1.0 / 60.0)
+	_key(KEY_SPACE, true)
+	while r.state == "countdown":
+		r.step(1.0 / 60.0)
+	r.step(1.0 / 60.0)
+	check(c.driver.ammo.rocket == 2, "a press before the green light, after resuming in the countdown, did not fire")
+	_key(KEY_SPACE, false)
+	r.free()
 
 
 func _key(key: Key, down: bool) -> void:

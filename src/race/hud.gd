@@ -193,8 +193,10 @@ func _lost_controller() -> String:
 func _resume() -> void:
 	_paused = false
 	get_tree().paused = false
-	for car in race.humans:
-		car.hold_inputs()
+	# Nothing fires in the countdown, and a key held at the green light fires as it always has.
+	if race.racing():
+		for car in race.humans:
+			car.hold_inputs()
 
 
 func toggle_pause_from_touch() -> void:
