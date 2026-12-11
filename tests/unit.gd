@@ -823,6 +823,42 @@ func test_last_lap_time_is_recorded() -> void:
 	_drop(r)
 
 
+## The shop's info line says what the next level of a part changes, and the legend matches the devices shopping.
+func test_shop_part_info_states_the_gain() -> void:
+	var shop: GDScript = load("res://src/ui/shop.gd")
+	var d := Driver.new()
+	check(shop._info({"id": "part:engine"}, d) == "TOP SPEED +6%", "engine: %s" % shop._info({"id": "part:engine"}, d))
+	check(shop._info({"id": "part:turbo"}, d) == "ACCELERATION +11%", "turbo: %s" % shop._info({"id": "part:turbo"}, d))
+	check(shop._info({"id": "part:tyres"}, d) == "GRIP +8%", "tyres: %s" % shop._info({"id": "part:tyres"}, d))
+	check(shop._info({"id": "part:armour"}, d) == "DAMAGE TAKEN -13%", "armour: %s" % shop._info({"id": "part:armour"}, d))
+	d.parts.armour = 1
+	check(shop._info({"id": "part:armour"}, d) == "DAMAGE TAKEN -12%", "second armour level: %s" % shop._info({"id": "part:armour"}, d))
+	d.parts.engine = 3
+	check(shop._info({"id": "part:engine"}, d) == "TOP SPEED MAXED", "a maxed part: %s" % shop._info({"id": "part:engine"}, d))
+	check(shop._info({"id": "item:rocket"}, d) == "FIRE FORWARD", "an item row")
+	# The legend names the devices that are actually shopping.
+	var screen: Control = load("res://src/ui/shop.gd").new()
+	var pad := Driver.new()
+	pad.device = "joy:0"
+	var touch := Driver.new()
+	touch.device = "touch"
+	screen.panels.assign([{"driver": pad}])
+	check(screen._footer().begins_with("A / SPACE / ENTER"), "the legend for a pad player: %s" % screen._footer())
+	screen.panels.assign([{"driver": pad}, {"driver": touch}])
+	check(screen._footer().begins_with("TOUCH: TAP A ROW"), "the legend with a touch player: %s" % screen._footer())
+	screen.free()
+	# The gains are the multipliers the car really applies.
+	_human("kb_a")
+	var r := _race("greenfield")
+	var car := r.humans[0]
+	car.driver.parts = {"engine": 2, "turbo": 1, "tyres": 3, "armour": 1}
+	car.setup(car.driver, r.track, r)
+	var c: Dictionary = Cars.get_car(car.driver.model)
+	check(is_equal_approx(car.max_speed, c.speed * 1.12) and is_equal_approx(car.accel, c.accel * 1.11)
+		and is_equal_approx(car.grip, c.grip * 1.24) and is_equal_approx(car.armour, c.armour * 1.15), "a part no longer changes its stat")
+	_drop(r)
+
+
 ## The catch-up never moves a car backwards (a kept car can be behind a dropped one).
 func test_catch_up_never_backwards() -> void:
 	var r := _race("greenfield")

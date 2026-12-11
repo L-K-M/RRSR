@@ -286,13 +286,13 @@ func _draw_screen(size: Vector2) -> void:
 		elif p.msg_t > 0.0:
 			UI.text(self, Vector2(r.position.x, foot_y), p.msg, UI.S, UI.INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 		else:
-			var info := _info(rows[p.sel])
+			var info := _info(rows[p.sel], d)
 			if compact and rows[p.sel].id == "ram":
 				info = "DOUBLE DAMAGE DEALT"
 			elif compact and rows[p.sel].id == "car":
 				info = "ANY GARAGE CAR"
 			UI.text(self, Vector2(r.position.x, foot_y), info, UI.S, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-	centre("A / SPACE / ENTER: BUY   B / Q / BACKSPACE: SELL ONE   START / TAB / P: READY", size.y - 10, UI.DIM)
+	centre(_footer(), size.y - 10, UI.DIM)
 
 
 func _draw_browse(p: Dictionary, r: Rect2) -> void:
@@ -327,6 +327,9 @@ func _draw_browse(p: Dictionary, r: Rect2) -> void:
 		UI.text(self, Vector2(r.position.x, foot_y), p.msg, UI.S, UI.INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 	else:
 		var keys := "%d/%d  A BUY  B BACK" if compact else "%d/%d  A: BUY  B: BACK"
+		if d.device == "touch":
+			# The panel is the control: its sides browse, its middle buys, its top goes back.
+			keys = "%d/%d  TAP < >  MIDDLE BUYS" if compact else "%d/%d   TAP < > TO BROWSE, THE MIDDLE TO BUY, THE TOP TO GO BACK"
 		UI.text(self, Vector2(r.position.x, foot_y), keys % [mini(p.bsel, list.size() - 1) + 1, list.size()], UI.S, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 
 
@@ -343,12 +346,37 @@ func _icon(id: String, d: Driver) -> Texture2D:
 	return null
 
 
-func _info(row: Dictionary) -> String:
+## The legend under the panels: how to buy, for the devices that are actually shopping.
+func _footer() -> String:
+	if panels.any(func(p): return p.driver.device == "touch"):
+		return "TOUCH: TAP A ROW, THEN TAP IT AGAIN TO BUY   TAP READY WHEN DONE"
+	return "A / SPACE / ENTER: BUY   B / Q / BACKSPACE: SELL ONE   START / TAB / P: READY"
+
+
+## What buying the next level of a part changes, as a percentage of what the car has now.
+static func part_gain(part: String, level: int) -> int:
+	var step: float = Catalog.PARTS[part].gain
+	var now := 1.0 + step * level
+	var next := 1.0 + step * (level + 1)
+	# Armour is the one part whose stat is a cost: more armour means less damage taken.
+	if Catalog.PARTS[part].get("cost", false):
+		return roundi((now / next - 1.0) * 100.0)
+	return roundi((next / now - 1.0) * 100.0)
+
+
+## The line under a player's list that says what the highlighted row does.
+static func _info(row: Dictionary, d: Driver) -> String:
 	var id: String = row.id
 	if id.begins_with("item:"):
 		return Catalog.ITEMS[id.substr(5)].info
 	if id.begins_with("part:"):
-		return Catalog.PARTS[id.substr(5)].info
+		var part := id.substr(5)
+		var what: String = Catalog.PARTS[part].info
+		var level: int = d.parts[part]
+		if level >= Catalog.PARTS[part].prices.size():
+			return "%s MAXED" % what
+		var gain := part_gain(part, level)
+		return "%s %s%d%%" % [what, "+" if gain >= 0 else "", gain]
 	if id == "car":
 		return "ANY CAR IN THE GARAGE"
 	match id:

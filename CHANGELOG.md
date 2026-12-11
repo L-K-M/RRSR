@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The shop tells touch players how to buy (tap a row, then tap it again) instead of listing
+  keys and buttons, and says what each part level changes: TOP SPEED +6%, DAMAGE TAKEN -13%.
 - 100 new one-off cars, 208 in all: tanks, monster trucks, a cat bus,
   go-karts, a hot dog car, buses, fire engines and bulldozers, dragsters and
   rocket cars, cars shaped like animals, food and furniture, and original
