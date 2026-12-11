@@ -156,7 +156,7 @@ and the starting grid clear for traffic. The remaining six circuits have marked 
 - Controllers: any number Godot sees (SDL on desktop, Android's own input on Android), hot-plug, a "press to join"
   screen, per-player device. Two keyboard layouts on desktop. On Android phones, on-screen touch controls for one
   player (steer, gas, brake, fire front, fire rear, item, drift), hidden when a controller is in use. Hold RT for gas
-  and LB to drift. RB and a right-stick press both use the item. The keyboard layouts use left or right SHIFT
+  and RB to drift. LB and a right-stick press both use the item. The keyboard layouts use left or right SHIFT
   to drift. The pause screen shows the controller and the active keyboard and touch layouts.
 
 ## Look

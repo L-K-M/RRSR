@@ -4159,7 +4159,7 @@ func test_controller_shoulders_and_weapons() -> void:
 	Input.parse_input_event(gas)
 	Input.parse_input_event(steer)
 	var bindings := {
-		JOY_BUTTON_LEFT_SHOULDER: "drift", JOY_BUTTON_RIGHT_SHOULDER: "item", JOY_BUTTON_RIGHT_STICK: "item",
+		JOY_BUTTON_RIGHT_SHOULDER: "drift", JOY_BUTTON_LEFT_SHOULDER: "item", JOY_BUTTON_RIGHT_STICK: "item",
 		JOY_BUTTON_X: "fire_front", JOY_BUTTON_Y: "fire_rear",
 	}
 	for button in bindings:

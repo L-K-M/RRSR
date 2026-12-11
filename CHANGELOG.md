@@ -9,9 +9,9 @@
   own. Win them in season races; computer drivers race them too.
 - The garage grid scrolls: the arrows keep the highlighted car in view, a tap
   above or below the grid pages it, and the mouse wheel scrolls it.
-- Drifting with a charged boost: hold drift (LB, left or right SHIFT, or the DRIFT
+- Drifting with a charged boost: hold drift (RB, left or right SHIFT, or the DRIFT
   touch button) through a bend, watch the sparks heat up, and let go for a boost.
-- Hold RT for gas while drifting with LB. Use RB or press the right stick for
+- Hold RT for gas while drifting with RB. Use LB or press the right stick for
   items and boost. The pause menu shows the gamepad and active keyboard or touch
   controls.
 - Low-poly race cars show their sides from a camera tilted 32 degrees from

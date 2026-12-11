@@ -19,7 +19,7 @@ Android. See [DESIGN.md](DESIGN.md).
   computer car in every race.
 - **Standing start:** Keep off the gas through the red lights, then accelerate as they turn green for a quicker launch. With touch auto gas, hold BRAKE and release it on green. Holding gas early gives an ordinary start.
 - **Controllers:** left stick or D-pad steers, RT or A accelerates, LT or B brakes/reverses, X fires a
-  rocket, Y drops a mine (or oil), LB drifts, and Start pauses. RB or a right-stick press (R3) uses the item
+  rocket, Y drops a mine (or oil), RB drifts, and Start pauses. LB or a right-stick press (R3) uses the item
   (boost, seeker rocket or oil). Use R3 to activate an item while holding RT.
 - **Keyboard 1:** W/S gas and brake, A/D steer, SPACE fire, C mine, V item, left SHIFT drift, ESC pause.
 - **Keyboard 2:** arrow keys, L fire, K mine, J item, right SHIFT drift, P pause.

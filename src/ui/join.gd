@@ -70,4 +70,4 @@ func _draw_screen(size: Vector2) -> void:
 		centre("START OR A: GO ON" + ("   (TAP HERE)" if DisplayServer.is_touchscreen_available() else ""), size.y - 50, UI.GOLD)
 	centre("WASD: W/S GAS BRAKE, A/D STEER, SPACE FIRE, C MINE, V ITEM, LEFT SHIFT DRIFT", size.y - 34, UI.DIM)
 	centre("ARROWS: UP/DOWN GAS BRAKE, L FIRE, K MINE, J ITEM, RIGHT SHIFT DRIFT", size.y - 22, UI.DIM)
-	centre("PADS: RT/A GAS, LT/B BRAKE, X FIRE, Y MINE, LB DRIFT, RB/R3 ITEM/BOOST", size.y - 10, UI.DIM)
+	centre("PADS: RT/A GAS, LT/B BRAKE, X FIRE, Y MINE, LB/R3 ITEM/BOOST, RB DRIFT", size.y - 10, UI.DIM)
