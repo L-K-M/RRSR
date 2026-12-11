@@ -55,6 +55,7 @@ var race: Node            ## Race (untyped to avoid a cycle)
 var track: Track
 var controls := Controls.new()
 var _prev := Controls.new()
+var _hold_inputs := false  ## set by hold_inputs(): the next step takes what is held as old
 
 # Tuned values for this car (model + parts)
 var max_speed := 300.0
@@ -260,6 +261,9 @@ func step(dt: float) -> void:
 	if knocked_out:
 		_prev.copy_from(controls)
 		return
+	if _hold_inputs:
+		_hold_inputs = false
+		_prev.copy_from(controls)
 	_count_down(dt)
 	if wreck_timer > 0.0:
 		wreck_timer -= dt
@@ -785,6 +789,12 @@ func _track_progress() -> void:
 		if ramp and speed() > 110.0:
 			launch(speed())
 	_on_pad = on_pad
+
+
+## The next step takes every control already held as old: it fires nothing until it is let go and pressed again.
+## The race calls this on resuming, since the key that chose RESUME often fires too (SPACE, L, or K for a mine).
+func hold_inputs() -> void:
+	_hold_inputs = true
 
 
 func _handle_weapons() -> void:
