@@ -51,6 +51,13 @@ func _ready() -> void:
 	add_child(_draw_node)
 
 
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_APPLICATION_FOCUS_OUT or race == null or _paused:
+		return
+	if race.state != "done" and not Game.autopilot:
+		_pause("")
+
+
 func message(s: String, c: Color) -> void:
 	_messages.append({"text": s, "color": c, "t": 2.5})
 	if _messages.size() > 4:

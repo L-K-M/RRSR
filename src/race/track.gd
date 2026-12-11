@@ -29,6 +29,7 @@ const WALL_GRID_CELL := 64.0    ## cell size of the grid that finds the wall seg
 const WALL_WIDTH := 8.0         ## the drawn wall line
 const GAP_WATER := 6.0          ## how far past the verge the water of a gap is drawn
 const FEATURE_GUARD := 70.0     ## walls hug the verge this far around gaps, gates and level crossings
+const TRAIN_HIT := 300.0        ## how hard a train hits, on the scale Car.bumped uses for wall hits
 const SIDE_SECTION_GROW := 0.25  ## a one-sided section grows to full cover over this share of its length
 ## Scenery. Shapes and heights (a share of the prop's size) for props that stand up; the rest lie flat (flowers,
 ## a fumarole, a boat on the water).
@@ -2239,6 +2240,7 @@ func _tick_trains() -> void:
 				train_hits += 1
 				car.velocity += tr.dir * 240.0
 				car.take_damage(60.0, null)
+				car.bumped.emit(car, TRAIN_HIT)   # the sound, rumble and camera jolt of a hard hit
 
 
 func _build_features() -> void:
