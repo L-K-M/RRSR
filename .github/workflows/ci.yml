@@ -39,9 +39,8 @@ jobs:
         run: tools/check.sh
 
       - name: Unit tests
-        # The suite takes about five minutes on a hosted runner and grows with every case. #83 shards it;
-        # until that lands, a 300 s budget kills a passing run a few tests before the end.
-        run: timeout 600 godot --headless res://tests/unit.tscn
+        # One shard per CPU, all at once, under a 600 s ceiling; the suite outgrew a serial 300 s run.
+        run: timeout 600 tests/unit.sh
 
       - name: Headless race simulation
         run: timeout 600 godot --headless --fixed-fps 60 res://tests/sim.tscn

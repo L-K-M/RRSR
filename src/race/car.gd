@@ -47,12 +47,16 @@ const DUST_MIN_SPEED := 45.0
 const DUST_INTERVAL_SLOW := 0.16
 const DUST_INTERVAL_FAST := 0.06
 const IMPACT_FX_SPEED := 110.0
+const FINISHED_ALPHA := 0.6        ## how solid a car on its cool-down lap is drawn: out of the race
+const WRONG_WAY_SPEED := 25.0   ## rolling against the road faster than this counts as going the wrong way
+const WRONG_WAY_TIME := 1.0     ## ...once it has gone on this long: a spin or a reverse out of a wall does not
 
 var driver: Driver
 var race: Node            ## Race (untyped to avoid a cycle)
 var track: Track
 var controls := Controls.new()
 var _prev := Controls.new()
+var _hold_inputs := false  ## set by hold_inputs(): the next step takes what is held as old
 
 # Tuned values for this car (model + parts)
 var max_speed := 300.0
@@ -78,12 +82,23 @@ var last_lap := 0.0       ## seconds of the last fully driven lap (0 before the 
 var best_lap := 0.0
 var launch_start := false       ## earned the standing-start bonus
 var _launch_ready := false
-var finished := false
+## Past the line for the last time: the race drives the car round a cool-down lap (Race.step), and it touches
+## only the walls, so it is no obstacle to the cars still racing and nothing hits it.
+var finished := false:
+	set(value):
+		finished = value
+		_set_layers()
+		if _model != null:
+			_model.modulate.a = FINISHED_ALPHA if value else 1.0
 var finish_time := 0.0
+var prev_distance := 0.0   ## race_distance at the start of the current step (Race sets it; see Race._crossing_time)
+var has_prev := false     ## prev_distance belongs to the step being counted
+var moved_by_teleport := false   ## put somewhere else during the current step: that is not a distance driven
 var place := 0
 var alternate_route: AlternateRoute
 var airborne := 0.0
 var _over_crest := false
+var _ramp_touchdown := false   ## a ramp flight ended this tick; land after _move() has advanced the car
 var _altitude := 0.0              ## absolute height in crest flight
 var _vertical_speed := 0.0
 var level := 0            ## 0 on the ground, 1 on a bridge (Track.level_at)
@@ -108,6 +123,7 @@ var knocked_out := false:
 		knocked_out = value
 		visible = not value
 		_set_layers()
+var wrong_way_time := 0.0  ## seconds spent rolling against the road; for the HUD only, it never feeds back into the race
 var drift_dir := 0        ## -1 drifting left, 1 drifting right, 0 not drifting
 var drift_charge := 0.0   ## seconds of charge in this drift
 var drift_boost := 0.0    ## seconds of drift boost left
@@ -176,20 +192,23 @@ func place_at(pos: Vector2, h: float, o := NAN) -> void:
 	_drift_used = false
 	_drift_released_in_air = false
 	_on_pad = false   # a car put onto a pad arrives on it, like one that drives onto it
+	wrong_way_time = 0.0
+	moved_by_teleport = true
 	level = track.level_at(offset)
 	_set_layers()
 	_update_pose()
 
 
-## Collision layers for the car's state and level: wrecked cars touch nothing, cars in the air only walls
-## (cars on the ground pass under them), others walls and cars of their own level.
+## Collision layers for the car's state and level: wrecked cars touch nothing, cars in the air or on their
+## cool-down lap only walls (cars on the ground pass under or through them), others walls and cars of their
+## own level.
 func _set_layers() -> void:
 	var wall := BRIDGE_WALL_LAYER if level > 0 else WALL_LAYER
 	var cars := BRIDGE_CAR_LAYER if level > 0 else CAR_LAYER
 	if wreck_timer > 0.0 or knocked_out:
 		collision_layer = 0
 		collision_mask = 0
-	elif airborne > 0.0:
+	elif airborne > 0.0 or finished:
 		collision_layer = 0
 		collision_mask = 1 << (wall - 1)
 	else:
@@ -224,6 +243,11 @@ func active() -> bool:
 	return wreck_timer <= 0.0 and not knocked_out
 
 
+## True while the car has been rolling against the direction of its road for more than a second.
+func wrong_way() -> bool:
+	return wrong_way_time > WRONG_WAY_TIME
+
+
 ## Whether `now` is a new personal best lap given the previous best `prev` (0: none yet).
 static func is_new_best(prev: float, now: float) -> bool:
 	return now > 0.0 and (prev <= 0.0 or now < prev - 0.0001)
@@ -246,6 +270,9 @@ func step(dt: float) -> void:
 	if knocked_out:
 		_prev.copy_from(controls)
 		return
+	if _hold_inputs:
+		_hold_inputs = false
+		_prev.copy_from(controls)
 	_count_down(dt)
 	if wreck_timer > 0.0:
 		wreck_timer -= dt
@@ -255,10 +282,6 @@ func step(dt: float) -> void:
 		# down must not read as a fresh press on the first step after the respawn.
 		_prev.copy_from(controls)
 		return
-	if finished:
-		controls.clear()
-		controls.brake = 0.4
-		_prev.copy_from(controls)
 	_handle_weapons()
 	_drive(dt)
 	_move(dt)
@@ -294,7 +317,10 @@ func _drive(dt: float) -> void:
 		else:
 			airborne -= dt
 			if airborne <= 0.0:
-				_land()
+				# Touch down in _track_progress(), after this tick's movement, so a jump that
+				# reaches the far bank this tick is not splashed against the water behind it.
+				airborne = 0.0
+				_ramp_touchdown = true
 		return
 	var vf := speed()
 	_update_drift(dt, vf)
@@ -498,15 +524,18 @@ func _hit_car(o: Car, n: Vector2) -> void:
 	if rel >= 0.0:
 		return
 	# Impulse shared by mass: the heavier car is pushed less (equal masses: half each, as before).
+	var impact := -rel
+	# Decide who drove into whom before the impulse: unequal masses shift both velocities enough to
+	# flip the comparison and credit the rammed car with the ram.
+	var attacker := velocity.dot(-n) > o.velocity.dot(n)
 	var j := -1.4 * rel / (1.0 / mass + 1.0 / o.mass)
 	velocity += j / mass * n
 	o.velocity -= j / o.mass * n
-	var impact := -rel
 	if impact > 60.0:
 		var base := (impact - 60.0) * 0.06
 		# The car that drove into the other one hurts it more (ram plates double that).
-		var mine := base * (0.6 if velocity.dot(-n) > o.velocity.dot(n) else 1.0)
-		var theirs := base * (1.0 if velocity.dot(-n) > o.velocity.dot(n) else 0.6)
+		var mine := base * (0.6 if attacker else 1.0)
+		var theirs := base * (1.0 if attacker else 0.6)
 		# The lighter car suffers more.
 		mine *= sqrt(o.mass / mass)
 		theirs *= sqrt(mass / o.mass)
@@ -537,6 +566,7 @@ func _wreck() -> void:
 	wrecks += 1
 	end_drift(false)
 	wreck_timer = WRECK_TIME
+	wrong_way_time = 0.0
 	_reset_flight()
 	boost_timer = 0.0
 	drift_boost = 0.0
@@ -560,7 +590,7 @@ func _respawn() -> void:
 	last_hit_at = -INF
 	_set_layers()
 	if _model != null:
-		_model.modulate = Color.WHITE
+		_model.modulate = Color(1.0, 1.0, 1.0, FINISHED_ALPHA if finished else 1.0)
 
 
 ## Put an off-screen laggard back on the road just behind `target` (a car the camera keeps). Returns false,
@@ -602,6 +632,12 @@ func credited_distance() -> float:
 	return race_distance - _line_up_shift
 
 
+## The race distance at which the car has covered `laps` whole laps. Without a line-up this is a multiple of
+## the lap length; after one it is as far past it as the line-up moved the car.
+func lap_line(laps: int) -> float:
+	return laps * track.length + _line_up_shift
+
+
 ## The first painted finish line at or after the credited distance needed to finish.
 func finish_distance(laps: int) -> float:
 	return (laps + ceilf(snappedf(_line_up_shift, 0.001) / track.length)) * track.length
@@ -619,6 +655,7 @@ func _reset_flight() -> void:
 	airborne = 0.0
 	air_total = 0.0
 	_over_crest = false
+	_ramp_touchdown = false
 	_altitude = 0.0
 	_vertical_speed = 0.0
 
@@ -699,11 +736,18 @@ func _fall_to_lower_road(jump: Dictionary) -> bool:
 
 func _splash() -> void:
 	surface = "gap"
+	if finished:
+		# Out of the race, so no wreck to sit out: straight back on the road past the water, as after a wreck.
+		var back := track.safe_respawn(fposmod(offset - 70.0, track.length))
+		place_at(track.point_at(back), track.heading_at(back), back)
+		return
 	take_damage(200.0, null)
 
 
 func _track_progress() -> void:
 	var crest_touchdown := _over_crest and _altitude <= track.road_relief.height_at(global_position)
+	var ramp_touchdown := _ramp_touchdown
+	_ramp_touchdown = false
 	var o := track.offset_near(global_position, offset)
 	if alternate_route != null:
 		if not alternate_route.contains(global_position, AlternateRoute.SHOULDER + 8.0):
@@ -733,7 +777,7 @@ func _track_progress() -> void:
 	if lv != level:
 		level = lv
 		_set_layers()
-	if crest_touchdown and not _land():
+	if (crest_touchdown or ramp_touchdown) and not _land():
 		return
 	var on_pad := false
 	if airborne <= 0.0:
@@ -745,7 +789,7 @@ func _track_progress() -> void:
 			_on_pad = false
 			_splash()
 			return
-		on_pad = track.pad_at(global_position, level)
+		on_pad = not finished and track.pad_at(global_position, level)   # a finished car takes no boosts
 		if on_pad:
 			if not _on_pad:
 				track.pad_hits += 1
@@ -755,6 +799,12 @@ func _track_progress() -> void:
 		if ramp and speed() > 110.0:
 			launch(speed())
 	_on_pad = on_pad
+
+
+## The next step takes every control already held as old: it fires nothing until it is let go and pressed again.
+## The race calls this on resuming, since the key that chose RESUME often fires too (SPACE, L, or K for a mine).
+func hold_inputs() -> void:
+	_hold_inputs = true
 
 
 func _handle_weapons() -> void:
@@ -851,6 +901,12 @@ func _update_pose() -> void:
 
 func _update_visuals(dt: float) -> void:
 	_update_pose()
+	# On a shortcut the road is the branch's own straight line.
+	var road := track.tangent_at(offset) if alternate_route == null else alternate_route.direction
+	if airborne <= 0.0 and velocity.dot(road) < -WRONG_WAY_SPEED:
+		wrong_way_time += dt
+	else:
+		wrong_way_time = 0.0
 	race.tyre_marks(self)
 	if airborne <= 0.0 and ParticleFx.loose(surface) and velocity.length() > DUST_MIN_SPEED:
 		dust_timer -= dt

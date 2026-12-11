@@ -16,6 +16,7 @@ var _pause_device := ""
 var _best_seen := {}   ## car instance id -> the best lap already seen, for the new-best flash
 var _best_flash := {}  ## car instance id -> seconds the best-lap flash still shows
 var _finish_banner := ""
+var _finish_detail := ""
 var _finish_time := 0.0
 var _final_lap_time := 0.0
 var _minimap: Minimap
@@ -51,14 +52,26 @@ func _ready() -> void:
 	add_child(_draw_node)
 
 
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_APPLICATION_FOCUS_OUT or race == null or _paused:
+		return
+	if race.state != "done" and not Game.autopilot:
+		_pause("")
+
+
 func message(s: String, c: Color) -> void:
 	_messages.append({"text": s, "color": c, "t": 2.5})
 	if _messages.size() > 4:
 		_messages.pop_front()
 
 
-func player_finished(car: Car) -> void:
+## `gap` is the time to the car that crossed just before this one (INF when it is the first finisher).
+func player_finished(car: Car, gap := INF) -> void:
 	_finish_banner = "%s FINISHED" % car.driver.label()
+	_finish_detail = ""
+	if absf(gap) < Race.PHOTO_FINISH:
+		_finish_banner = "PHOTO FINISH"
+		_finish_detail = "%s BY %.3f" % [car.driver.label(), absf(gap)]
 	_finish_time = 1.5
 
 
@@ -140,7 +153,11 @@ func _track_best_laps() -> void:
 			continue
 		if prev > 0.0:
 			_best_flash[id] = 2.0
-			message("%s BEST LAP %s" % [car.driver.label(), UI.time(car.best_lap)], car.driver.color)
+			var held := Records.best(race.track.id)
+			if held <= 0.0 or car.best_lap < held:
+				message("%s LAP RECORD %s" % [car.driver.label(), UI.time(car.best_lap)], UI.GOLD)
+			else:
+				message("%s BEST LAP %s" % [car.driver.label(), UI.time(car.best_lap)], car.driver.color)
 		_best_seen[id] = car.best_lap
 
 
@@ -248,6 +265,10 @@ func _lost_controller() -> String:
 func _resume() -> void:
 	_paused = false
 	get_tree().paused = false
+	# Nothing fires in the countdown, and a key held at the green light fires as it always has.
+	if race.racing():
+		for car in race.humans:
+			car.hold_inputs()
 
 
 func toggle_pause_from_touch() -> void:
@@ -275,6 +296,10 @@ func _on_draw() -> void:
 			var w := _chip_width(tag)
 			var at := Vector2(clampf(p.x - w * 0.5, 2.0, size.x - w - 2.0), clampf(p.y - height * race.camera.zoom.y - 16.0, 2.0, size.y - 14.0))
 			_owner_chip(ci, at, tag, car.driver.color)
+			if car.wrong_way() and int(race.clock * 4.0) % 2 == 0:
+				# Above the tag, or below it where the tag sits at the top edge of the screen.
+				var below := at.y < 16.0
+				_owner_chip(ci, Vector2(at.x + w * 0.5 - _chip_width("WRONG WAY") * 0.5, at.y + (14.0 if below else -14.0)), "WRONG WAY", UI.BAD, UI.BAD)
 		else:
 			var dir := (p - size / 2.0).normalized()
 			var edge := _edge_point(p, size)
@@ -322,6 +347,8 @@ func _on_draw() -> void:
 		_race_call(ci, size, _round_call, _round_ink, false)
 	elif _finish_time > 0.0:
 		_race_call(ci, size, _finish_banner, UI.INK, true)
+		if not _finish_detail.is_empty():
+			UI.text(ci, Vector2(0, size.y * 0.5 - 16.0), _finish_detail, UI.S, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	elif _final_lap_time > 0.0:
 		_race_call(ci, size, "FINAL LAP", UI.GOLD, true)
 	elif race.clock < 1.0 or _go_time > 0.0:
@@ -474,6 +501,8 @@ func _panel(ci: Control, at: Vector2, car: Car) -> void:
 		UI.text(ci, at + Vector2(7, 43), "LAST %s" % UI.time(car.last_lap), UI.S, UI.DIM)
 		if car.wreck_timer > 0.0:
 			UI.text(ci, at + Vector2(55, 30), "WRECKED %ds" % ceili(car.wreck_timer), UI.S, UI.BAD, HORIZONTAL_ALIGNMENT_RIGHT, 81)
+		elif car.wrong_way() and not car.finished:
+			UI.text(ci, at + Vector2(55, 30), "WRONG WAY", UI.S, UI.BAD, HORIZONTAL_ALIGNMENT_RIGHT, 81)
 		else:
 			UI.text(ci, at + Vector2(55, 30), "BEST %s" % UI.time(car.best_lap), UI.S, UI.GOLD if flash > 0.0 else UI.DIM, HORIZONTAL_ALIGNMENT_RIGHT, 81)
 	var a: Dictionary = d.ammo
