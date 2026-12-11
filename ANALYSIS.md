@@ -46,7 +46,7 @@ The table compares the original renderer at `9594d5d` with batching the solid fa
 | Pretzel Flyover | 8 | 13.33 → 5.59 | 19.75 → 8.19 | 597 → 0 |
 | Enchanted Wood | 8 | 13.47 → 6.41 | 17.87 → 10.57 | 444 → 2 |
 
-The slowest 60-frame block on Pretzel averaged 18.37 ms before and 6.56 ms after. Individual outliers remain, and other workloads were running on this Mac. These measurements cover engine frame delivery on this machine. Actual display presentation and handheld frame times remain unmeasured.
+The slowest 60-frame block on Pretzel averaged 18.37 ms before and 6.56 ms after. Individual outliers remain, and other workloads were running on this Mac. On a physical Steam Deck, release builds replayed the same 55 seconds of Pretzel Flyover in a private gamescope session with a 1280×720 headless output on the AMD GPU. Median frame time fell from 12.63 to 8.32 ms, p99 from 16.20 to 12.09 ms, and frames over 16.67 ms from 28 to 8. The worst individual frame stayed near 28 ms. Both platforms measured engine frame delivery. Display presentation remains unmeasured.
 
 Run `godot --fixed-fps 60 res://tests/car_draw_calls.tscn` to check the submission cost independently of machine speed. In a separate 640×360 capture, all 108 cars at varied headings, grades and lifts rendered pixel-identically before and after batching.
 
