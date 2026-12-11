@@ -1076,9 +1076,15 @@ func tick(dt: float) -> void:
 ## measured along each column's own lane: on the inside of a bend the lane is shorter than the centre line,
 ## and spacing by the centre line put long cars on top of each other there.
 func grid_offset(i: int) -> float:
-	var want := 28.0 + (i / 2) * GRID_ROW_SPACING + (i % 2) * 14.0
+	return lineup_offset(0.0, i, 28.0)
+
+
+## A line-up like the starting grid, its front car `lead` px behind offset `front`: the offset of slot `i`, not
+## wrapped to the lap. lineup_slot gives the slot's position.
+func lineup_offset(front: float, i: int, lead := 0.0) -> float:
+	var want := lead + (i / 2) * GRID_ROW_SPACING + (i % 2) * 14.0
 	var side := _grid_side(i)
-	var o := 0.0
+	var o := front
 	var walked := 0.0
 	var prev := _grid_lane(o, side)
 	while walked < want:
@@ -1091,6 +1097,10 @@ func grid_offset(i: int) -> float:
 
 func grid_slot(i: int) -> Vector2:
 	return _grid_lane(grid_offset(i), _grid_side(i))
+
+
+func lineup_slot(front: float, i: int) -> Vector2:
+	return _grid_lane(lineup_offset(front, i), _grid_side(i))
 
 
 static func _grid_side(i: int) -> float:

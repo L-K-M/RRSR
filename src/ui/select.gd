@@ -1,11 +1,12 @@
 extends Screen
 ## Cup selection, or paged circuit and rules selection for a quick race.
 
-const RULE_NAMES := ["CLASSIC", "STOCK", "MAYHEM"]
+const RULE_NAMES := ["CLASSIC", "STOCK", "MAYHEM", "KNOCKOUT"]
 const RULE_DESCRIPTIONS := [
 	"STANDARD COMBAT AND SUPPLIES",
 	"NO WEAPONS. TURBO SUPPLIES.",
 	"MORE AMMO, RAM PLATES, FASTER REFILLS",
+	"PLAYERS ONLY. LAST CAR ON THE SCREEN WINS EACH ROUND.",
 ]
 
 var sel := 0
@@ -55,6 +56,9 @@ func _input_screen() -> void:
 		Game.goto("ui/join")
 	elif r[1] == "accept":
 		if Game.quick:
+			if not _rules_playable():
+				Sfx.play("error", -4.0)
+				return
 			Game.start_quick(_tracks[sel], Game.quick_rules)
 		else:
 			Game.start_season(sel)
@@ -93,8 +97,16 @@ func _draw_screen(size: Vector2) -> void:
 		var names := (s.tracks as Array).map(func(id): return _track_names[id])
 		centre(" > ".join(names.slice(0, 2)), 228, UI.INK)
 		centre(" > ".join(names.slice(2, 4)), 242, UI.INK)
+	if not _rules_playable():
+		centre("KNOCKOUT NEEDS %d OR MORE PLAYERS" % Game.KNOCKOUT_MIN_PLAYERS, size.y - 24, UI.BAD)
+		return
 	var laps: int = int(Game.settings.laps)
-	centre("%d PLAYER%s  -  %d CARS  -  %d LAP%s" % [Game.humans.size(), "" if Game.humans.size() == 1 else "S", maxi(int(Game.settings.cars), Game.humans.size() + 1), laps, "" if laps == 1 else "S"], size.y - 24, UI.DIM)
+	centre("%d PLAYER%s  -  %d CARS  -  %d LAP%s" % [Game.humans.size(), "" if Game.humans.size() == 1 else "S", Game.field_size(), laps, "" if laps == 1 else "S"], size.y - 24, UI.DIM)
+
+
+## Knockout is a contest between players; the other rule sets work for anyone.
+func _rules_playable() -> bool:
+	return not Game.quick or Game.quick_rules != Game.QuickRules.KNOCKOUT or Game.humans.size() >= Game.KNOCKOUT_MIN_PLAYERS
 
 
 ## The rules row has its own hit area so circuit and page tap indexes stay unchanged.
