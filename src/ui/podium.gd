@@ -42,7 +42,7 @@ func _draw_screen(size: Vector2) -> void:
 		var y := 284.0
 		for h in Game.humans:
 			var place := st.find(h) + 1
-			centre("%s (%s): %s WITH %d POINTS, %s IN THE BANK" % [h.name, h.label(), UI.ordinal(place), h.points, UI.money(h.money)], y, UI.INK)
+			centre("%s: %s WITH %d POINTS, %s IN THE BANK" % [h.name, UI.ordinal(place), h.points, UI.money(h.money)], y, UI.INK)
 			y += 13
 	else:
 		for i in Game.humans.size():
