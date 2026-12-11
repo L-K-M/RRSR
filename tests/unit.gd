@@ -751,6 +751,53 @@ func test_last_lap_time_is_recorded() -> void:
 	_drop(r)
 
 
+## Level cup points go to a count-back (most wins, then most podiums, then the latest race), not to the order
+## the drivers happen to sit in. A human used to beat every computer driver on a tie.
+func test_cup_ties_are_settled_by_countback() -> void:
+	var human := _human("kb_a")
+	Game.start_season(0)
+	# The computer drivers in field order: that is the last resort of the count-back.
+	var others: Array[Driver] = Game.field.filter(func(d): return not d.human)
+	check(others.size() >= 5, "the test needs five computer drivers")
+	var rival := others[0]
+	var second := others[1]
+	var third := others[2]
+	Game.finish_race([human, others[3], rival, others[4], second, third])
+	check(human.wins == 1 and human.podiums == 1, "a win is not counted")
+	check(rival.wins == 0 and rival.podiums == 1 and second.podiums == 0, "a podium is not counted")
+	# Everyone level on points, with the computer drivers ahead of the human in the latest race.
+	for d in Game.field:
+		d.points = 10
+		d.wins = 0
+		d.podiums = 0
+		d.last_pos = 8
+	human.last_pos = 6
+	rival.last_pos = 5
+	second.last_pos = 4
+	third.last_pos = 3
+	var table := Game.standings()
+	check(table[0] == third, "level drivers did not go to the better finish in the latest race")
+	human.wins = 1
+	table = Game.standings()
+	check(table[0] == human and table[1] == third, "the driver with a win did not take the tie")
+	# Level wins: podiums decide, and then the better finish in the latest race.
+	second.wins = 1
+	third.wins = 1
+	second.podiums = 1
+	third.podiums = 1
+	rival.wins = 1
+	second.last_pos = 2
+	table = Game.standings()
+	check(table[0] == second and table[1] == third and table[2] == rival, "level wins did not go to podiums and then the latest race")
+	# Nothing left to tell two drivers apart: the field's order decides, the same way every time.
+	second.last_pos = 3
+	check(Game.standings() == Game.standings() and Game.standings()[0] == second and Game.standings()[1] == third,
+		"an exact tie is not settled by the field's order")
+	# A new cup starts the count again.
+	Game.start_season(0)
+	check(Game.field.all(func(d): return d.wins == 0 and d.podiums == 0 and d.points == 0), "a new cup kept the old count")
+
+
 ## The catch-up never moves a car backwards (a kept car can be behind a dropped one).
 func test_catch_up_never_backwards() -> void:
 	var r := _race("greenfield")

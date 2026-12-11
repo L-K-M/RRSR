@@ -121,6 +121,8 @@ func _make_field() -> void:
 	for h in humans:
 		h.money = Catalog.START_MONEY
 		h.points = 0
+		h.wins = 0
+		h.podiums = 0
 		h.licence = 3
 		h.licence_bought = false
 		h.out = false
@@ -233,6 +235,8 @@ func finish_race(order: Array[Driver]) -> void:
 			d.last_bonus += int(Catalog.MOST_HITS_BONUS * mult)
 		d.money += d.last_prize + d.last_bonus
 		d.points += Catalog.POINTS[mini(i, Catalog.POINTS.size() - 1)]
+		d.wins += 1 if i == 0 else 0
+		d.podiums += 1 if i < 3 else 0
 		if not d.human:
 			# Computer drivers repair and restock for free.
 			d.damage = 0.0
@@ -325,9 +329,24 @@ func can_buy_licence(d: Driver) -> bool:
 	return d.out and not d.licence_bought and d.money >= Catalog.LICENCE_PRICE
 
 
+## The cup order. Level points go to a count-back: most wins, then most podiums, then the better finish in the
+## latest race. Anything still level keeps the field's order (the players, by seat, then the computer drivers),
+## so the same season always gives the same standings.
 func standings() -> Array[Driver]:
 	var s: Array[Driver] = field.duplicate()
-	s.sort_custom(func(a, b): return a.points > b.points)
+	var seat := {}
+	for i in s.size():
+		seat[s[i]] = i
+	s.sort_custom(func(a, b):
+		if a.points != b.points:
+			return a.points > b.points
+		if a.wins != b.wins:
+			return a.wins > b.wins
+		if a.podiums != b.podiums:
+			return a.podiums > b.podiums
+		if a.last_pos != b.last_pos:
+			return a.last_pos < b.last_pos
+		return seat[a] < seat[b])
 	return s
 
 

@@ -13,6 +13,8 @@ var lane := 0.0             ## computer drivers: preferred racing-line offset
 
 var money := Catalog.START_MONEY
 var points := 0
+var wins := 0              ## races won this season (the first count-back for level points)
+var podiums := 0           ## top-three finishes this season (the second count-back)
 var licence := 3
 var out := false
 var licence_bought := false ## a new licence can be bought once per season

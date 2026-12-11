@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Cup ties are settled by a count-back: most wins, then most podiums, then the better finish
+  in the latest race. Before, level points kept the field's order, which put every player
+  ahead of every computer driver. The standings screen says when a tie was broken.
 - Drifting with a charged boost: hold drift (LB, left or right SHIFT, or the DRIFT
   touch button) through a bend, watch the sparks heat up, and let go for a boost.
 - Hold RT for gas while drifting with LB. Use RB or press the right stick for

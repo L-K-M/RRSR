@@ -29,7 +29,8 @@ Android. See [DESIGN.md](DESIGN.md).
   accelerates by itself (OPTIONS > TOUCH AUTO GAS). Android's Back gesture pauses.
 - **Pause:** a labeled controller diagram and the active keyboard or touch controls appear alongside the pause menu.
 - **Cups:** Horizon, Mythic, Wild Scale and Hyperspace each contain four different races. Every player races all
-  four rounds; the most points wins. Quick Race lets you select any circuit.
+  four rounds; the most points wins. Level points go to a count-back: most wins, then most podiums, then the
+  better finish in the latest race. Quick Race lets you select any circuit.
 - **Tracks:** widths change around each lap. Loose dirt and sand encourage drifting; wind and low gravity change
   the handling on some circuits. Supply beacons grant a surprise item when collected.
 - **Cars:** 108 original cars in five classes (D to S), each with its own speed, acceleration, handling, armour,
