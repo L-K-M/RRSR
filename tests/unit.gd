@@ -84,6 +84,15 @@ func _check_errors() -> void:
 	_expected.clear()
 
 
+func test_lobby_leave_hint_matches_each_device() -> void:
+	var lobby: Control = preload("res://src/ui/join.gd").new()
+	check(lobby.call("_leave_hint", "kb_a") == "Q: LEAVE", "WASD seat did not show Q")
+	check(lobby.call("_leave_hint", "kb_b") == "BACKSPACE: LEAVE", "arrows seat did not show Backspace")
+	check(lobby.call("_leave_hint", "joy:0") == "B: LEAVE", "pad seat did not show B")
+	check(lobby.call("_leave_hint", "touch") == "BACK: LEAVE", "touch seat did not show Android Back")
+	lobby.free()
+
+
 const TEST_GARAGE := "user://test_garage.cfg"
 
 
