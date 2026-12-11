@@ -553,7 +553,7 @@ func _respawn() -> void:
 	last_hit_at = -INF
 	_set_layers()
 	if _model != null:
-		_model.modulate = Color.WHITE
+		_model.modulate = Color(1.0, 1.0, 1.0, FINISHED_ALPHA if finished else 1.0)
 
 
 ## Put an off-screen laggard back on the road just behind `target` (a car the camera keeps). Returns false,

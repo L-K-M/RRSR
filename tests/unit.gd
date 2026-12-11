@@ -586,9 +586,18 @@ func _drop(r: Race) -> void:
 	r.queue_free()
 
 
+## Races dropped by earlier tests stay until the end of the frame, after every test has run, and their walls share
+## the physics space with a new headless race. A test that drives a race for a while frees them first.
+func _free_dropped_races() -> void:
+	for n in get_children():
+		if n is Race:
+			n.free()
+
+
 ## A car past the line for the last time drives on round a cool-down lap at a gentle pace, clear of the cars
 ## still racing. It used to brake to a stop on the racing line just past the finish, then reverse off the track.
 func test_finished_cars_drive_a_cool_down_lap() -> void:
+	_free_dropped_races()
 	Game.start_quick("greenfield")
 	var r := Race.new()
 	r.headless = true
@@ -651,6 +660,37 @@ func test_weapons_ignore_finished_cars() -> void:
 	check(done.velocity == velocity and done.damage == damage and done.spin_timer == 0.0,
 		"a blast moved or hurt a finished car")
 	_drop(r)
+
+
+## A car on its cool-down lap is no traffic: the crossing lamps stay dark and drivers on the other road do not
+## stop for it. The camera keeps finished players while others race; a laggard is never put behind one, past
+## the line. A car that finishes while wrecked comes back as translucent as the other finished cars.
+func test_finished_cars_are_out_of_the_traffic() -> void:
+	var r := _race("pretzel_flyover")
+	var t := r.track
+	var c: Dictionary = t.crossings[0]
+	for car in r.cars:
+		car.place_at(t.point_at(c.a - 1500.0), t.heading_at(c.a - 1500.0), c.a - 1500.0)
+	var done: Car = r.cars[1]
+	done.place_at(t.point_at(c.b - 120.0), t.heading_at(c.b - 120.0), c.b - 120.0)
+	done.finished = true
+	t._tick_crossings()
+	check(not c.busy_b, "a finished car approaching a crossing made it busy")
+	var laggard: Car = r.cars[2]
+	laggard.race_distance = 1000.0
+	done.race_distance = 3.0 * t.length
+	check(Race.catch_up_target(laggard, [done]) == null, "a laggard was put behind a finished car")
+	_drop(r)
+	Game.start_quick("greenfield")
+	var shown := Race.new()   # drawn: headless cars have no model
+	add_child(shown)
+	var wrecked: Car = shown.cars[1]
+	wrecked.take_damage(200.0, null)
+	wrecked.finished = true
+	wrecked.step(Car.WRECK_TIME)
+	check(wrecked.active() and is_equal_approx(wrecked._model.modulate.a, Car.FINISHED_ALPHA),
+		"a car that finished wrecked came back drawn as racing")
+	shown.free()
 
 
 ## A finished car that misses a jump is put straight back on the road past the water: it cannot wreck, and used

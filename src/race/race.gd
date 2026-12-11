@@ -320,11 +320,12 @@ func _camera(dt: float) -> void:
 
 
 ## The car a laggard is put behind: the last kept car that is far enough ahead of it, so the move never takes
-## it backwards (the leading group can include a car behind a dropped one).
+## it backwards (the leading group can include a car behind a dropped one). Never a finished car: the camera
+## keeps finished players while others race, and a place behind one on its cool-down lap is past the line.
 static func catch_up_target(car: Car, kept: Array) -> Car:
 	var best: Car = null
 	for c in kept:
-		if c != car and c.race_distance - CATCH_UP_GAP > car.race_distance:
+		if c != car and not c.finished and c.race_distance - CATCH_UP_GAP > car.race_distance:
 			if best == null or c.race_distance < best.race_distance:
 				best = c
 	return best
