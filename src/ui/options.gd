@@ -1,6 +1,5 @@
 extends Screen
-## Options: laps, field size, how good the computer drivers are, sound volumes, rumble, touch auto-gas,
-## fullscreen. Saved to user://settings.cfg.
+## Options: laps, field size, sound volumes, rumble, touch auto-gas, fullscreen. Saved to user://settings.cfg.
 
 var sel := 0
 
