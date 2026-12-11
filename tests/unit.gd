@@ -4664,3 +4664,24 @@ func test_minimap_fits_every_circuit() -> void:
 				outside += 1
 		check(outside == 0, "%s: %d of %d centre samples projected outside the map" % [id, outside, t.centre.size()])
 		t.free()
+
+
+func test_strip_rim_textures_map_along_the_bank() -> void:
+	for id in ["frostbite", "giant_garden", "cloud_causeway", "inferno_caldera", "clockwork", "storm_spire"]:
+		var t := Track.new()
+		t.build(Track.load_file(id))
+		var rim_tex := Art.tex(t.environment.rim)
+		check(CourseEnvironment.is_strip_texture(rim_tex), "%s: expected strip rim texture" % id)
+		var found := 0
+		for child in t.get_children():
+			var mi := child as MeshInstance2D
+			if mi == null or mi.texture != rim_tex or mi.mesh == null:
+				continue
+			found += 1
+			var arrays := mi.mesh.surface_get_arrays(0)
+			var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+			check(not uvs.is_empty(), "%s: strip rim mesh has no UVs" % id)
+			for uv in uvs:
+				check(uv.y >= 0.0 and uv.y <= 1.0, "%s: strip rim UV.y %.2f tiled vertically" % [id, uv.y])
+		check(found > 0, "%s: no strip rim mesh built" % id)
+		t.free()
