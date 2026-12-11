@@ -3506,6 +3506,27 @@ func test_mass_in_collisions() -> void:
 	_drop(r)
 
 
+func test_collision_damage_uses_pre_impact_approach() -> void:
+	var race := _race("greenfield")
+	var attacker := race.cars[0]
+	var target := race.cars[1]
+	attacker.mass = 0.65
+	target.mass = 1.5
+	attacker.driver.ram = false
+	target.driver.ram = false
+	attacker.armour = 1.0
+	target.armour = 1.0
+	attacker.velocity = Vector2(0, -160)
+	target.velocity = Vector2(0, 130)
+	attacker._hit_car(target, Vector2.DOWN)
+	var base := (160.0 + 130.0 - 60.0) * 0.06
+	check(is_equal_approx(attacker.damage, base * 0.6 * sqrt(target.mass / attacker.mass)),
+		"the faster approach did not get reduced impact damage")
+	check(is_equal_approx(target.damage, base * sqrt(attacker.mass / target.mass)),
+		"the slower approach did not receive full impact damage")
+	_drop(race)
+
+
 # --- Drifting --------------------------------------------------------------------
 
 func _drifter(speed: float) -> Car:

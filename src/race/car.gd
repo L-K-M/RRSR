@@ -485,6 +485,7 @@ func _hit_car(o: Car, n: Vector2) -> void:
 	var rel := (velocity - o.velocity).dot(n)
 	if rel >= 0.0:
 		return
+	var drove_into_other := velocity.dot(-n) > o.velocity.dot(n)
 	# Impulse shared by mass: the heavier car is pushed less (equal masses: half each, as before).
 	var j := -1.4 * rel / (1.0 / mass + 1.0 / o.mass)
 	velocity += j / mass * n
@@ -493,8 +494,8 @@ func _hit_car(o: Car, n: Vector2) -> void:
 	if impact > 60.0:
 		var base := (impact - 60.0) * 0.06
 		# The car that drove into the other one hurts it more (ram plates double that).
-		var mine := base * (0.6 if velocity.dot(-n) > o.velocity.dot(n) else 1.0)
-		var theirs := base * (1.0 if velocity.dot(-n) > o.velocity.dot(n) else 0.6)
+		var mine := base * (0.6 if drove_into_other else 1.0)
+		var theirs := base * (1.0 if drove_into_other else 0.6)
 		# The lighter car suffers more.
 		mine *= sqrt(o.mass / mass)
 		theirs *= sqrt(mass / o.mass)
