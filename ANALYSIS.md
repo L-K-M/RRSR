@@ -6,11 +6,15 @@ The 2026-12-11 review used main revision `3d77604` with Godot 4.7.2 on macOS. Se
 
 ## Current evidence
 
+- The follow-up ran the Godot 4.7.2 project compile and unit checks on an Apple M4 Max, drove a full Horizon season through the UI and inspected fixed-FPS captures from Greenfield, Pretzel Flyover, Alpine Pass, Countertop Dash, Tabletop Toys, Clockwork Works, Ember Abyss, Cloud Palace and Storm Spire with two to eight seats. Use the live timings below to investigate pacing.
+
 - A 1280×800 keyboard-driven Horizon cup reached the podium with two autopilot seats. At 1280×720 the baseline capture reached race four before its wall-clock limit. The three patches together completed the cup at that size. The capture is the game's internal low-resolution viewport. A fresh import passed all 187 unit tests. All 19 circuits passed the two-lap headless simulation.
 - The chrome title and low-poly race cars give the game a recognisable identity. In the Greenfield capture, small saturated car tags and centre-screen pickup text compete with the racing line. On Alpine the terrain and car shadows sell the grade, while textured drivable snow and solid banks can look alike in a busy bend. The two-car pick leaves ample space below each car's stats. The shop uses that space for twelve decisions and relies on small text.
 - Current main includes volume buses, persisted fullscreen, Help, minimap, live/best lap times, countdown lamps, shop header hit testing, restart ammo and held-button tracking through wrecks. The previous device measurements predate the graded-race compositor. Fixed-FPS captures and headless simulations cannot measure presentation pacing. Physical controllers, Android touch, VoiceOver and viewing distance on a handheld still need a pass.
 
 - In a 1280×800 Tabletop Toys run with eight autopilot seats, Godot reported 54–115 fps across the first 20 racing seconds. This quick read used default VSync and concurrent local work. It covers throughput at one-second intervals. Collect frame-time percentiles with a quiet machine before attributing the lows to a specific layer.
+
+The current main build includes the HUD ownership, ammo spacing and garage Back fixes from `4342ed5`. Verify them on the Deck and phone, and keep the remaining usability checks below.
 
 ### Frame intervals on the graded build
 
@@ -30,6 +34,15 @@ These single samples covered 797–1,081 frames with other machine work in progr
 - [Mark distance-ranked non-finishers in results](https://github.com/L-K-M/RRSR/pull/81). Preserve the awarded order and distinguish a valid timed lap from a finish.
 - [Show the leave input for each joined device](https://github.com/L-K-M/RRSR/pull/82). The two keyboard layouts use Q and Backspace, a pad uses B, and touch uses Back.
 
+The follow-up review opened these independent PRs. Keep them out of the active backlog while the PRs are open.
+
+- [Remove striped embankments and restore Tabletop Toys wood joints](https://github.com/L-K-M/RRSR/pull/85). The patch uses opaque ground tiles for the rims of Frostbite, Giant Garden, Clockwork, Storm Spire, Cloud Causeway and Inferno Caldera. The shader's random threshold now falls in the hash's output range.
+- [Expire synthetic input](https://github.com/L-K-M/RRSR/pull/88), [resolve ramp touchdown after movement](https://github.com/L-K-M/RRSR/pull/89), and [pause on application focus loss](https://github.com/L-K-M/RRSR/pull/90).
+- [Cap press fines at available cash](https://github.com/L-K-M/RRSR/pull/92) and [use incoming speeds to assign collision damage](https://github.com/L-K-M/RRSR/pull/93).
+- [Reflow How to Play](https://github.com/L-K-M/RRSR/pull/94), [separate circuit pagination from the list](https://github.com/L-K-M/RRSR/pull/95), [show takedowns on Quick Race results](https://github.com/L-K-M/RRSR/pull/96), and [make the podium legible](https://github.com/L-K-M/RRSR/pull/97).
+- [Reuse indexed and rendered wall runs](https://github.com/L-K-M/RRSR/pull/98). The wall geometry and spatial index matched on all 19 circuits. In a noisy local run, the median of the per-circuit time differences was about −2 ms, within normal variation.
+- [Share the ground-road survey](https://github.com/L-K-M/RRSR/pull/100). Road-wear and tyre-mark geometry matched on all 19 circuits. Bridge marks retain their own survey.
+
 ## Correctness and interaction
 
 ### Record close finishes in crossing order
@@ -37,6 +50,8 @@ These single samples covered 797–1,081 frames with other machine work in progr
 `Race._laps_and_places()` appends cars in the simulation array's grid order when two cross in the same 60 Hz step. Use pre- and post-move race distance to interpolate the crossing fraction for contenders in the same tick, then keep a stable grid-order fallback for exactly equal fractions. Use the same fractional timing for measured laps once tested. Cover different approach speeds, swapped grid order, exact ties, reverse motion, and catch-up and respawn so a teleport cannot produce a timed record. Decide how timeout finishers and non-finishers should read separately from this fix.
 
 Once timing and timeout rules are settled, compare a finish-gap column with a single photo-finish line for the closest pair. The race currently copies best lap, hits and damage into the results model without carrying over finish time. Check both presentations at 640×360 with an exact tie and an unfinished driver. Report only the precision the timing code measures.
+
+Prototype the photo-finish treatment at a 0.15 s gap between the first two finishers and compare its readability with the timing sheet alone. A brief callout after the race keeps the road clear.
 
 ### Give disconnected seats an exit path outside a race
 
@@ -46,10 +61,6 @@ The race pauses and accepts a replacement pad. Car choice, shop and press still 
 
 `shop.gd` uses a two-tap purchase for most rows. Give the car browser a visible Back control and keep row hit areas aligned with what the shop draws. Make item resale a distinct action with its price visible before input. Verify header taps, first and last visible rows, a scrolled panel, and all of the browser edges at phone size.
 
-### Give the garage a visible exit
-
-In `src/ui/garage.gd`, tapping the car details or the space outside the 108-car grid used to exit to the title; PR #60 made only taps in the margins leave (the details card is now inert, unit-tested). Still open: prototype an explicit Back target in the existing footer. Keep stat bars inert and preserve directional browsing. Test the first and last cells and keyboard Back at 16:9 and 4:3. On a phone, check whether a new player can leave in one attempt without accidentally exiting while inspecting a car.
-
 ### Reconcile the old licence rules with the current cup format
 
 `DESIGN.md` and the current cup test guarantee a start in every round even after poor finishes. Nothing in gameplay ever writes `Driver.out` or spends `licence`, so the shop's NEW LICENCE row and `can_buy_licence` are dead branches (only tests reach them). PR #60 already removed the last misleading surface — `Game.qualify_count()` and the gold/red half-field HUD place colours; places 1-3 are gold (the podium that wins cars), the rest plain ink. Remaining: trace live writers of `Driver.out` and the licence fields, their effects on the grid and shop buy-back, and any saved-data dependencies; decide which dormant branches can be retired together. Verify a last-place human reaches round four. `Driver.car_value()` is likewise unused and can go with the licence fields.
@@ -58,9 +69,23 @@ In `src/ui/garage.gd`, tapping the car details or the space outside the 108-car 
 
 A results marker for unfinished racers is tracked above. For equal cup points, specify whether race wins, best finishes or a shared place decide the champion. Use the same rule in standings, podium and the prize-car award. Cover a two-way tie and an AI/human tie, including the last round. (Related small fix from the third pass: `Game.standings()` currently sorts by points only, so ties keep field order — a money-then-last-place tie-break is one line.)
 
+The first grid currently shuffles from `42 + series`, so a Quick Race with the same player count keeps assigning the same slots. Treat grid variety as a separate rule change. If repeats call for variety, derive the running seed per session and expose a fixed seed to simulation tests. Keep post-race standings and grid reversal consistent with the chosen tie rule.
+
 ### Decide whether swapping cars is a free repair
 
 `shop.gd _buy_car` sets `d.damage = 0` on any purchase, and the trade-in can make a swap between equal-priced cars cost $0 — a free full repair that bypasses the REPAIR row. Either accept it as "a traded-in car arrives undamaged" and price the swap accordingly, or carry damage over and leave repair to the shop. Balance decision, not a crash; record the choice in DESIGN.md.
+
+### Reproduce a late results transition
+
+`Race._end()` waits 0.6 s before opening Results. Test whether a scene change, a detached race or a synchronous `race_over` listener can leave a pending transition that opens Results over a newer scene. Reproduce through the scene lifecycle before adding a guard. Verify race awards are applied once and normal finishes still reach Results.
+
+### Make menu actions audible across devices
+
+Compare `Screen.nav()` with mouse selection in Title, Select, Options, Garage and Shop, and with the pause menu and Shop Ready action. Play the existing move and select sounds when a real action happens, including pointer taps. Keep unavailable actions quiet and ensure an action with more than one input event still plays once.
+
+### Show settings for the available input devices
+
+Options always displays Touch Auto Gas. Verify touch detection on a touchscreen desktop, the phone during fold/unfold, and the web export before removing the row from keyboard or pad-only sessions. Build visible rows and input actions from the same list so hiding a setting never shifts another action onto its label.
 
 ## Performance and presentation
 
@@ -70,9 +95,13 @@ The title starts a full `Race` under a SubViewport, and every race synchronously
 
 `RoadReliefView` renders a padded world SubViewport in `UPDATE_ALWAYS`, rebuilds a 16-world-pixel mesh on race entry, then warps the world texture. Record cold and warm setup, first draw, shader/canvas and script times on level Tabletop Toys and graded Alpine Pass, then the busy Pretzel bridge. Capture nine cars both bunched and spread, with effects on and off, at 60 and 120 Hz. Compare p95/p99 and missed presentation intervals on a Mac and Deck or phone. Include ten seconds of paused menu to see whether rendering an unchanged world costs a pass. If the paused render dominates, try updating the source only when the race camera or world changes, and force a refresh on resize/unpause. Keep a reference screenshot and compare world/bridge/lamp pixels before shipping.
 
+Profile the remaining setup candidates individually. `Terrain._grain()` regenerates a 256×256 noise image on every build. Check reuse by seed and settings, with a bounded cache if it improves repeat transitions. In `TerrainRelief._grade_course()`, closely spaced road samples stamp overlapping cells. Measure the inner loop, try squared-distance rejection, and use terrain and collision fingerprints before considering coarser sampling. Quantify the allocation cost in `RoadReliefView._surface()` before pre-sizing the packed vertices and indices. Recheck bridge seams and deterministic lap results after each change.
+
 ### Design the menus around the paddock
 
 Use the printed timing sheet for standings, the pit board for in-race updates and a scrutineering bay for the garage and car picker. The existing chrome logo and circuit art can carry the expressive parts. Keep Departure Mono for headings and numbers. Try the existing near-black ink panel (`#0C0E1C`) and warm text (`#F4F0E6`) as stable reading surfaces, timing-board yellow (`#FFD84A`) for focus, and player stripes for ownership. Keep each warning distinct through text or shape as well as hue. Let one clear moment own the motion on each screen, such as a moving car in the demo window or the podium reveal. Prototype the title and one information-dense shop panel before rolling the style through the game. Check contrast, mouse/focus states, crisp text at fractional window sizes and readability on the Deck before choosing the final density.
+
+Give Results, Standings and Credits a single stable reading surface; verify that the sheet stays legible above both quiet and busy grass tiles. Follow the Help panel's treatment and align numbers by column. On the title, make the footer legible above any attract track, especially snow. Include Join and Shop in the player-color audit: put names in warm ink and reserve saturated blue and dark AI colors for ownership markers.
 
 ### Make grades and natural courses readable at driving speed
 
@@ -86,6 +115,8 @@ The shop reconstructs every driver's rows and sorts eligible garage cars during 
 
 `Life.advance` walks every group each process frame and queues a redraw on every layer, then `_draw_layer` skips the groups far from the camera. The skip keeps the draw cheap, but the walk and the redraw happen even when nothing on screen moved. Gate the redraw on a visible group having moved, and keep the walk to the groups near the camera. Verify animals still move and measure the frame cost on a dense themed track. Same class of fix, smaller: `Pickups.tick` redraws the whole beacon canvas item every physics tick for the bobbing animation (make the beacons small nodes that move instead), and `Race._camera` / `Race._laps_and_places` allocate filtered/sorted arrays every tick (nine cars, so cheap, but easy to make allocation-free).
 
+In a dense scene, sample frame costs in `CarModel`, `Minimap` and `ParticleFx`. Compare allocations from per-face meshes, static minimap reprojection and empty particle redraws. Cache outline projection by viewport rectangle, keeping moving car dots live. Skip empty particle redraws only after flushing the last visible frame. Measure time at the 800-particle cap before replacing front removal. Preserve pixel output and check pause, resize and split road levels.
+
 ### Reuse the tyre-mark wheel buffers
 
 `Car._update_visuals` calls `TyreMarks.lay` every physics step, which calls `Car.rear_wheels()` and allocates a fresh `PackedVector2Array`; eight cars at 60 Hz is about a thousand short-lived arrays a second. Keep a reusable buffer per car, or have `TyreMarks.lay` read the two wheel positions into caller-owned storage. While there, change `TyreMarks._Stream.add`'s `get_child(0).free()` to `queue_free()`, since it drops a canvas item mid-frame. Confirm the marks are pixel-identical before and after.
@@ -98,13 +129,9 @@ The 800p title puts a moving, detailed road directly behind low-opacity rows. Pa
 
 Cars and camera currently update during the 60 Hz simulation and art is sampled on a low-resolution viewport. High-refresh output may duplicate positions or show uneven pixel steps. Instrument a 60 Hz display and a 120 Hz display before choosing a fix. If pacing is the issue, interpolate presentation transforms only, including the scene camera, elevation centre and HUD tags together. Explicitly snap on teleports, bridge/z-order changes and scene start. Compare replay results and verify one-pixel art at 1280×720, 1280×800 and a non-integer macOS window scale.
 
-### Give the eight-driver HUD a readable hierarchy
+### Test player tracking in a crowded race
 
-At 800p, the compact HUD fits in the corners, but the player identifier is remote from the corner panel, blue-on-grass tags are weak, and item notices stack near the race centre. Put a high-contrast P-number/window marker in each panel, use a light glyph on a dark outline above cars, and keep team color on a stripe or badge. Use a shape or number alongside color. Move per-player pickup feedback to that player's panel. Test every slot, similarly colored cars, cars alongside water/ice, offscreen countdowns and touch controls. Test on an actual Deck at arm's length.
-
-Include foliage, sand, an explosion and podium labels in the contrast test. At minimum camera zoom, time how quickly a player reacquires their own car after a wreck.
-
-Use the same ownership marker on the panel, car tag and offscreen arrow so a player can locate their slot after a wreck. Briefly show “REJOIN IN 2” only in the affected player's panel once the existing timer starts. Use an explicit placed/rejoined state when the camera snaps them near the pack. Verify the same simulation outcome with HUD hidden, walled bends with heavy dust, and two simultaneous offscreen players.
+Main now puts the same player identifier on corner panels, cars and offscreen markers. It also adjusts the place baseline and the ammo spacing and moves messages away from the middle of the track. Verify the nine-car field at the minimum shared-camera zoom, over grass, snow and dust, with similar paint colors and two offscreen players. Check maximum ammo counts, touch controls and the view at handheld distance. Time how quickly a driver reacquires their car after a wreck. If recovery is still hard to follow, try moving the rejoin countdown and personal pickup feedback into that driver's panel.
 
 ### Use the menu space for decisions
 
@@ -114,17 +141,23 @@ Pair each device-specific leave hint with its confirm input. Check that a keyboa
 
 ### Give quick-race hosts a better track and rules picker
 
-Start with the existing minimap route geometry and one larger preview of the highlighted course. Include the meaningful choice for a first-timer, such as “timed gate cuts the last turn,” and a count of laps and entrants. The current Previous/Next rows are mouse-only and still appear at the list ends. Give pad/keyboard and pointer matching page actions, disable unavailable directions, and keep the current rules just above the circuit choice. Validate all three rules on a shorter last page. Existing rematch and remembered-circuit proposals can reuse this picker.
+Start with the existing minimap route geometry and one larger preview of the highlighted course. Include the meaningful choice for a first-timer, such as “timed gate cuts the last turn,” and a count of laps and entrants. Add dedicated pad and keyboard page jumps alongside pointer pagination and retain up/down navigation across page boundaries. Keep current rules above the circuit choice. Validate all three rules on a shorter last page. Derive the preview from route geometry without building the full track. Surface and hazard labels should explain choices such as snow grip, a train crossing or a low-gravity jump. Existing rematch and remembered-circuit proposals can reuse this picker.
 
 ### Test semantic controls and reduced motion on macOS
 
-`Screen` draws nearly every menu and its hit targets on one Control. Prototype real focusable controls with the same pixel styling in Options first, retaining shared keyboard, pad and touch input. Check keyboard focus order and whether the platform exposes button names and values to VoiceOver on the shipped Godot build. Provide a static-menu option that freezes scroll and attract motion while preserving all text. Separately check standard macOS window behavior and Settings access, including Command-comma, focus loss during a race, reopening windowed mode and resizing on a Retina display. Keep native affordances at the window boundary and original game styling in the viewport. Prototype integer-scale window presets alongside reversible fullscreen changes. Measure click targets and text at 1×/2× and a fractional Retina resize. Pause on focus loss and require an explicit resume. Include camera shake in the reduced-motion setting.
+`Screen` draws nearly every menu and its hit targets on one Control. Prototype real focusable controls with the same pixel styling in Options first, retaining shared keyboard, pad and touch input. Check keyboard focus order and whether the platform exposes button names and values to VoiceOver on the shipped Godot build. Provide a static-menu option that freezes scroll and attract motion while preserving all text. Separately check standard macOS window behavior and Settings access, including Command-comma, focus loss during a race, reopening windowed mode and resizing on a Retina display. Keep native affordances at the window boundary and original game styling in the viewport. Prototype integer-scale window presets alongside reversible fullscreen changes. Measure click targets and text at 1×/2× and a fractional Retina resize. Verify that focus-loss pause requires an explicit resume on a physical Mac. Include camera shake in the reduced-motion setting.
 
 Verify that the existing Effects bus controls engine loops, zero mutes music and effects, and step sizes are usable on keyboard, pad and touch. When Settings becomes available during a race, preserve pause ownership.
+
+Test a pointer hover state that leaves keyboard and pad focus visible and has no effect until the mouse moves. Add visible Back and Continue actions to lobby, car choice and circuit selection as needed; a desktop click must never silently claim the touch seat. Use Control-Command-F for fullscreen if Godot receives the event cleanly. Restore the last valid window size on the current display. Prototype quick settings for volume, minimap and effects inside the existing pause overlay. Measure a short transition fade only after reducing track-build stalls, and skip it with reduced motion.
 
 ### Plan a clean macOS download experience
 
 The documented macOS package is ad-hoc signed. When a verified Developer ID identity and notarization credentials are available, add an opt-in signed release package with hardened runtime, notarization and stapling. Keep local development exports usable. Verify the exact downloaded artifact on a clean macOS account, the signing team, and keyboard and controller input. Owner credentials are a release dependency.
+
+### Sort exposed wheels by view depth
+
+The buggy, hot rod, open-wheel and monster bodies draw all wheel faces before the hull. Render each at four headings under race tilt. Check whether the visible wheels need to draw above the hull. Sort the smallest groups that resolve the occlusion, then inspect both sides and the straight-on headings without changing collision geometry.
 
 ## Original additions worth prototyping
 
@@ -156,9 +189,13 @@ A four-race cup with eight players can outlast a sitting. Save a versioned check
 
 Every race looks the same. A light rain or snow layer with a small grip change, or a dusk tint, would add variety cheaply because `Track.SURFACES` already models grip. Prototype one weather per world, keep the deterministic RNG and replay intact, and check that the low-resolution art still reads at race zoom.
 
+Begin with a readable weather or light cue specific to each pilot world. Candidates include drifting snow on Alpine Pass, dusk on Sunset Harbor and sparse embers above Inferno Caldera. If the weather changes grip, seed it with the race and include it in replay verification.
+
 ### Give the cup a named rival
 
 The press room already has named characters. A named computer rival who taunts in the press room and races a car one class above the player would make a four-race cup feel personal. Prototype one rival per cup, seeded from the season, with a fixed name and colour, and keep the existing difficulty and car-class matching underneath.
+
+Try a small rival mark at the grid or in standings. Let a press question refer to the rival by name when the result warrants it. Compare a preselected rival with one earned through close points or repeated contact.
 
 ### Prototype optional split screen once the shared camera is stable
 
@@ -176,9 +213,13 @@ The HUD message feed (`hud.message`) already prints pickups and wrecks at the ce
 
 Two one-line settings: store the last Quick Race circuit like `Garage.last_pick` for cars, and store a per-slot player name on the join screen (replacing PLAYER 1..8 in labels, standings and the press room). Both are `user://` config entries with the same wrong-type guards the settings loader already has.
 
+Test a three-letter arcade tag as the compact form for car markers and HUD panels. Keep a default P-number so seats are easy to find. Give an optional lobby horn or rev its own input after joining. Keep it separate from Ready, throttle and launch boost, throttle repeated noises, and check eight simultaneous players.
+
 ### Keep garage stats per car
 
 Show races/wins per car on the garage card (a small counter in `user://garage.cfg` next to `last`), so the collection screen tells a story. Cheap; pairs with the replay viewer below if lap times get recorded.
+
+On the collection grid, pilot filters for All, Owned and classes D through S. Show how many liveries are unlocked per class and retain the readable locked silhouettes. Preserve selection as filters change. An Unlock screen or garage detail can also show a slow, low-cost turntable using the real `CarModel` and paint. Offer a static view for reduced motion.
 
 ### Prototype a replay viewer from the deterministic sim
 
@@ -187,6 +228,10 @@ The race is fully deterministic (seeded RNGs, fixed 60 Hz step, and `test_effect
 ### Let the pit crew leave a calling card
 
 Prototype one printable “pit receipt” after a shop or at the podium: each driver can see what they spent and the biggest consequence next race, such as new tyres raising the grip bar one segment. For the final receipt, print a nickname from a short deterministic set tied to counters the sim already records. Give “Rail Magnet” only to a driver whose hard rail impacts cleared a threshold. Skip it for incomplete evidence and place flavor below the finishing order. Start from in-memory cup stats, cover ties and repeats, and keep the player's name and real result readable.
+
+### Make a good launch legible to the driver
+
+Compare the existing HUD countdown and player-specific launch cue with the trackside lamps. Carry the same red-to-green order into the HUD if the current lights are hard to time. Verify the actual green-window constant in `Race` and exercise manual throttle, touch auto gas, two drivers launching together, and reduced motion.
 
 ## Historical evidence
 

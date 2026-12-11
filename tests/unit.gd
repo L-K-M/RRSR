@@ -441,6 +441,14 @@ func test_garage_tap_targets() -> void:
 	g._on_tap(card.get_center())
 	check(get_tree().current_scene == current, "a tap on the details card left the screen")
 	check(g.sel == g.COLS + 2, "a tap on the details card changed the selection (or left the screen)")
+	# A touch player needs a deliberate, visible way out; it must not sit on the grid or the card.
+	var back: Rect2 = g._back_rect(size)
+	check(back.size.x >= 44.0 and back.size.y >= 18.0, "garage back target is too small to tap")
+	check(Rect2(Vector2.ZERO, size).encloses(back), "garage back target leaves the view")
+	check(not back.intersects(card), "garage back target overlaps the details card")
+	var rows := ceili(float(g._ids.size()) / g.COLS)
+	var grid := Rect2(g.GRID_POS, Vector2(g.COLS, rows) * g.CELL)
+	check(not back.intersects(grid), "garage back target overlaps the car grid")
 	g.free()
 
 
@@ -3328,6 +3336,31 @@ func test_losing_focus_pauses_until_a_player_resumes() -> void:
 	get_tree().paused = false
 	hud.free()
 	race.free()
+
+
+## Every corner panel stays inside the view and clear of the other panels at 16:9, 16:10, 4:3 and a wide
+## window, and the panel marker is the same P-number the car tag and the offscreen arrow use.
+func test_hud_panels_stay_inside_and_apart() -> void:
+	var hud_script := preload("res://src/race/hud.gd")
+	var hud: CanvasLayer = hud_script.new()
+	add_child(hud)
+	for view in [Vector2(640, 360), Vector2(640, 400), Vector2(640, 480), Vector2(800, 360)]:
+		var rects: Array[Rect2] = []
+		for slot in 8:
+			var r := Rect2(hud._panel_position(slot, view), hud_script.PANEL)
+			check(Rect2(Vector2.ZERO, view).encloses(r), "slot %d panel leaves a %dx%d view" % [slot, int(view.x), int(view.y)])
+			for i in rects.size():
+				check(not rects[i].intersects(r), "slot %d panel overlaps slot %d at %dx%d" % [slot, i, int(view.x), int(view.y)])
+			rects.append(r)
+	var d := _human("kb_a")
+	check(d.label() == "P1", "a seated player is not labelled with their P-number")
+	# Two-digit ammo counts must clear the next icon instead of being overlapped by it.
+	for count in ["0", "12"]:
+		var step: float = hud_script._ammo_advance(count)
+		check(step >= 11.0 + UI.text_width(count, UI.S), "ammo count %s runs into the next icon" % count)
+	check(hud_script._ammo_advance("12") > hud_script._ammo_advance("0"), "two-digit ammo does not advance further")
+	Game.humans.clear()
+	hud.free()
 
 
 ## Engine loops go quiet while the game is paused (the race stops updating them).
