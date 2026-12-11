@@ -771,6 +771,30 @@ func test_catch_up_avoids_gap() -> void:
 	_drop(r)
 
 
+## The final airborne step can carry a car beyond the end of a water gap.
+func test_ramp_touchdown_uses_final_position() -> void:
+	var race := _race("red_mesa")
+	var track := race.track
+	var car := race.cars[0]
+	var dt := 1.0 / 60.0
+	var gap_end: float = track.gaps[0].to
+	for distance_to_bank in [2.0, 12.0]:
+		var offset: float = gap_end - distance_to_bank
+		car.place_at(track.point_at(offset), track.heading_at(offset), offset)
+		check(track.is_gap(car.offset, car.lateral), "ramp test must start over water")
+		car.velocity = track.tangent_at(offset) * 300.0
+		car.launch(300.0)
+		car.airborne = dt
+		car.step(dt)
+		if distance_to_bank < 5.0:
+			check(car.airborne == 0.0, "car did not land on its touchdown tick")
+			check(car.offset > gap_end and car.active(), "car splashed before reaching the bank")
+			check(car.collision_layer == 1 << (Car.CAR_LAYER - 1), "tyres did not rejoin the car layer")
+		else:
+			check(not car.active() and car.surface == "gap", "a short jump should still splash")
+	_drop(race)
+
+
 ## An oil slick over the water gap must not bridge it.
 func test_oil_does_not_bridge_gap() -> void:
 	var r := _race("red_mesa")
@@ -3581,8 +3605,8 @@ func test_drift_released_in_the_air_pays_on_landing() -> void:
 	c.controls.brake = 1.0
 	c.controls.throttle = 0.0
 	c.airborne = 1.0 / 60.0
-	c._drive(1.0 / 60.0)
-	c._drive(1.0 / 60.0)
+	c.step(1.0 / 60.0)
+	c.step(1.0 / 60.0)
 	check(c.drift_dir == 0 and c.drift_boost > 0.0, "a drift let go in the air paid nothing on landing")
 	_drop(r)
 

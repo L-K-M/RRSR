@@ -248,10 +248,11 @@ func step(dt: float) -> void:
 		controls.brake = 0.4
 		_prev.copy_from(controls)
 	_handle_weapons()
+	var was_grounded := airborne <= 0.0
+	var ramp_touchdown := not was_grounded and not _over_crest and airborne <= dt
 	_drive(dt)
 	_move(dt)
-	var was_grounded := airborne <= 0.0
-	_track_progress()
+	_track_progress(ramp_touchdown)
 	if was_grounded:
 		_try_crest_takeoff(dt)
 	_update_visuals(dt)
@@ -280,9 +281,7 @@ func _drive(dt: float) -> void:
 			_altitude += (_vertical_speed - 0.5 * CREST_GRAVITY * dt) * dt
 			_vertical_speed -= CREST_GRAVITY * dt
 		else:
-			airborne -= dt
-			if airborne <= 0.0:
-				_land()
+			airborne = maxf(0.0, airborne - dt)
 		return
 	var vf := speed()
 	_update_drift(dt, vf)
@@ -660,7 +659,7 @@ func _splash() -> void:
 	take_damage(200.0, null)
 
 
-func _track_progress() -> void:
+func _track_progress(ramp_touchdown := false) -> void:
 	var crest_touchdown := _over_crest and _altitude <= track.road_relief.height_at(global_position)
 	var o := track.offset_near(global_position, offset)
 	if alternate_route != null:
@@ -691,7 +690,7 @@ func _track_progress() -> void:
 	if lv != level:
 		level = lv
 		_set_layers()
-	if crest_touchdown and not _land():
+	if (ramp_touchdown or crest_touchdown) and not _land():
 		return
 	var on_pad := false
 	if airborne <= 0.0:
