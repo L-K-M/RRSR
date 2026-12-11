@@ -607,22 +607,24 @@ func launch(strength: float) -> void:
 	_set_layers()
 
 
-func _land() -> void:
+## Returns true when the tyres can interact with features on this road.
+func _land() -> bool:
 	var landed_from_ramp := not _over_crest
 	_over_crest = false
 	airborne = 0.0
 	if level > 0 and _fall_to_lower_road(track.missed_jump_deck(offset, lateral)):
-		return
+		return false
 	_set_layers()
 	if track.is_gap(offset, lateral):
 		_splash()
-		return
+		return false
 	if race != null:
 		var ground := track.surface_at(global_position, offset, lateral, level)
 		race.landing(global_position, velocity, ground, level)
 		if landed_from_ramp and race.racing() and not finished and _clean_landing(ground):
 			drift_boost = maxf(drift_boost, LANDING_BOOST)
 			fired.emit(self, "landing_boost")
+	return true
 
 
 func _clean_landing(ground: String) -> bool:
@@ -689,11 +691,8 @@ func _track_progress() -> void:
 	if lv != level:
 		level = lv
 		_set_layers()
-	if crest_touchdown:
-		# Land on the current arm before checking features under the tyres.
-		_land()
-		if not active() or level != lv:
-			return
+	if crest_touchdown and not _land():
+		return
 	var on_pad := false
 	if airborne <= 0.0:
 		if level > 0 and _fall_to_lower_road(track.drop_jump_at(offset)):

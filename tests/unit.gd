@@ -1748,6 +1748,26 @@ func test_crest_touchdown_triggers_pad_and_ramp() -> void:
 	space.free()
 
 
+func test_crest_water_touchdown_applies_one_impact() -> void:
+	const DT := 1.0 / 60.0
+	var space := _isolated_physics_space()
+	var r := _race("red_mesa", space)
+	var car := r.cars[0]
+	var gap: Dictionary = r.track.gaps[0]
+	var landing := float(gap.from + gap.to) * 0.5
+	car.place_at(r.track.point_at(landing), r.track.heading_at(landing), landing)
+	car.armour = 3.0
+	car._over_crest = true
+	car._altitude = r.track.road_relief.height_at(car.position) + 0.05
+	car._vertical_speed = -30.0
+	car.airborne = DT
+	car._set_layers()
+	car.step(DT)
+	check(car.surface == "gap" and is_equal_approx(car.damage, 200.0 / car.armour),
+		"a single water landing should inflict one impact")
+	space.free()
+
+
 ## At minimum zoom, this pack fits vertically only when the camera accounts for foreshortening.
 func test_camera_frames_tilted_ground() -> void:
 	var viewport := SubViewport.new()
