@@ -4697,3 +4697,20 @@ func test_minimap_fits_every_circuit() -> void:
 				outside += 1
 		check(outside == 0, "%s: %d of %d centre samples projected outside the map" % [id, outside, t.centre.size()])
 		t.free()
+
+
+func test_help_fits_above_the_back_row() -> void:
+	var help_script := preload("res://src/ui/help.gd")
+	for view in [Vector2(640, 360), Vector2(640, 400), Vector2(800, 360), Vector2(1280, 720)]:
+		var l: Dictionary = help_script._layout(view)
+		var p: Rect2 = l.panel
+		check(Rect2(Vector2.ZERO, view).encloses(p), "help panel leaves a %dx%d view" % [int(view.x), int(view.y)])
+		# menu(["BACK"], 0, size.y - 25.0) draws a 16 px row there.
+		check(p.end.y <= view.y - 29.0, "help panel runs into the BACK row at %dx%d" % [int(view.x), int(view.y)])
+		var ys: PackedFloat32Array = l.ys
+		check(ys.size() == help_script.LINES.size(), "help layout dropped lines")
+		check(ys[ys.size() - 1] + 3.0 <= p.end.y, "the last help line falls outside the panel")
+		for i in ys.size():
+			var text: String = help_script.LINES[i][0]
+			check(l.x + UI.text_width(text, UI.S) <= p.end.x - 4.0,
+				"help line %d does not fit the panel: %s" % [i, text])
