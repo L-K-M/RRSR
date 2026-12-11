@@ -145,11 +145,11 @@ func setup(d: Driver, t: Track, r: Node) -> void:
 	race = r
 	damage = d.damage
 	var c: Dictionary = Cars.get_car(d.model)
-	max_speed = c.speed * (1.0 + 0.06 * d.parts.engine)
-	accel = c.accel * (1.0 + 0.11 * d.parts.turbo)
-	grip = c.grip * (1.0 + 0.08 * d.parts.tyres)
+	max_speed = c.speed * (1.0 + Catalog.PARTS.engine.gain * d.parts.engine)
+	accel = c.accel * (1.0 + Catalog.PARTS.turbo.gain * d.parts.turbo)
+	grip = c.grip * (1.0 + Catalog.PARTS.tyres.gain * d.parts.tyres)
 	steer_rate = c.steer
-	armour = c.armour * (1.0 + 0.15 * d.parts.armour)
+	armour = c.armour * (1.0 + Catalog.PARTS.armour.gain * d.parts.armour)
 	size = c.size
 	mass = c.mass
 	offroad = c.offroad

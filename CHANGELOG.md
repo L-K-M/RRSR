@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The shop tells touch players how to buy (tap a row, then tap it again) instead of listing
+  keys and buttons, and says what each part level changes: TOP SPEED +6%, DAMAGE TAKEN -13%.
 - Cup ties are settled by a count-back: most wins, then most second places and so on, then
   the better finish in the latest race both drivers raced. Before, level points kept the
   field's order, which put every player ahead of every computer driver. The standings screen
