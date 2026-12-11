@@ -20,6 +20,9 @@ func _enter() -> void:
 	var hitter := Game.most_hits(Game.last_order)
 	if hitter != null:
 		_notes.append({"text": "MOST WRECKS CAUSED (%d): %s  +%s" % [hitter.last_hits, _who(hitter), UI.money(int(Catalog.MOST_HITS_BONUS * _mult()))], "c": UI.GOLD})
+	for record in Game.new_records:
+		var was := "" if float(record.previous) <= 0.0 else "  (WAS %.2f)" % float(record.previous)
+		_notes.append({"text": "NEW LAP RECORD %.2f: %s%s" % [record.time, _who(record.driver), was], "c": UI.GOLD})
 
 
 func _mult() -> float:

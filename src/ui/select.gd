@@ -87,6 +87,8 @@ func _draw_screen(size: Vector2) -> void:
 		items.append("NEXT PAGE >")
 		_rows = menu(items, sel - start, 94.0, 420.0)
 		centre("CIRCUITS %d-%d OF %d" % [start + 1, mini(start + PAGE_SIZE, _tracks.size()), _tracks.size()], 279, UI.DIM)
+		if Records.best(_tracks[sel]) > 0.0:
+			centre("LAP RECORD %s  %s" % [UI.time(Records.best(_tracks[sel])), Records.holder(_tracks[sel])], 296, UI.GOLD)
 	else:
 		title("CHOOSE A CUP")
 		_rows = menu(_labels(), sel, 90.0, 420.0)

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Lap records: each circuit keeps its fastest lap, saved on the device. A new record is
+  called out in the race and on the results screen, and the circuit screen shows the time
+  to beat.
 - 100 new one-off cars, 208 in all: tanks, monster trucks, a cat bus,
   go-karts, a hot dog car, buses, fire engines and bulldozers, dragsters and
   rocket cars, cars shaped like animals, food and furniture, and original

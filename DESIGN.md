@@ -14,7 +14,8 @@ everybody in view. No names, characters, tracks, graphics, sounds or music from 
    the garage, everyone at once in their own panel. The cup caps the class.
 3. **Race.** Standing start, four laps (setting). Weapons, damage, jumps, gates, trains, tunnels, surfaces.
 4. **Results.** Prize money by finishing position and bonuses for fastest lap and most hits. Every racer continues
-   through all four rounds; the accumulated points decide the cup.
+   through all four rounds; the accumulated points decide the cup. A player's best lap that beats the circuit's
+   record (kept on the device, one per circuit whatever the car) is announced as the new lap record.
 5. **Press room.** Sometimes a reporter, a sponsor or the race steward stops a player with a question and three
    answers; the answer earns a bonus or a fine. Original characters and writing; questions react to what happened
    (wrecks caused, wins, last place).

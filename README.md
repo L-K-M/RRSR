@@ -34,6 +34,8 @@ Android. See [DESIGN.md](DESIGN.md).
   screen and you are out of the round; the last player on screen wins it).
 - **Tracks:** widths change around each lap. Loose dirt and sand encourage drifting; wind and low gravity change
   the handling on some circuits. Supply beacons grant a surprise item when collected.
+- **Records:** each circuit keeps its fastest lap, saved on the device. A new record is called out in the race and
+  on the results screen, and Quick Race shows the time to beat.
 - **Cars:** 208 original cars in five classes (D to S), each with its own speed, acceleration, handling, armour,
   weight (heavier cars win shoving matches) and off-road ability. Twenty are in the garage at the start; finish
   in the top three of a season race to win another (often one a computer driver you beat was racing), and win

@@ -140,7 +140,11 @@ func _track_best_laps() -> void:
 			continue
 		if prev > 0.0:
 			_best_flash[id] = 2.0
-			message("%s BEST LAP %s" % [car.driver.label(), UI.time(car.best_lap)], car.driver.color)
+			var held := Records.best(race.track.id)
+			if held <= 0.0 or car.best_lap < held:
+				message("%s LAP RECORD %s" % [car.driver.label(), UI.time(car.best_lap)], UI.GOLD)
+			else:
+				message("%s BEST LAP %s" % [car.driver.label(), UI.time(car.best_lap)], car.driver.color)
 		_best_seen[id] = car.best_lap
 
 
