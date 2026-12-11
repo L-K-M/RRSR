@@ -18,9 +18,9 @@ Android. See [DESIGN.md](DESIGN.md).
   screen on a phone or tablet. Up to eight players; computer drivers fill the field, with at least one
   computer car in every race.
 - **Standing start:** Keep off the gas through the red lights, then accelerate as they turn green for a quicker launch. With touch auto gas, hold BRAKE and release it on green. Holding gas early gives an ordinary start.
-- **Controllers:** left stick or D-pad steers, RT or A accelerates, LT or B brakes/reverses, X fires a
-  rocket, Y drops a mine (or oil), LB drifts, and Start pauses. RB or a right-stick press (R3) uses the item
-  (boost, seeker rocket or oil). Use R3 to activate an item while holding RT.
+- **Controllers:** the classic kart layout. Left stick or D-pad steers, A accelerates, B brakes/reverses,
+  RB drifts, LB uses the item (boost, seeker rocket or oil), X fires a rocket, Y drops a mine (or oil), and
+  Start pauses. Each action has one button; the triggers do nothing in a race.
 - **Keyboard 1:** W/S gas and brake, A/D steer, SPACE fire, C mine, V item, left SHIFT drift, ESC pause.
 - **Keyboard 2:** arrow keys, L fire, K mine, J item, right SHIFT drift, P pause.
 - **Drifting:** hold drift while steering at speed to slide through a bend. Sparks turn yellow, orange, then
@@ -29,17 +29,20 @@ Android. See [DESIGN.md](DESIGN.md).
   accelerates by itself (OPTIONS > TOUCH AUTO GAS). Android's Back gesture pauses.
 - **Pause:** a labeled controller diagram and the active keyboard or touch controls appear alongside the pause menu.
 - **Cups:** Horizon, Mythic, Wild Scale and Hyperspace each contain four different races. Every player races all
-  four rounds; the most points wins. Quick Race lets you select any circuit.
+  four rounds; the most points wins. Quick Race lets you select any circuit and a rule set: Classic, Stock (no
+  weapons), Mayhem (more ammo and ram plates) or Knockout (two or more players, no computer cars: fall off the
+  screen and you are out of the round; the last player on screen wins it).
 - **Tracks:** widths change around each lap. Loose dirt and sand encourage drifting; wind and low gravity change
   the handling on some circuits. Supply beacons grant a surprise item when collected.
-- **Cars:** 108 original cars in five classes (D to S), each with its own speed, acceleration, handling, armour,
+- **Cars:** 208 original cars in five classes (D to S), each with its own speed, acceleration, handling, armour,
   weight (heavier cars win shoving matches) and off-road ability. Twenty are in the garage at the start; finish
   in the top three of a season race to win another (often one a computer driver you beat was racing), and win
   the cup for a prize car. Everyone picks a car before the first race (cups allow classes D, C, B and A
   respectively); the shop sells any car in the garage, less a trade-in for the old one.
   GARAGE on the title screen shows the collection. It is saved per device in `user://garage.cfg`.
-- **Camera:** one shared screen. It zooms out as the players spread; anyone left off screen for three seconds
-  is put back on the road behind the pack.
+- **Camera:** one shared screen. It zooms out as the players spread, up to a limit; anyone left off screen for
+  three seconds blows up at the edge and is put back on the road behind the pack, which can move them past
+  computer cars.
 
 ## Running and building
 
@@ -52,6 +55,7 @@ godot --path .                                   # play from source
 godot --headless --import                        # import assets (first run, CI)
 tools/check.sh                                   # compile every script and scene
 godot --headless res://tests/unit.tscn                        # rule and regression tests
+tests/unit.sh                                                 # the same, in parallel shards (one per CPU)
 godot --headless --fixed-fps 60 res://tests/sim.tscn          # all-computer race on every track
 godot --fixed-fps 60 res://tests/flow.tscn -- /tmp/flow       # full season through the real menus, screenshots
 godot --fixed-fps 60 res://tests/shot.tscn -- red_mesa 8 /tmp/shot 4,12   # screenshots of an 8-player race

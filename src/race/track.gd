@@ -29,6 +29,7 @@ const WALL_GRID_CELL := 64.0    ## cell size of the grid that finds the wall seg
 const WALL_WIDTH := 8.0         ## the drawn wall line
 const GAP_WATER := 6.0          ## how far past the verge the water of a gap is drawn
 const FEATURE_GUARD := 70.0     ## walls hug the verge this far around gaps, gates and level crossings
+const TRAIN_HIT := 300.0        ## how hard a train hits, on the scale Car.bumped uses for wall hits
 const SIDE_SECTION_GROW := 0.25  ## a one-sided section grows to full cover over this share of its length
 ## Scenery. Shapes and heights (a share of the prop's size) for props that stand up; the rest lie flat (flowers,
 ## a fumarole, a boat on the water).
@@ -856,11 +857,11 @@ func _gate_closes_in(g: Dictionary) -> float:
 	return g.open - tt if tt < g.open else 0.0
 
 
-## A train is on the crossing or will reach it within about two seconds.
-func _train_near(tr: Dictionary) -> bool:
+## A train is on the crossing or will reach it within about two seconds, and `wait` seconds more.
+func _train_near(tr: Dictionary, wait := 0.0) -> bool:
 	var length_px := float(tr.cars + 1) * 44.0
 	var head: float = tr.head
-	return head > -tr.speed * 2.2 and head - length_px < 40.0
+	return head > -tr.speed * (2.2 + wait) and head - length_px < 40.0
 
 
 func gap_ahead(o: float, ahead: float) -> bool:
@@ -953,15 +954,16 @@ func busy_crossing_ahead(o: float, ahead: float) -> float:
 
 
 ## Is offset `o` a fair place to put a car back on the road: not in or just before a gap (see safe_respawn),
-## not under a closed gate, not on a level crossing with a train coming.
-func respawn_clear(o: float) -> bool:
+## not under a closed gate, not on a level crossing with a train coming. A car held still there for `wait`
+## seconds first, as on a Knockout line-up, needs that much more warning of a closing gate or a train.
+func respawn_clear(o: float, wait := 0.0) -> bool:
 	if safe_respawn(o) != o:
 		return false
 	for g in gates:
-		if absf(_signed_gap(o, g.at)) < 40.0 and (g.shut or _gate_closes_in(g) < 1.0):
+		if absf(_signed_gap(o, g.at)) < 40.0 and (g.shut or _gate_closes_in(g) < 1.0 + wait):
 			return false
 	for tr in trains:
-		if absf(_signed_gap(o, tr.at)) < 60.0 and _train_near(tr):
+		if absf(_signed_gap(o, tr.at)) < 60.0 and _train_near(tr, wait):
 			return false
 	return true
 
@@ -1076,9 +1078,15 @@ func tick(dt: float) -> void:
 ## measured along each column's own lane: on the inside of a bend the lane is shorter than the centre line,
 ## and spacing by the centre line put long cars on top of each other there.
 func grid_offset(i: int) -> float:
-	var want := 28.0 + (i / 2) * GRID_ROW_SPACING + (i % 2) * 14.0
+	return lineup_offset(0.0, i, 28.0)
+
+
+## A line-up like the starting grid, its front car `lead` px behind offset `front`: the offset of slot `i`, not
+## wrapped to the lap. lineup_slot gives the slot's position.
+func lineup_offset(front: float, i: int, lead := 0.0) -> float:
+	var want := lead + (i / 2) * GRID_ROW_SPACING + (i % 2) * 14.0
 	var side := _grid_side(i)
-	var o := 0.0
+	var o := front
 	var walked := 0.0
 	var prev := _grid_lane(o, side)
 	while walked < want:
@@ -1091,6 +1099,10 @@ func grid_offset(i: int) -> float:
 
 func grid_slot(i: int) -> Vector2:
 	return _grid_lane(grid_offset(i), _grid_side(i))
+
+
+func lineup_slot(front: float, i: int) -> Vector2:
+	return _grid_lane(lineup_offset(front, i), _grid_side(i))
 
 
 static func _grid_side(i: int) -> float:
@@ -2053,6 +2065,8 @@ func _tick_gates() -> void:
 		if want and not g.shut:
 			# Never close on top of a car: wait until the gateway is clear.
 			for car in cars:
+				if car.knocked_out:
+					continue
 				var rel: Vector2 = car.global_position - g.centre
 				var reach: float = g.half + car.size.length() * 0.5
 				if absf(rel.dot(g.across.orthogonal())) < car.size.y * 0.6 + 6.0 and absf(rel.dot(g.across)) < reach:
@@ -2061,6 +2075,8 @@ func _tick_gates() -> void:
 		g.shut = want
 		if want:
 			for car in cars:
+				if car.knocked_out:
+					continue
 				var rel2: Vector2 = car.global_position - g.centre
 				if absf(rel2.dot(g.across)) < g.half and absf(rel2.dot(g.across.orthogonal())) < 40.0 and absf(car.speed()) < 10.0:
 					gate_blocks += 1
@@ -2224,6 +2240,7 @@ func _tick_trains() -> void:
 				train_hits += 1
 				car.velocity += tr.dir * 240.0
 				car.take_damage(60.0, null)
+				car.bumped.emit(car, TRAIN_HIT)   # the sound, rumble and camera jolt of a hard hit
 
 
 func _build_features() -> void:

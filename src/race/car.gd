@@ -16,6 +16,7 @@ const AIR_TIME_MAX := 0.9
 const LANDING_BOOST := 0.65
 const LANDING_ALIGNMENT := 0.94    ## within about 20 degrees of the direction of the road
 const WRECK_TIME := 3.0
+const RESPAWN_DAMAGE := 45.0       ## a wrecked car comes back patched up to this much damage
 const REVERSE_SPEED := 90.0
 const BRAKE_DECEL := 520.0
 const STEER_FADE_START := 100.0
@@ -68,7 +69,8 @@ var heading := 0.0        ## radians, 0 = nose up (-y)
 var damage := 0.0         ## 0 … 100
 var offset := 0.0         ## distance along the centre line
 var lateral := 0.0        ## signed distance from the centre line
-var race_distance := 0.0  ## total distance driven along the track (laps * length + offset)
+var race_distance := 0.0  ## unwrapped track position (laps * length + offset)
+var _line_up_shift := 0.0  ## distance added or removed by Knockout line-ups
 var lap := 0
 var lap_start := 0.0
 var lap_timed := true     ## false after a catch-up move: the lap was not all driven, so it is not timed
@@ -99,6 +101,13 @@ var hits := 0
 var wrecks_caused := 0
 var wrecks := 0           ## times this car was wrecked
 var offscreen_time := 0.0
+var rounds := 0           ## Knockout: rounds won
+## Knockout: out of the current round. The car is off the road, hidden and inert until the next round's line-up.
+var knocked_out := false:
+	set(value):
+		knocked_out = value
+		visible = not value
+		_set_layers()
 var drift_dir := 0        ## -1 drifting left, 1 drifting right, 0 not drifting
 var drift_charge := 0.0   ## seconds of charge in this drift
 var drift_boost := 0.0    ## seconds of drift boost left
@@ -177,7 +186,7 @@ func place_at(pos: Vector2, h: float, o := NAN) -> void:
 func _set_layers() -> void:
 	var wall := BRIDGE_WALL_LAYER if level > 0 else WALL_LAYER
 	var cars := BRIDGE_CAR_LAYER if level > 0 else CAR_LAYER
-	if wreck_timer > 0.0:
+	if wreck_timer > 0.0 or knocked_out:
 		collision_layer = 0
 		collision_mask = 0
 	elif airborne > 0.0:
@@ -212,7 +221,7 @@ func speed() -> float:
 
 
 func active() -> bool:
-	return wreck_timer <= 0.0
+	return wreck_timer <= 0.0 and not knocked_out
 
 
 ## Whether `now` is a new personal best lap given the previous best `prev` (0: none yet).
@@ -234,6 +243,9 @@ func sample_start(race_clock: float, auto_gas: bool) -> void:
 
 
 func step(dt: float) -> void:
+	if knocked_out:
+		_prev.copy_from(controls)
+		return
 	_count_down(dt)
 	if wreck_timer > 0.0:
 		wreck_timer -= dt
@@ -543,7 +555,7 @@ func _respawn() -> void:
 	var back := track.safe_respawn(fposmod(offset - 70.0, track.length))
 	place_at(track.point_at(back), track.heading_at(back), back)
 	race_distance += _unwrap(offset - old)
-	damage = 45.0
+	damage = RESPAWN_DAMAGE
 	last_hit_by = null
 	last_hit_at = -INF
 	_set_layers()
@@ -563,6 +575,36 @@ func respawn_behind(target: Car, gap: float) -> bool:
 	lap = maxi(lap, floori(race_distance / track.length))
 	lap_timed = false
 	return true
+
+
+## Put the car on the next round's grid without changing its credited progress.
+## An ongoing wreck ends as if the car had respawned.
+func line_up(pos: Vector2, h: float, o: float, distance: float) -> void:
+	knocked_out = false
+	if wreck_timer > 0.0:
+		wreck_timer = 0.0
+		damage = RESPAWN_DAMAGE
+		if _model != null:
+			_model.modulate = Color.WHITE
+	boost_timer = 0.0
+	spin_timer = 0.0
+	place_at(pos, h, o)
+	_line_up_shift += distance - race_distance
+	race_distance = distance
+	lap_timed = false
+	offscreen_time = 0.0
+	last_hit_by = null
+	last_hit_at = -INF
+
+
+## Knockout line-ups change where the car is on the track without counting towards its laps.
+func credited_distance() -> float:
+	return race_distance - _line_up_shift
+
+
+## The first painted finish line at or after the credited distance needed to finish.
+func finish_distance(laps: int) -> float:
+	return (laps + ceilf(snappedf(_line_up_shift, 0.001) / track.length)) * track.length
 
 
 func _unwrap(delta: float) -> float:

@@ -43,6 +43,7 @@ Useful focused commands remain:
 ```sh
 godot --path .                    # play from source
 tools/check.sh                    # compile every script and scene
+tests/unit.sh                     # unit tests in parallel shards, one per CPU
 godot --headless --fixed-fps 60 res://tests/sim.tscn
 godot --fixed-fps 60 res://tests/flow.tscn -- /tmp/rrsr-flow
 ```
