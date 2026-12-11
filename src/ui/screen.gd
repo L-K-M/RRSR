@@ -31,16 +31,11 @@ func _input_screen() -> void:
 
 func _draw() -> void:
 	var size := get_viewport_rect().size
-	# Slowly scrolling dimmed ground behind every menu.
+	# Slowly scrolling dimmed ground behind every menu, tiled by one draw call instead of a loop of
+	# draw_texture over every tile (about 240 draws at 1280x720 before).
 	var ts := _bg.get_size()
 	var off := Vector2(fmod(t * 12.0, ts.x), fmod(t * 6.0, ts.y))
-	var y := -off.y
-	while y < size.y:
-		var x := -off.x
-		while x < size.x:
-			draw_texture(_bg, Vector2(x, y), Color(0.32, 0.34, 0.45))
-			x += ts.x
-		y += ts.y
+	draw_texture_rect(_bg, Rect2(-off, size + off), true, Color(0.32, 0.34, 0.45))
 	_draw_screen(size)
 
 
