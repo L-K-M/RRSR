@@ -41,6 +41,20 @@ func gradient_at(point: Vector2) -> Vector2:
 	return slope
 
 
+## Second derivative of height along the current horizontal velocity, in
+## world pixels/s². Negative values unload the tyres on a convex crest.
+func vertical_acceleration(point: Vector2, velocity: Vector2) -> float:
+	var acceleration := 0.0
+	for i in _centres.size():
+		var d := (point - _centres[i]) * _inverse_radii[i]
+		var f := 1.0 - d.length_squared()
+		if f > 0.0:
+			var speed := velocity * _inverse_radii[i]
+			var along := d.dot(speed)
+			acceleration += 6.0 * _rises[i] * f * (4.0 * along * along - f * speed.length_squared())
+	return acceleration
+
+
 func project(point: Vector2) -> Vector2:
 	return point + RaceProjection.height_offset(height_at(point))
 

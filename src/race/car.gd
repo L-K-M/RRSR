@@ -39,6 +39,9 @@ const DRIFT_YAW_RATE := 3.8
 const DRIFT_HOP := 0.15
 const DRIFT_HOP_HEIGHT := 9.0
 const JUMP_HEIGHT := 24.0
+const CREST_GRAVITY := 480.0       ## world pixels/s² of vertical free fall
+const GRADE_GRAVITY := 205.0       ## longitudinal arcade gravity, tuned against engine acceleration
+const GRADE_SPEED_BIAS := 0.38    ## grade also affects the engine's full-throttle equilibrium
 const DUST_MIN_SPEED := 45.0
 const DUST_INTERVAL_SLOW := 0.16
 const DUST_INTERVAL_FAST := 0.06
@@ -78,6 +81,9 @@ var finish_time := 0.0
 var place := 0
 var alternate_route: AlternateRoute
 var airborne := 0.0
+var _over_crest := false
+var _altitude := 0.0              ## absolute height in crest flight
+var _vertical_speed := 0.0
 var level := 0            ## 0 on the ground, 1 on a bridge (Track.level_at)
 var air_total := 0.0
 var wreck_timer := 0.0
@@ -146,6 +152,7 @@ func setup(d: Driver, t: Track, r: Node) -> void:
 ## say which stretch of road the car is on.
 func place_at(pos: Vector2, h: float, o := NAN) -> void:
 	global_position = pos
+	_reset_flight()
 	heading = h
 	rotation = h
 	velocity = Vector2.ZERO
@@ -244,6 +251,7 @@ func step(dt: float) -> void:
 	_drive(dt)
 	_move(dt)
 	_track_progress()
+	_crest_contact(dt)
 	_update_visuals(dt)
 	_prev.copy_from(controls)
 
@@ -266,9 +274,10 @@ func _drive(dt: float) -> void:
 	if airborne > 0.0:
 		if drift_dir != 0 and not c.drift:
 			_drift_released_in_air = true
-		airborne -= dt
-		if airborne <= 0.0:
-			_land()
+		if not _over_crest:
+			airborne -= dt
+			if airborne <= 0.0:
+				_land()
 		return
 	var vf := speed()
 	_update_drift(dt, vf)
@@ -281,9 +290,15 @@ func _drive(dt: float) -> void:
 	elif drift_boost > 0.0:
 		top *= DRIFT_BOOST_SPEED
 		boost_accel = DRIFT_BOOST_ACCEL
-	var grip_now: float = grip * s.grip
+	var grade := Vector2.ZERO
+	var tyre_load := 1.0
+	if track != null:
+		grade = track.road_relief.gradient_at(global_position)
+		tyre_load = clampf(1.0 + track.road_relief.vertical_acceleration(global_position, velocity) / CREST_GRAVITY, 0.0, 1.0)
+	top *= clampf(1.0 - grade.dot(drive_forward()) * GRADE_SPEED_BIAS, 0.7, 1.25)
+	var grip_now: float = grip * s.grip * lerpf(0.25, 1.0, tyre_load)
 	var speed_k := clampf(absf(vf) / 70.0, 0.0, 1.0) * lerpf(1.0, 0.8, clampf(absf(vf) / max_speed, 0.0, 1.0))
-	var base_turn := steer_rate * speed_k
+	var base_turn := steer_rate * speed_k * lerpf(0.38, 1.0, tyre_load)
 	var turn: float
 	if drift_dir != 0:
 		var into := c.steer * drift_dir
@@ -327,6 +342,10 @@ func _drive(dt: float) -> void:
 		vf = move_toward(vf, top, (s.drag * 2.0 + 60.0) * dt)
 	# Sideways grip: low grip (ice, oil) lets the car slide.
 	vl *= exp(-grip_now * dt)
+	# Tyres and rolling resistance hold a stationary car. At speed gravity
+	# acts along the actual line of travel, including when reversing.
+	var grade_pull := -GRADE_GRAVITY * grade.dot(fwd) / (1.0 + grade.length_squared())
+	vf += grade_pull * smoothstep(0.0, 25.0, absf(vf)) * dt
 	velocity = fwd * vf + right * vl
 	if track != null and track.crosswind != 0.0:
 		velocity += track.tangent_at(offset).orthogonal() * track.gust() * track.crosswind * dt
@@ -501,7 +520,7 @@ func _wreck() -> void:
 	wrecks += 1
 	end_drift(false)
 	wreck_timer = WRECK_TIME
-	airborne = 0.0
+	_reset_flight()
 	boost_timer = 0.0
 	drift_boost = 0.0
 	_set_layers()
@@ -538,9 +557,6 @@ func respawn_behind(target: Car, gap: float) -> bool:
 	# Laps skipped this way count as done but are not timed (no fake fastest lap).
 	lap = maxi(lap, floori(race_distance / track.length))
 	lap_timed = false
-	airborne = 0.0
-	_set_layers()
-	_update_pose()
 	return true
 
 
@@ -550,6 +566,36 @@ func _unwrap(delta: float) -> float:
 	if delta > track.length * 0.5:
 		return delta - track.length
 	return delta
+
+
+func _reset_flight() -> void:
+	airborne = 0.0
+	air_total = 0.0
+	_over_crest = false
+	_altitude = 0.0
+	_vertical_speed = 0.0
+
+
+## Ramps keep their authored flight. At a natural crest the tyres can only
+## push: when following the falling road would need more than gravity, the
+## car keeps its vertical momentum until it intersects the surface again.
+func _crest_contact(dt: float) -> void:
+	if not active():
+		return
+	var relief := track.road_relief
+	if _over_crest:
+		_altitude += (_vertical_speed - 0.5 * CREST_GRAVITY * dt) * dt
+		_vertical_speed -= CREST_GRAVITY * dt
+		if _altitude <= relief.height_at(global_position):
+			_land()
+		return
+	if airborne > 0.0 or finished or relief.vertical_acceleration(global_position, velocity) >= -CREST_GRAVITY:
+		return
+	_over_crest = true
+	_altitude = relief.height_at(global_position)
+	_vertical_speed = relief.gradient_at(global_position).dot(velocity)
+	airborne = dt  # Positive until contact; ramp flights count down instead.
+	_set_layers()
 
 
 func launch(strength: float) -> void:
@@ -565,6 +611,8 @@ func launch(strength: float) -> void:
 
 
 func _land() -> void:
+	var landed_from_ramp := not _over_crest
+	_over_crest = false
 	airborne = 0.0
 	if level > 0 and _fall_to_lower_road(track.missed_jump_deck(offset, lateral)):
 		return
@@ -575,7 +623,7 @@ func _land() -> void:
 	if race != null:
 		var ground := track.surface_at(global_position, offset, lateral, level)
 		race.landing(global_position, velocity, ground, level)
-		if race.racing() and not finished and _clean_landing(ground):
+		if landed_from_ramp and race.racing() and not finished and _clean_landing(ground):
 			drift_boost = maxf(drift_boost, LANDING_BOOST)
 			fired.emit(self, "landing_boost")
 
@@ -601,8 +649,6 @@ func _fall_to_lower_road(jump: Dictionary) -> bool:
 	race_distance -= fposmod(offset - lower, track.length)
 	place_at(landing, track.heading_at(lower), lower)
 	velocity = track.tangent_at(lower) * landing_speed
-	airborne = 0.0
-	_set_layers()
 	surface = track.surface_at(global_position, offset, lateral)
 	off_track = false
 	if race != null:
@@ -737,6 +783,8 @@ func _draw_exhaust() -> void:
 
 
 func visual_height() -> float:
+	if _over_crest:
+		return maxf(0.0, _altitude - track.road_relief.height_at(global_position))
 	if airborne > 0.0:
 		return sin((1.0 - airborne / air_total) * PI) * JUMP_HEIGHT
 	var hop_phase := _drift_hop / DRIFT_HOP
@@ -747,7 +795,12 @@ func _update_pose() -> void:
 	if _model == null:
 		return
 	var lift := visual_height()
-	_model.pose(rotation, lift)
+	var ground_grade := track.road_relief.gradient_at(global_position)
+	var body_grade := ground_grade
+	if _over_crest and velocity.length_squared() > 1.0:
+		var direction := velocity.normalized()
+		body_grade += direction * (_vertical_speed / velocity.length() - ground_grade.dot(direction))
+	_model.pose(rotation, lift, ground_grade, body_grade)
 	sparks.position = RaceProjection.height_offset(lift).rotated(-rotation)
 	sparks.queue_redraw()
 
