@@ -43,6 +43,7 @@ var q := {}
 var player: Driver
 var sel := 0
 var answered := -1
+var _cash_change := 0
 
 
 ## Chooses (once per race) a player and a question, or {} for no interview this time.
@@ -95,7 +96,8 @@ func _input_screen() -> void:
 			r[1] = "accept"
 		if r[1] == "accept" and t > 0.5:
 			answered = sel
-			player.money += int(q.a[sel][1])
+			_cash_change = maxi(int(q.a[sel][1]), -player.money)
+			player.money += _cash_change
 			t = 0.0
 	elif t > 0.6 and (Devices.just_pressed(player.device, "accept") or take_tap() >= 0 or Devices.any_just_pressed("start") != ""):
 		Game.goto("ui/shop")
@@ -124,7 +126,7 @@ func _draw_screen(size: Vector2) -> void:
 	var answers: Array = q.a.map(func(a): return a[0])
 	_rows = menu(answers, answered if answered >= 0 else sel, 160.0, 440.0)
 	if answered >= 0:
-		var m: int = q.a[answered][1]
+		var m := _cash_change
 		var s := "BONUS %s" % UI.money(m) if m > 0 else ("FINE %s" % UI.money(-m) if m < 0 else "NO MONEY CHANGES HANDS")
 		centre(s, 230, UI.GOLD if m > 0 else (UI.BAD if m < 0 else UI.DIM), UI.M)
 		centre("PRESS A TO GO TO THE SHOP", size.y - 14, UI.DIM)

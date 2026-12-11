@@ -165,6 +165,22 @@ func test_press_pick_is_per_season() -> void:
 	check(d.is_empty() or d.player in Game.humans, "interview for a driver from an earlier season")
 
 
+func test_press_fine_cannot_overdraw_cash() -> void:
+	var driver := _human("kb_a")
+	for balance in [125, 550]:
+		var press := Press.new()
+		press.player = driver
+		press.q = Press.QUESTIONS.rough[0]
+		press.t = 1.0
+		press._tapped = 0
+		driver.money = balance
+		press._input_screen()
+		check(press.answered == 0, "the press room did not record the answer")
+		check(driver.money == maxi(0, balance - 400), "the fine charged the wrong amount")
+		check(press._cash_change == driver.money - balance, "displayed amount differs from the charge")
+		press.free()
+
+
 ## Only players who drove in the race can be interviewed, not one knocked out in an earlier round.
 func test_press_skips_players_who_did_not_race() -> void:
 	var a := _human("kb_a")
