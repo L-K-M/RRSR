@@ -29,6 +29,7 @@ const WALL_GRID_CELL := 64.0    ## cell size of the grid that finds the wall seg
 const WALL_WIDTH := 8.0         ## the drawn wall line
 const GAP_WATER := 6.0          ## how far past the verge the water of a gap is drawn
 const FEATURE_GUARD := 70.0     ## walls hug the verge this far around gaps, gates and level crossings
+const TRAIN_HIT := 300.0        ## how hard a train hits, on the scale Car.bumped uses for wall hits
 const SIDE_SECTION_GROW := 0.25  ## a one-sided section grows to full cover over this share of its length
 ## Scenery. Shapes and heights (a share of the prop's size) for props that stand up; the rest lie flat (flowers,
 ## a fumarole, a boat on the water).
@@ -314,7 +315,14 @@ func build(d: Dictionary) -> void:
 	_build_drop_jumps()
 	for spec: Dictionary in data.get("routes", []):
 		alternate_routes.append(AlternateRoute.new(self, spec))
-	_compute_walls()
+	_compute_wall_margins()
+	var main_wall_runs := _wall_runs(1.0) + _wall_runs(-1.0)
+	var route_wall_runs := _route_wall_runs()
+	# Index the same wall paths the builder will draw and use for collision.
+	_wall_segments = PackedVector2Array()
+	_wall_cells = {}
+	for run in main_wall_runs + route_wall_runs:
+		_index_wall(run.points, run.closed)
 	var ground := _build_ground()
 	# On the ground, under everything else: the road crosses each creek at its gap. Each keeps clear of the ones
 	# laid before it.
@@ -342,7 +350,8 @@ func build(d: Dictionary) -> void:
 	add_child(_patch_layer)
 	# How the road has worn, under the patches and the dressing that lie on it.
 	wear = RoadWear.new()
-	wear.build(self)
+	var road_survey := TyreMarks.Survey.new(self, 0)
+	wear.build(self, road_survey)
 	_patch_layer.add_child(wear)
 	_build_patches()
 	for route in alternate_routes:
@@ -356,9 +365,9 @@ func build(d: Dictionary) -> void:
 	dressing = SurfaceDressing.new()
 	dressing.build(self)
 	_patch_layer.add_child(dressing)
-	marks.append(_tyre_marks(0))
+	marks.append(_tyre_marks(0, road_survey))
 	_patch_layer.add_child(marks[0])   # over the dressing, under the oil dropped during the race
-	_build_walls()
+	_build_walls(main_wall_runs, route_wall_runs)
 	_build_pads(1)   # on the bridge decks, which _build_walls lays
 	_build_start()
 	terrain.add_relief(self, ground)
@@ -856,11 +865,11 @@ func _gate_closes_in(g: Dictionary) -> float:
 	return g.open - tt if tt < g.open else 0.0
 
 
-## A train is on the crossing or will reach it within about two seconds.
-func _train_near(tr: Dictionary) -> bool:
+## A train is on the crossing or will reach it within about two seconds, and `wait` seconds more.
+func _train_near(tr: Dictionary, wait := 0.0) -> bool:
 	var length_px := float(tr.cars + 1) * 44.0
 	var head: float = tr.head
-	return head > -tr.speed * 2.2 and head - length_px < 40.0
+	return head > -tr.speed * (2.2 + wait) and head - length_px < 40.0
 
 
 func gap_ahead(o: float, ahead: float) -> bool:
@@ -953,15 +962,16 @@ func busy_crossing_ahead(o: float, ahead: float) -> float:
 
 
 ## Is offset `o` a fair place to put a car back on the road: not in or just before a gap (see safe_respawn),
-## not under a closed gate, not on a level crossing with a train coming.
-func respawn_clear(o: float) -> bool:
+## not under a closed gate, not on a level crossing with a train coming. A car held still there for `wait`
+## seconds first, as on a Knockout line-up, needs that much more warning of a closing gate or a train.
+func respawn_clear(o: float, wait := 0.0) -> bool:
 	if safe_respawn(o) != o:
 		return false
 	for g in gates:
-		if absf(_signed_gap(o, g.at)) < 40.0 and (g.shut or _gate_closes_in(g) < 1.0):
+		if absf(_signed_gap(o, g.at)) < 40.0 and (g.shut or _gate_closes_in(g) < 1.0 + wait):
 			return false
 	for tr in trains:
-		if absf(_signed_gap(o, tr.at)) < 60.0 and _train_near(tr):
+		if absf(_signed_gap(o, tr.at)) < 60.0 and _train_near(tr, wait):
 			return false
 	return true
 
@@ -1025,9 +1035,9 @@ func marks_on(level: int) -> TyreMarks:
 	return marks[mini(level, marks.size() - 1)]
 
 
-func _tyre_marks(level: int) -> TyreMarks:
+func _tyre_marks(level: int, survey: TyreMarks.Survey = null) -> TyreMarks:
 	var m := TyreMarks.new()
-	m.build(self, level)
+	m.build(self, level, survey)
 	return m
 
 
@@ -1076,9 +1086,15 @@ func tick(dt: float) -> void:
 ## measured along each column's own lane: on the inside of a bend the lane is shorter than the centre line,
 ## and spacing by the centre line put long cars on top of each other there.
 func grid_offset(i: int) -> float:
-	var want := 28.0 + (i / 2) * GRID_ROW_SPACING + (i % 2) * 14.0
+	return lineup_offset(0.0, i, 28.0)
+
+
+## A line-up like the starting grid, its front car `lead` px behind offset `front`: the offset of slot `i`, not
+## wrapped to the lap. lineup_slot gives the slot's position.
+func lineup_offset(front: float, i: int, lead := 0.0) -> float:
+	var want := lead + (i / 2) * GRID_ROW_SPACING + (i % 2) * 14.0
 	var side := _grid_side(i)
-	var o := 0.0
+	var o := front
 	var walked := 0.0
 	var prev := _grid_lane(o, side)
 	while walked < want:
@@ -1091,6 +1107,10 @@ func grid_offset(i: int) -> float:
 
 func grid_slot(i: int) -> Vector2:
 	return _grid_lane(grid_offset(i), _grid_side(i))
+
+
+func lineup_slot(front: float, i: int) -> Vector2:
+	return _grid_lane(lineup_offset(front, i), _grid_side(i))
 
 
 static func _grid_side(i: int) -> float:
@@ -1152,7 +1172,7 @@ func _offset_loop(side: float, margin: float, prune := true) -> PackedVector2Arr
 ## - near another part of the track it stops short of the half-way line, so a car never gets closer to the
 ##   other road's centre line than to its own and lap counting cannot jump across.
 ## Walls then swing in and out no faster than WALL_SLOPE.
-func _compute_walls() -> void:
+func _compute_wall_margins() -> void:
 	var n := centre.size()
 	var step := length / n
 	var cell := 64.0
@@ -1205,11 +1225,6 @@ func _compute_walls() -> void:
 			for i in range(n - 1, -1, -1):
 				m[i] = minf(m[i], m[(i + 1) % n] + WALL_SLOPE * step)
 		wall_margins.append(m)
-	# File the walls' segments now: the scenery is placed against them before the walls are built.
-	_wall_segments = PackedVector2Array()
-	_wall_cells = {}
-	for run in _wall_runs(1.0) + _wall_runs(-1.0) + _route_wall_runs():
-		_index_wall(run.points, run.closed)
 
 
 ## How far beyond the road edge (up to `most`) the wall at sample `i` may stand before it gets as close to
@@ -1623,7 +1638,7 @@ func _build_box_junction(c: Dictionary) -> void:
 		add_child(line)
 
 
-func _build_walls() -> void:
+func _build_walls(main_runs: Array[Dictionary], route_runs: Array[Dictionary]) -> void:
 	var body := StaticBody2D.new()
 	body.collision_layer = 1
 	body.collision_mask = 0
@@ -1638,8 +1653,7 @@ func _build_walls() -> void:
 	# still in the sun.
 	var shadows := Node2D.new()
 	add_child(shadows)
-	var main_runs := _wall_runs(1.0) + _wall_runs(-1.0)
-	for run in main_runs + _route_wall_runs():
+	for run in main_runs + route_runs:
 		var points: PackedVector2Array = run.points
 		wall_lines.append(points + PackedVector2Array([points[0]]) if run.closed else points)
 		if run.closed:
@@ -2053,6 +2067,8 @@ func _tick_gates() -> void:
 		if want and not g.shut:
 			# Never close on top of a car: wait until the gateway is clear.
 			for car in cars:
+				if car.knocked_out:
+					continue
 				var rel: Vector2 = car.global_position - g.centre
 				var reach: float = g.half + car.size.length() * 0.5
 				if absf(rel.dot(g.across.orthogonal())) < car.size.y * 0.6 + 6.0 and absf(rel.dot(g.across)) < reach:
@@ -2061,6 +2077,8 @@ func _tick_gates() -> void:
 		g.shut = want
 		if want:
 			for car in cars:
+				if car.knocked_out:
+					continue
 				var rel2: Vector2 = car.global_position - g.centre
 				if absf(rel2.dot(g.across)) < g.half and absf(rel2.dot(g.across.orthogonal())) < 40.0 and absf(car.speed()) < 10.0:
 					gate_blocks += 1
@@ -2083,7 +2101,8 @@ func _tick_crossings() -> void:
 		c.busy_a = false
 		c.busy_b = false
 		for car in cars:
-			if not car.active():
+			# A car on its cool-down lap passes through the others: nobody needs to stop for it.
+			if not car.active() or car.finished:
 				continue
 			if fposmod(c.a - car.offset, length) < CROSSING_WARN or absf(_signed_gap(car.offset, c.a)) < clear:
 				c.busy_a = true
@@ -2214,7 +2233,7 @@ func _tick_trains() -> void:
 		if not running:
 			continue
 		for car in cars:
-			if not car.active() or car.airborne > 0.0 or tr.hit.has(car):
+			if not car.active() or car.finished or car.airborne > 0.0 or tr.hit.has(car):
 				continue
 			var rel: Vector2 = car.global_position - tr.centre
 			var along := rel.dot(tr.dir)
@@ -2224,6 +2243,7 @@ func _tick_trains() -> void:
 				train_hits += 1
 				car.velocity += tr.dir * 240.0
 				car.take_damage(60.0, null)
+				car.bumped.emit(car, TRAIN_HIT)   # the sound, rumble and camera jolt of a hard hit
 
 
 func _build_features() -> void:

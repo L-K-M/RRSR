@@ -63,12 +63,12 @@ var _ruts := PackedVector2Array()
 var _rut_colors := PackedColorArray()
 
 
-func build(track: Track) -> void:
+func build(track: Track, survey: TyreMarks.Survey) -> void:
 	_track = track
 	_rng.seed = hash(track.id + "/wear")
 	_age.seed = _rng.randi()
 	_age.frequency = 1.0 / AGE_SPAN
-	_road = TyreMarks.Survey.new(track, 0)
+	_road = survey
 	var surface := track.road_surface
 	if surface in TyreMarks.PAVED:
 		if track.environment.is_empty():

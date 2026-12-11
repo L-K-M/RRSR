@@ -91,7 +91,8 @@ class _Chunk extends Node2D:
 
 
 ## The marks laid during the race, in chunks. Past MAX_CHUNKS the oldest goes, and the older half fades out
-## towards it, so marks do not vanish all at once.
+## towards it, so marks do not vanish all at once. The dropped chunk is queue_free()d, not free()d mid-frame;
+## until the frame ends it is still in the tree, so the live count skips queued-for-deletion children.
 class _Stream extends Node2D:
 
 	func add(a: Vector2, b: Vector2, col: Color) -> void:
@@ -100,26 +101,42 @@ class _Stream extends Node2D:
 		if last == null or last.colors.size() >= CHUNK:
 			last = _Chunk.new()
 			add_child(last)
-			if get_child_count() > MAX_CHUNKS:
-				get_child(0).free()
+			if _live_count() > MAX_CHUNKS:
+				_live()[0].queue_free()
 			_fade()
 		last.add(a, b, col)
 		last.queue_redraw()
 
 	func points() -> PackedVector2Array:
 		var out := PackedVector2Array()
-		for c: _Chunk in get_children():
-			out.append_array(c.points)
+		for c in _live():
+			out.append_array((c as _Chunk).points)
 		return out
 
+	## The chunks still in the tree: the ones queue_free()d last rollover are excluded until they are gone.
+	func _live() -> Array:
+		var out: Array = []
+		for c in get_children():
+			if not c.is_queued_for_deletion():
+				out.append(c)
+		return out
+
+	func _live_count() -> int:
+		var n := 0
+		for c in get_children():
+			if not c.is_queued_for_deletion():
+				n += 1
+		return n
+
 	func _fade() -> void:
-		var n := get_child_count()
+		var live := _live()
+		var n := live.size()
 		for i in n:
 			var age := float(n - 1 - i) / MAX_CHUNKS
-			(get_child(i) as CanvasItem).modulate.a = TyreMarks.alpha_step(clampf((1.0 - age) * 2.0, 0.0, 1.0))
+			(live[i] as CanvasItem).modulate.a = TyreMarks.alpha_step(clampf((1.0 - age) * 2.0, 0.0, 1.0))
 
 
-func build(track: Track, level: int) -> void:
+func build(track: Track, level: int, survey: Survey = null) -> void:
 	_track = track
 	_level = level
 	_rng.seed = hash(track.id) + level
@@ -128,7 +145,7 @@ func build(track: Track, level: int) -> void:
 		var streaks := _Chunk.new()
 		streaks.width = 1.0
 		var launches := _Chunk.new()
-		_lay_bends(streaks)
+		_lay_bends(streaks, survey if survey != null else Survey.new(track, level))
 		if level == 0 and surface in PAVED:
 			_lay_launches(launches)
 		for c in [streaks, launches]:
@@ -236,9 +253,8 @@ func laid_with_track() -> PackedVector2Array:
 
 
 ## Streaks along the line through each bend on this level, and braking streaks into the sharpest.
-func _lay_bends(chunk: _Chunk) -> void:
+func _lay_bends(chunk: _Chunk, road: Survey) -> void:
 	var col := RUBBER if _track.road_surface in PAVED else RUT
-	var road := Survey.new(_track, _level)
 	for b: Vector2i in road.bends():
 		var span := b.y - b.x
 		for i in int(clampf(span * STREAK_STEP / 14.0, 4.0, 22.0)):

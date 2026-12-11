@@ -9,12 +9,27 @@ const MAX_CARS := MAX_HUMANS + 1
 ## The full name (the project name, used for files and folders, is the short "RRSR").
 const TITLE := "RRSR: Radical Ramming Speed Racing"
 
-enum QuickRules { CLASSIC, STOCK, MAYHEM }
+enum QuickRules { CLASSIC, STOCK, MAYHEM, KNOCKOUT }
+## Knockout is a contest between players: it needs at least two, and it has no computer cars.
+const KNOCKOUT_MIN_PLAYERS := 2
+## The COMPUTER DRIVERS option. EASY drivers keep to DRIVER_PACE of their top speed, except just before a gap or a
+## jump, which they take flat out. Their cars are no slower, so they clear every jump a NORMAL driver clears:
+## lowering their skill instead left the slowest car, once damaged, falling through Pretzel Flyover's drop jump
+## every lap. HARD drivers get more skill (top speed, acceleration, and drifting from 0.9 up). Aggression
+## (boost-pad lines, corner entry, how often they fire) scales at both ends. NORMAL keeps each series' own numbers,
+## and the random draws are the same at every level.
+enum DriverLevel { EASY, NORMAL, HARD }
+const DRIVER_SKILL_SHIFT := [0.0, 0.0, 0.04]
+const DRIVER_PACE := [0.85, 1.0, 1.0]
+const DRIVER_AGGRESSION_SCALE := [0.7, 1.0, 1.15]
 
 const STOCK_AMMO := {"rocket": 0, "mine": 0, "homing": 0, "oil": 0, "boost": 1}
 const MAYHEM_AMMO := {"rocket": 8, "mine": 5, "homing": 2, "oil": 2, "boost": 2}
 
-var settings := {"laps": 4, "rumble": true, "cars": 8, "sfx": 1.0, "music": 0.7, "touch_gas": true, "fullscreen": false, "effects": true, "minimap": true}
+## The settings a fresh install starts with; the test runner resets to these so a player's saved file
+## cannot change what a test builds.
+const DEFAULT_SETTINGS := {"laps": 4, "rumble": true, "cars": 8, "sfx": 1.0, "music": 0.7, "touch_gas": true, "fullscreen": false, "effects": true, "minimap": true, "drivers": DriverLevel.NORMAL}
+var settings := DEFAULT_SETTINGS.duplicate()
 var humans: Array[Driver] = []      ## joined players, slot order
 var field: Array[Driver] = []       ## everyone in the season (humans + computer)
 var series := 0
@@ -27,6 +42,8 @@ var last_track := ""
 var autopilot := false              ## tests and demos: computer drives the human cars
 var season_id := 0                  ## counts started seasons and quick races (keys per-race caches)
 var new_unlocks: Array[Dictionary] = []  ## cars won in the last race: {driver, id, why}
+var settings_path := SAVE_PATH      ## where save_settings() writes by default; tests point it elsewhere
+var new_records: Array[Dictionary] = []  ## lap records set by humans in the last race: {driver, time, previous}
 
 
 func _ready() -> void:
@@ -37,6 +54,7 @@ func _ready() -> void:
 	if settings.fullscreen and not OS.has_feature("mobile") and not OS.has_feature("web"):
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	Garage.load_file()
+	Records.load_file()
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 
 
@@ -56,6 +74,28 @@ func rebind_joypad(device: String, connected: Array) -> bool:
 			h.device = device
 			return true
 	return false
+
+
+## F11 anywhere, or Ctrl+Cmd+F as in other Mac apps, switches fullscreen and remembers it. Not Alt+Enter: ENTER is
+## the arrow keys' accept, and menus read the keys directly, so the same press would also pick a menu row.
+func _unhandled_input(event: InputEvent) -> void:
+	if is_fullscreen_shortcut(event) and not OS.has_feature("mobile") and not OS.has_feature("web"):
+		set_fullscreen(DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN)
+		get_viewport().set_input_as_handled()
+
+
+static func is_fullscreen_shortcut(event: InputEvent) -> bool:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo:
+		return false
+	return key.keycode == KEY_F11 or (key.keycode == KEY_F and key.ctrl_pressed and key.meta_pressed)
+
+
+## Switches the window to fullscreen or back and saves the choice.
+func set_fullscreen(on: bool) -> void:
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)
+	settings.fullscreen = on
+	save_settings()
 
 
 func _notification(what: int) -> void:
@@ -121,6 +161,7 @@ func _make_field() -> void:
 	for h in humans:
 		h.money = Catalog.START_MONEY
 		h.points = 0
+		h.places = []
 		h.licence = 3
 		h.licence_bought = false
 		h.out = false
@@ -137,26 +178,37 @@ func _make_field() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1000 + series * 77 + humans.size()
 	var names: Array = Catalog.AI_NAMES.duplicate()
-	var total := maxi(int(settings.cars), humans.size() + 1)
+	var total := field_size()
 	var skill: float = Catalog.SERIES[series].skill
+	var level: int = settings.drivers
+	var shift: float = DRIVER_SKILL_SHIFT[level]
 	var i := 0
 	while field.size() < total:
 		var d := Driver.new()
 		d.name = names[(i * 5 + series * 3) % names.size()]
 		d.color = Catalog.AI_COLORS[i % Catalog.AI_COLORS.size()]
-		d.skill = clampf(skill + rng.randf_range(-0.05, 0.03), 0.75, 1.02)
-		d.aggression = rng.randf_range(0.3, 1.0)
+		d.skill = clampf(skill + rng.randf_range(-0.05, 0.03) + shift, 0.75, 1.02 + shift)
+		d.aggression = minf(rng.randf_range(0.3, 1.0) * DRIVER_AGGRESSION_SCALE[level], 1.0)
 		d.lane = rng.randf_range(-0.35, 0.35)
+		d.pace = DRIVER_PACE[level]
 		d.ammo = {"rocket": 6, "mine": 4, "homing": 1 if series > 0 else 0, "oil": 1, "boost": 1}
 		d.model = _ai_car(rng, field)
 		field.append(d)
 		i += 1
-	if quick and quick_rules != QuickRules.CLASSIC:
+	if quick and quick_rules in [QuickRules.STOCK, QuickRules.MAYHEM]:
 		var mayhem := quick_rules == QuickRules.MAYHEM
 		var stock := MAYHEM_AMMO if mayhem else STOCK_AMMO
 		for d in field:
 			d.ram = mayhem
 			d.ammo = stock.duplicate()
+
+
+## Cars on the grid: the players and enough computer drivers to make up the field size in the options, at
+## least one. A Knockout race is the players alone.
+func field_size() -> int:
+	if quick and quick_rules == QuickRules.KNOCKOUT:
+		return humans.size()
+	return maxi(int(settings.cars), humans.size() + 1)
 
 
 ## A car for a computer driver from the series' classes, different from the cars already in the field when
@@ -198,7 +250,7 @@ func series_length() -> int:
 	return 1 if quick else Catalog.SERIES[series].tracks.size()
 
 
-## Grid order: first race shuffled (seeded), later ones by points, leader at the back.
+## Grid order: first race shuffled (seeded), later ones in reverse cup order (standings()), leader at the back.
 func grid_order() -> Array[Driver]:
 	var order: Array[Driver] = field.filter(func(d): return not d.out)
 	if round_index == 0:
@@ -210,7 +262,7 @@ func grid_order() -> Array[Driver]:
 			order[k] = order[j]
 			order[j] = t
 	else:
-		order.sort_custom(func(a, b): return a.points < b.points)
+		order.sort_custom(func(a, b): return _ranks_above(b, a))
 	return order
 
 
@@ -238,6 +290,8 @@ func finish_race(order: Array[Driver]) -> void:
 			d.damage = 0.0
 			d.ammo.rocket = maxi(d.ammo.rocket, 5)
 			d.ammo.mine = maxi(d.ammo.mine, 3)
+	for d in field:
+		d.places.append(order.find(d) + 1)
 	if not quick:
 		_award_cars(order)
 
@@ -325,10 +379,32 @@ func can_buy_licence(d: Driver) -> bool:
 	return d.out and not d.licence_bought and d.money >= Catalog.LICENCE_PRICE
 
 
+## The cup table, in the same order on every screen and for the title: see _ranks_above().
 func standings() -> Array[Driver]:
 	var s: Array[Driver] = field.duplicate()
-	s.sort_custom(func(a, b): return a.points > b.points)
+	s.sort_custom(_ranks_above)
 	return s
+
+
+## Whether `a` is ahead of `b` in the cup: more points; on equal points more wins, then more second places and so
+## on (countback); then the better place in the latest race both drove; then the earlier entry in the field.
+## No two drivers compare equal, so sorting cannot shuffle a tie between screens.
+func _ranks_above(a: Driver, b: Driver) -> bool:
+	if a.points != b.points:
+		return a.points > b.points
+	for place in range(1, field.size() + 1):
+		var count_a := a.places.count(place)
+		var count_b := b.places.count(place)
+		if count_a != count_b:
+			return count_a > count_b
+	var na := a.places.size()
+	var nb := b.places.size()
+	for k in mini(na, nb):
+		var pa := a.places[na - 1 - k]
+		var pb := b.places[nb - 1 - k]
+		if pa > 0 and pb > 0 and pa != pb:
+			return pa < pb
+	return field.find(a) < field.find(b)
 
 
 func goto(scene: String) -> void:
@@ -336,7 +412,9 @@ func goto(scene: String) -> void:
 	get_tree().change_scene_to_file("res://src/%s.tscn" % scene)
 
 
-func save_settings(path := SAVE_PATH) -> void:
+func save_settings(path := "") -> void:
+	if path == "":
+		path = settings_path
 	var cfg := ConfigFile.new()
 	for k in settings:
 		cfg.set_value("settings", k, settings[k])
@@ -354,5 +432,6 @@ func _load_settings(path := SAVE_PATH) -> void:
 				"laps": settings[k] = int(clampf(v, 1, MAX_LAPS))
 				"cars": settings[k] = int(clampf(v, 2, MAX_CARS))
 				"sfx", "music": settings[k] = clampf(v, 0.0, 1.0)
+				"drivers": settings[k] = int(clampf(v, 0, DriverLevel.size() - 1))
 		elif typeof(v) == TYPE_BOOL and typeof(settings[k]) == TYPE_BOOL:
 			settings[k] = v

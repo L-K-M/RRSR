@@ -41,15 +41,26 @@ const PROFILES := {
 	"cabover":     [0.93, 0.97, 0.97, 0.33, -0.48, -0.10, 0.91, 0.50],
 }
 
+const MIN_FACE_AREA := 0.01   ## square world pixels; smaller faces (the tip of a spike) are left out
+
 class Face:
 	var vertices: PackedVector3Array
 	var normal: Vector3
+	var area: float
 	var colour: Color
 	var uvs: PackedVector2Array
 
 	func _init(points: PackedVector3Array, paint: Color) -> void:
 		vertices = points
-		normal = (points[1] - points[0]).cross(points[2] - points[0]).normalized()
+		# Newell's method: every vertex counts, so a ring with a collapsed or sharply tapered corner keeps
+		# its true facing (three points alone can flip or vanish there).
+		var sum := Vector3.ZERO
+		for i in points.size():
+			var a := points[i]
+			var b := points[(i + 1) % points.size()]
+			sum += Vector3((a.y - b.y) * (a.z + b.z), (a.z - b.z) * (a.x + b.x), (a.x - b.x) * (a.y + b.y))
+		normal = sum.normalized()
+		area = sum.length() * 0.5
 		colour = paint
 
 static var _liveries := {}
@@ -64,6 +75,9 @@ var _body_grade := Vector2.ZERO
 
 
 func setup(model: Dictionary, paint: Color) -> void:
+	if CarShapes.SHAPES.has(model.body):
+		_build(model, paint, CarShapes.SHAPES[model.body])
+		return
 	var size: Vector2 = model.size
 	var style: String = model.body
 	var profile: Array = PROFILES[style]
@@ -107,6 +121,57 @@ func setup(model: Dictionary, paint: Color) -> void:
 	_loft(cabin, lid, GLASS, TYRE.lightened(0.10) if open else paint, Vector2.ZERO if open else size)
 
 
+## A body made of the parts in its CarShapes entry, in their order: wheels first, then what stands on them.
+func _build(model: Dictionary, paint: Color, shape: Dictionary) -> void:
+	var size: Vector2 = model.size
+	_decals = _livery(model.livery, model.livery_color)
+	var corner := CarShapes.ROUND_BEVEL if shape.get("round", false) else -1.0
+	_footprint = _ring(size.x * 0.95, 1.0, 1.0, -size.y * 0.5, size.y * 0.5, 0.0, 0.0, corner)
+	for part: Array in shape.parts:
+		var options: Dictionary = part[8] if part.size() > 8 else {}
+		_part(part, options, part[1], size, paint)
+		if options.get("mirror", false):
+			_part(part, options, -part[1], size, paint)
+
+
+func _part(part: Array, options: Dictionary, across: float, size: Vector2, paint: Color) -> void:
+	var kind: String = part[0]
+	var x := across * size.x
+	var z: float = part[2] * size.y
+	var width: float = part[3] * size.x
+	var length: float = part[4] * size.y
+	var y: float = part[5] * size.x
+	var height: float = part[6] * size.x
+	var colour := CarShapes.colour(part[7], paint)
+	var nose: float = options.get("nose", 1.0)
+	var tail: float = options.get("tail", 1.0)
+	var front := z - length * 0.5
+	var rear := z + length * 0.5
+	var corner := CarShapes.ROUND_BEVEL if kind in ["round", "dome"] or options.get("round", false) else -1.0
+	var top_colour := CarShapes.colour(options.get("cap", part[7]), paint)
+	var decals := size if options.get("livery", false) else Vector2.ZERO
+	match kind:
+		"panel":
+			_add(Face.new(_ring(width, nose, tail, front, rear, y, x, corner), colour))
+		"wheel":
+			var bottom := _ring(width, 1.0, 1.0, z - length * 0.45, z + length * 0.45, y, x)
+			var tread := _ring(width, 1.0, 1.0, front, rear, y + height, x)
+			_loft(bottom, tread, colour, colour.lightened(0.11))
+		"dome":
+			# Two steps: steep sides, then a shoulder up to a flatter crown.
+			var base := _ring(width, nose, tail, front, rear, y, x, corner)
+			var shoulder := _ring(width * 0.86, nose, tail, front + length * 0.07, rear - length * 0.07, y + height * 0.6, x, corner)
+			var crown := _ring(width * 0.5, nose, tail, front + length * 0.25, rear - length * 0.25, y + height, x, corner)
+			_loft(base, shoulder, colour, colour, Vector2.ZERO, false)
+			_loft(shoulder, crown, colour, top_colour, decals)
+		_:
+			var scale: float = options.get("top", 1.0)
+			var inset: Array = options.get("in", [0.0, 0.0])
+			var base := _ring(width, nose, tail, front, rear, y, x, corner)
+			var lid := _ring(width * scale, nose, tail, front + length * inset[0], rear - length * inset[1], y + height, x, corner)
+			_loft(base, lid, colour, top_colour, decals)
+
+
 func pose(yaw: float, lift: float, ground_grade := Vector2.ZERO, body_grade := Vector2.ZERO) -> void:
 	if _yaw == yaw and _lift == lift and _ground_grade == ground_grade and _body_grade == body_grade:
 		return
@@ -132,6 +197,7 @@ func _draw() -> void:
 	var tilt := Basis(up.cross(back), up, back)
 	var view := tilt.transposed() * Vector3(0.0, RaceProjection.GROUND_SCALE.y, RaceProjection.HEIGHT_SCALE).rotated(Vector3.UP, _yaw)
 	var sun := tilt.transposed() * LIGHT.rotated(Vector3.UP, _yaw)
+	var to_screen := _screen_transform(tilt, heading)
 	var vertices := PackedVector2Array()
 	var colours := PackedColorArray()
 	var indices := PackedInt32Array()
@@ -143,11 +209,8 @@ func _draw() -> void:
 		var shade := Color(light, light, light)
 		var colour := face.colour * shade
 		for vertex in face.vertices:
-			var tilted := tilt * vertex
-			var ground := heading * Vector2(tilted.x, tilted.z)
-			# The course mesh already supplies the ground rise at this corner.
-			var clearance := tilted.y + _lift - _ground_grade.dot(ground)
-			vertices.append(ground + RaceProjection.height_offset(clearance))
+			var p := to_screen * vertex
+			vertices.append(Vector2(p.x, p.y))
 			colours.append(colour)
 		# Faces are triangles or convex caps. Keep painter order within each batch.
 		for i in range(first + 2, vertices.size()):
@@ -164,11 +227,36 @@ func _draw() -> void:
 		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), indices, vertices, colours)
 
 
-## A flat-sided ring, bevelled in the corners. Front and rear widths can be different.
-func _ring(width: float, nose: float, tail: float, front: float, rear: float, y: float, x := 0.0) -> PackedVector3Array:
+## Where a point of the body lands on screen (z is 0): tilted with the body, turned to the heading and raised by its
+## height above the graded ground.
+func _project(vertex: Vector3, tilt: Basis, heading: Transform2D) -> Vector3:
+	var tilted := tilt * vertex
+	var ground := heading * Vector2(tilted.x, tilted.z)
+	# The course mesh already supplies the ground rise at this corner.
+	var clearance := tilted.y + _lift - _ground_grade.dot(ground)
+	var point := ground + RaceProjection.height_offset(clearance)
+	return Vector3(point.x, point.y, 0.0)
+
+
+## _project as one matrix, built from where it puts the axes. Every step is linear in the point (the lift only
+## shifts it), and one matrix product per vertex draws a car in about two thirds of the time.
+func _screen_transform(tilt: Basis, heading: Transform2D) -> Transform3D:
+	var origin := _project(Vector3.ZERO, tilt, heading)
+	var x := _project(Vector3.RIGHT, tilt, heading) - origin
+	var y := _project(Vector3.UP, tilt, heading) - origin
+	var z := _project(Vector3.BACK, tilt, heading) - origin
+	return Transform3D(Basis(x, y, z), origin)
+
+## A flat-sided ring, bevelled in the corners. Front and rear widths can be different. A `corner` of 0 or more
+## cuts the corners by that share of the ring's narrower side (CarShapes.ROUND_BEVEL makes it nearly round).
+func _ring(width: float, nose: float, tail: float, front: float, rear: float, y: float, x := 0.0, corner := -1.0) -> PackedVector3Array:
 	var fw := width * nose * 0.5
 	var rw := width * tail * 0.5
 	var bevel := minf(width * 0.095, (rear - front) * 0.14)
+	if corner >= 0.0:
+		bevel = corner * minf(width * minf(nose, tail), rear - front)
+	# A sharply pointed end would otherwise cross its own corners.
+	bevel = minf(bevel, minf(fw, rw) * 0.9)
 	return PackedVector3Array([
 		Vector3(x - fw + bevel, y, front), Vector3(x - fw, y, front + bevel),
 		Vector3(x - rw, y, rear - bevel), Vector3(x - rw + bevel, y, rear),
@@ -177,22 +265,30 @@ func _ring(width: float, nose: float, tail: float, front: float, rear: float, y:
 	])
 
 
-func _loft(base: PackedVector3Array, cap: PackedVector3Array, sides: Color, top: Color, paint_size := Vector2.ZERO) -> void:
+func _loft(base: PackedVector3Array, cap: PackedVector3Array, sides: Color, top: Color, paint_size := Vector2.ZERO, with_cap := true) -> void:
 	for i in base.size():
 		var next := (i + 1) % base.size()
 		# The tapered corners can twist the side quads. Submit planar triangles so the
 		# silhouette remains valid when a side turns nearly edge-on to the camera.
-		_faces.append(Face.new(PackedVector3Array([base[i], base[next], cap[next]]), sides))
-		_faces.append(Face.new(PackedVector3Array([base[i], cap[next], cap[i]]), sides))
+		_add(Face.new(PackedVector3Array([base[i], base[next], cap[next]]), sides))
+		_add(Face.new(PackedVector3Array([base[i], cap[next], cap[i]]), sides))
+	if not with_cap:
+		return
 	var face := Face.new(cap, top)
 	if paint_size != Vector2.ZERO:
 		for vertex in cap:
 			face.uvs.append(Vector2(vertex.x, vertex.z) / paint_size + Vector2(0.5, 0.5))
-	_faces.append(face)
+	_add(face)
+
+
+## Keeps a face unless it has collapsed to nothing (the point of a spike): those cannot be drawn.
+func _add(face: Face) -> void:
+	if face.area >= MIN_FACE_AREA:
+		_faces.append(face)
 
 
 func _panel(x: float, z: float, width: float, length: float, y: float, colour: Color) -> void:
-	_faces.append(Face.new(_ring(width, 1.0, 1.0, z - length * 0.5, z + length * 0.5, y, x), colour))
+	_add(Face.new(_ring(width, 1.0, 1.0, z - length * 0.5, z + length * 0.5, y, x), colour))
 
 
 static func _livery(kind: String, colour: Color) -> Texture2D:

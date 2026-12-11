@@ -28,7 +28,7 @@ vec3 honey_wood(vec2 p) {
 	// Only the joint itself is dark; its one-pixel bevels carry the varnish instead of an outline.
 	float joint = 1.0 - step(1.0, min(local_x, board_width - local_x));
 	float cross_joint = (1.0 - step(1.0, min(row_y, ROW_H - row_y)))
-		* step(17.0, hash21(vec2(board + 13.0, row)));
+		* step(0.17, hash21(vec2(board + 13.0, row)));
 	float seam = max(joint, cross_joint);
 	float bevel = max(1.0 - step(1.0, min(row_y, ROW_H - row_y)),
 		1.0 - step(1.0, min(local_x, board_width - local_x)));
