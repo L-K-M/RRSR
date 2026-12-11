@@ -14,6 +14,8 @@ var swerve := 0.0
 const DRIFT_SKILL := 0.9
 const DRIFT_BEND := 0.45      ## how sharp the bend ahead must be to start a drift
 const DRIFT_EXIT_BEND := 0.18 ## let go once the road ahead straightens out
+## After the finish: the share of its top speed a car cruises at on its cool-down lap (the car coasts down to it).
+const COOL_DOWN_THROTTLE := 0.55
 
 
 func _init(seed_value: int, preferred_lane: float) -> void:
@@ -36,10 +38,11 @@ func think(car: Car, cars: Array, dt: float) -> void:
 	var tan_now := t.tangent_at(car.offset + 20.0)
 	var bend := bend_ahead(t, car.offset, spd)
 	var want := line(lane, bend) + swerve
-	if car.level == 0 and car.alternate_route == null and car.driver.ammo.rocket + car.driver.ammo.homing <= 1:
+	var racing := not car.finished
+	if racing and car.level == 0 and car.alternate_route == null and car.driver.ammo.rocket + car.driver.ammo.homing <= 1:
 		want = car.race.pickups.resupply_lane(car.offset, t.length, look + 85.0, want, car.driver.ammo)
 	# Boost pad ahead: bolder drivers take its line.
-	if car.driver.aggression > 0.5:
+	if racing and car.driver.aggression > 0.5:
 		var pad := t.pad_ahead(car.offset, look + 160.0, car.level)
 		if not pad.is_empty():
 			want = clampf(pad.lat / t.half_width_at(ahead), -0.7, 0.7)
@@ -67,7 +70,8 @@ func think(car: Car, cars: Array, dt: float) -> void:
 	var grip_k: float = car.surface_handling().grip
 	var corner := lerpf(car.max_speed * 1.05, 105.0, clampf(absf(bend) / 1.25, 0.0, 1.0))
 	corner *= lerpf(0.75, 1.0, clampf(grip_k, 0.0, 1.0))
-	if t.gap_ahead(car.offset, 260.0):
+	var gap := t.gap_ahead(car.offset, 260.0)
+	if gap:
 		corner = car.max_speed * 2.0
 	# Traffic coming on the other road of a crossing: careful drivers ease off, hot-heads go for the gap.
 	if t.busy_crossing_ahead(car.offset, 90.0 + maxf(spd, 0.0) * 0.6) >= 0.0:
@@ -87,20 +91,24 @@ func think(car: Car, cars: Array, dt: float) -> void:
 		c.throttle = 1.0   # keep pulling through the bend without braking out of the drift
 	elif spd > corner + 12.0:
 		c.brake = clampf((spd - corner) / 90.0, 0.25, 1.0)
-	else:
+	elif racing or gap:
 		c.throttle = 1.0
-	# Don't sit behind a slower car: move over.
+	else:
+		c.throttle = COOL_DOWN_THROTTLE   # a target speed: the car coasts down to it, then holds it
+	# Don't sit behind a slower car: move over. Cars on their cool-down lap are no obstacle, and once
+	# finished a car neither overtakes, drifts nor fires.
 	swerve = move_toward(swerve, 0.0, dt * 0.5)
-	for o in cars:
-		if o == car or not o.active():
-			continue
-		var rel: Vector2 = o.global_position - car.global_position
-		var fwd_d := rel.dot(car.forward())
-		var side := rel.dot(n)
-		if fwd_d > 0.0 and fwd_d < 46.0 and absf(side) < 16.0 and o.speed() < spd:
-			swerve = clampf(swerve - signf(side + 0.01) * dt * 2.5, -0.5, 0.5)
-	_drift(car, bend, waiting, held_drift)
-	_weapons(car, cars, dt, absf(bend))
+	if racing:
+		for o in cars:
+			if o == car or not o.active() or o.finished:
+				continue
+			var rel: Vector2 = o.global_position - car.global_position
+			var fwd_d := rel.dot(car.forward())
+			var side := rel.dot(n)
+			if fwd_d > 0.0 and fwd_d < 46.0 and absf(side) < 16.0 and o.speed() < spd:
+				swerve = clampf(swerve - signf(side + 0.01) * dt * 2.5, -0.5, 0.5)
+		_drift(car, bend, waiting, held_drift)
+		_weapons(car, cars, dt, absf(bend))
 	# Stuck against something: back out.
 	if absf(spd) < 14.0 and car.race.racing() and not waiting:
 		stuck_time += dt

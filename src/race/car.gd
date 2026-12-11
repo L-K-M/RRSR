@@ -46,6 +46,7 @@ const DUST_MIN_SPEED := 45.0
 const DUST_INTERVAL_SLOW := 0.16
 const DUST_INTERVAL_FAST := 0.06
 const IMPACT_FX_SPEED := 110.0
+const FINISHED_ALPHA := 0.6        ## how solid a car on its cool-down lap is drawn: out of the race
 
 var driver: Driver
 var race: Node            ## Race (untyped to avoid a cycle)
@@ -76,7 +77,14 @@ var last_lap := 0.0       ## seconds of the last fully driven lap (0 before the 
 var best_lap := 0.0
 var launch_start := false       ## earned the standing-start bonus
 var _launch_ready := false
-var finished := false
+## Past the line for the last time: the race drives the car round a cool-down lap (Race.step), and it touches
+## only the walls, so it is no obstacle to the cars still racing and nothing hits it.
+var finished := false:
+	set(value):
+		finished = value
+		_set_layers()
+		if _model != null:
+			_model.modulate.a = FINISHED_ALPHA if value else 1.0
 var finish_time := 0.0
 var place := 0
 var alternate_route: AlternateRoute
@@ -172,15 +180,16 @@ func place_at(pos: Vector2, h: float, o := NAN) -> void:
 	_update_pose()
 
 
-## Collision layers for the car's state and level: wrecked cars touch nothing, cars in the air only walls
-## (cars on the ground pass under them), others walls and cars of their own level.
+## Collision layers for the car's state and level: wrecked cars touch nothing, cars in the air or on their
+## cool-down lap only walls (cars on the ground pass under or through them), others walls and cars of their
+## own level.
 func _set_layers() -> void:
 	var wall := BRIDGE_WALL_LAYER if level > 0 else WALL_LAYER
 	var cars := BRIDGE_CAR_LAYER if level > 0 else CAR_LAYER
 	if wreck_timer > 0.0:
 		collision_layer = 0
 		collision_mask = 0
-	elif airborne > 0.0:
+	elif airborne > 0.0 or finished:
 		collision_layer = 0
 		collision_mask = 1 << (wall - 1)
 	else:
@@ -243,10 +252,6 @@ func step(dt: float) -> void:
 		# down must not read as a fresh press on the first step after the respawn.
 		_prev.copy_from(controls)
 		return
-	if finished:
-		controls.clear()
-		controls.brake = 0.4
-		_prev.copy_from(controls)
 	_handle_weapons()
 	_drive(dt)
 	_move(dt)
@@ -657,6 +662,11 @@ func _fall_to_lower_road(jump: Dictionary) -> bool:
 
 func _splash() -> void:
 	surface = "gap"
+	if finished:
+		# Out of the race, so no wreck to sit out: straight back on the road past the water, as after a wreck.
+		var back := track.safe_respawn(fposmod(offset - 70.0, track.length))
+		place_at(track.point_at(back), track.heading_at(back), back)
+		return
 	take_damage(200.0, null)
 
 

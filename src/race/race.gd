@@ -49,6 +49,7 @@ var effects_enabled := true:
 var _car_layer: Node2D
 var _weapon_layer: Node2D
 var _starting_ammo := {}  # Driver -> ammo at the start of the current attempt
+var _cool_down := {}      # Car -> AIDriver: drives a finished human's cool-down lap
 
 
 func _ready() -> void:
@@ -178,7 +179,9 @@ func step(dt: float) -> void:
 	if state == "countdown" and clock >= 0.0:
 		state = "racing"
 	for car in cars:
-		if state != "done" and not ai.has(car):
+		if car.finished:
+			_cool_down_driver(car).think(car, cars, dt)
+		elif state != "done" and not ai.has(car):
 			Devices.read(car.driver.device, car.controls)
 			if clock <= LAUNCH_WINDOW:
 				var auto_gas: bool = car.driver.device == "touch" and Game.settings.get("touch_gas", true)
@@ -237,6 +240,16 @@ func _laps_and_places() -> void:
 	var order := ranking()
 	for i in order.size():
 		order[i].place = i + 1
+
+
+## Who drives `car` once it has finished: its own computer driver, or for a human a new one with its own seed,
+## so the cool-down lap replays the same way.
+func _cool_down_driver(car: Car) -> AIDriver:
+	if ai.has(car):
+		return ai[car]
+	if not _cool_down.has(car):
+		_cool_down[car] = AIDriver.new(5000 + cars.find(car) * 7919, car.driver.lane)
+	return _cool_down[car]
 
 
 ## Finished cars in finishing order, then everyone else by distance.
@@ -341,7 +354,7 @@ func explode(pos: Vector2, radius: float, dmg: float, by: Car, spin: bool, level
 	_sound("boom", pos)
 	_shake_near(pos, 8.0)
 	for car in cars:
-		if not car.active() or car.airborne > 0.0 or car.level != level:
+		if not car.active() or car.finished or car.airborne > 0.0 or car.level != level:
 			continue
 		var d := car.global_position.distance_to(pos)
 		if d > radius + car.size.x * 0.5:

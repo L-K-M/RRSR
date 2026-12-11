@@ -2214,7 +2214,7 @@ func _tick_trains() -> void:
 		if not running:
 			continue
 		for car in cars:
-			if not car.active() or car.airborne > 0.0 or tr.hit.has(car):
+			if not car.active() or car.finished or car.airborne > 0.0 or tr.hit.has(car):
 				continue
 			var rel: Vector2 = car.global_position - tr.centre
 			var along := rel.dot(tr.dir)
