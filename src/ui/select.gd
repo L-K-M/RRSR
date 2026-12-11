@@ -13,7 +13,6 @@ const PAGE_SIZE := 8
 var _tracks := Catalog.all_tracks()
 var _track_names := {}
 var _rules_row := Rect2()
-var _page_buttons: Array[Rect2] = []
 var _displayed_page_start := 0
 
 
@@ -91,12 +90,15 @@ func _draw_screen(size: Vector2) -> void:
 	centre("%d PLAYER%s  -  %d CARS  -  %d LAP%s" % [Game.humans.size(), "" if Game.humans.size() == 1 else "S", maxi(int(Game.settings.cars), Game.humans.size() + 1), laps, "" if laps == 1 else "S"], size.y - 24, UI.DIM)
 
 
-func _draw_pagination(width: float, start: int, end: int) -> void:
+func _page_button(width: float, index: int) -> Rect2:
 	var left := floorf((width - 420.0) / 2.0)
-	_page_buttons = [Rect2(left, 248, 115, 24), Rect2(left + 305, 248, 115, 24)]
+	return Rect2(left + index * 305.0, 248, 115, 24)
+
+
+func _draw_pagination(width: float, start: int, end: int) -> void:
 	var labels := ["< PREV PAGE", "NEXT PAGE >"]
-	for i in _page_buttons.size():
-		var button := _page_buttons[i]
+	for i in labels.size():
+		var button := _page_button(width, i)
 		var enabled := start > 0 if i == 0 else end < _tracks.size()
 		if enabled:
 			panel(button)
@@ -113,10 +115,11 @@ func _on_tap(pos: Vector2) -> void:
 		_select_rules(floori(fraction * RULE_NAMES.size()))
 		accept_event()
 		return
-	for i in _page_buttons.size():
-		if not _page_buttons[i].has_point(pos):
+	for i in 2:
+		if not _page_button(get_viewport_rect().size.x, i).has_point(pos):
 			continue
-		var next := _displayed_page_start + (-PAGE_SIZE if i == 0 else PAGE_SIZE)
+		var start := int(sel / PAGE_SIZE) * PAGE_SIZE
+		var next := start + (-PAGE_SIZE if i == 0 else PAGE_SIZE)
 		if next >= 0 and next < _tracks.size():
 			sel = next
 			Sfx.play("move", -6.0)

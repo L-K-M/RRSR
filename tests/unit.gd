@@ -246,17 +246,20 @@ func test_quick_race_pages_reach_all_circuits() -> void:
 	var screen = load("res://src/ui/select.tscn").instantiate()
 	add_child(screen)
 	check(screen._labels().size() == Catalog.all_tracks().size(), "quick race does not list all tracks")
-	screen._tapped = 9
-	screen._input_screen()
+	var width: float = screen.get_viewport_rect().size.x
+	var previous: Vector2 = screen._page_button(width, 0).get_center()
+	var next: Vector2 = screen._page_button(width, 1).get_center()
+	screen._on_tap(previous)
+	check(screen.sel == 0, "previous changed the selection on the first page")
+	screen._on_tap(next)
 	check(screen.sel == 8, "next page did not select the ninth track")
-	screen._tapped = 9
-	screen._input_screen()
+	screen._on_tap(next)
 	check(screen.sel == 16 and screen._tracks[16] == Catalog.QUICK_RACE_TRACKS[0], "third page did not reach the quick-race circuits")
-	screen._tapped = Catalog.all_tracks().size() - 16   # "< PREVIOUS PAGE" follows the circuits on the page
-	screen._input_screen()
+	screen._on_tap(next)
+	check(screen.sel == 16, "next changed the selection on the last page")
+	screen._on_tap(previous)
 	check(screen.sel == 8, "previous page did not return to the ninth track")
-	screen._tapped = 8
-	screen._input_screen()
+	screen._on_tap(previous)
 	check(screen.sel == 0, "previous page did not return to first track")
 	screen.free()
 
