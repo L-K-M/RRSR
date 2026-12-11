@@ -275,6 +275,10 @@ func _on_draw() -> void:
 			var w := _chip_width(tag)
 			var at := Vector2(clampf(p.x - w * 0.5, 2.0, size.x - w - 2.0), clampf(p.y - height * race.camera.zoom.y - 16.0, 2.0, size.y - 14.0))
 			_owner_chip(ci, at, tag, car.driver.color)
+			if car.wrong_way() and int(race.clock * 4.0) % 2 == 0:
+				# Above the tag, or below it where the tag sits at the top edge of the screen.
+				var below := at.y < 16.0
+				_owner_chip(ci, Vector2(at.x + w * 0.5 - _chip_width("WRONG WAY") * 0.5, at.y + (14.0 if below else -14.0)), "WRONG WAY", UI.BAD, UI.BAD)
 		else:
 			var dir := (p - size / 2.0).normalized()
 			var edge := _edge_point(p, size)
@@ -474,6 +478,8 @@ func _panel(ci: Control, at: Vector2, car: Car) -> void:
 		UI.text(ci, at + Vector2(7, 43), "LAST %s" % UI.time(car.last_lap), UI.S, UI.DIM)
 		if car.wreck_timer > 0.0:
 			UI.text(ci, at + Vector2(55, 30), "WRECKED %ds" % ceili(car.wreck_timer), UI.S, UI.BAD, HORIZONTAL_ALIGNMENT_RIGHT, 81)
+		elif car.wrong_way() and not car.finished:
+			UI.text(ci, at + Vector2(55, 30), "WRONG WAY", UI.S, UI.BAD, HORIZONTAL_ALIGNMENT_RIGHT, 81)
 		else:
 			UI.text(ci, at + Vector2(55, 30), "BEST %s" % UI.time(car.best_lap), UI.S, UI.GOLD if flash > 0.0 else UI.DIM, HORIZONTAL_ALIGNMENT_RIGHT, 81)
 	var a: Dictionary = d.ammo

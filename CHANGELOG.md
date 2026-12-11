@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A car that rolls against the road for more than a second shows WRONG WAY over the car and in
+  its panel. A spin, a reverse out of a wall and a shortcut driven forwards do not trigger it.
 - 100 new one-off cars, 208 in all: tanks, monster trucks, a cat bus,
   go-karts, a hot dog car, buses, fire engines and bulldozers, dragsters and
   rocket cars, cars shaped like animals, food and furniture, and original

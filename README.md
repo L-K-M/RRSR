@@ -40,6 +40,8 @@ Android. See [DESIGN.md](DESIGN.md).
   the cup for a prize car. Everyone picks a car before the first race (cups allow classes D, C, B and A
   respectively); the shop sells any car in the garage, less a trade-in for the old one.
   GARAGE on the title screen shows the collection. It is saved per device in `user://garage.cfg`.
+- **Wrong way:** a car that rolls against the road for more than a second shows WRONG WAY over the car and in its
+  panel.
 - **Camera:** one shared screen. It zooms out as the players spread, up to a limit; anyone left off screen for
   three seconds blows up at the edge and is put back on the road behind the pack, which can move them past
   computer cars.

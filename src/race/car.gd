@@ -47,6 +47,8 @@ const DUST_MIN_SPEED := 45.0
 const DUST_INTERVAL_SLOW := 0.16
 const DUST_INTERVAL_FAST := 0.06
 const IMPACT_FX_SPEED := 110.0
+const WRONG_WAY_SPEED := 25.0   ## rolling against the road faster than this counts as going the wrong way
+const WRONG_WAY_TIME := 1.0     ## ...once it has gone on this long: a spin or a reverse out of a wall does not
 
 var driver: Driver
 var race: Node            ## Race (untyped to avoid a cycle)
@@ -108,6 +110,7 @@ var knocked_out := false:
 		knocked_out = value
 		visible = not value
 		_set_layers()
+var wrong_way_time := 0.0  ## seconds spent rolling against the road; for the HUD only, it never feeds back into the race
 var drift_dir := 0        ## -1 drifting left, 1 drifting right, 0 not drifting
 var drift_charge := 0.0   ## seconds of charge in this drift
 var drift_boost := 0.0    ## seconds of drift boost left
@@ -176,6 +179,7 @@ func place_at(pos: Vector2, h: float, o := NAN) -> void:
 	_drift_used = false
 	_drift_released_in_air = false
 	_on_pad = false   # a car put onto a pad arrives on it, like one that drives onto it
+	wrong_way_time = 0.0
 	level = track.level_at(offset)
 	_set_layers()
 	_update_pose()
@@ -222,6 +226,11 @@ func speed() -> float:
 
 func active() -> bool:
 	return wreck_timer <= 0.0 and not knocked_out
+
+
+## True while the car has been rolling against the direction of its road for more than a second.
+func wrong_way() -> bool:
+	return wrong_way_time > WRONG_WAY_TIME
 
 
 ## Whether `now` is a new personal best lap given the previous best `prev` (0: none yet).
@@ -537,6 +546,7 @@ func _wreck() -> void:
 	wrecks += 1
 	end_drift(false)
 	wreck_timer = WRECK_TIME
+	wrong_way_time = 0.0
 	_reset_flight()
 	boost_timer = 0.0
 	drift_boost = 0.0
@@ -851,6 +861,12 @@ func _update_pose() -> void:
 
 func _update_visuals(dt: float) -> void:
 	_update_pose()
+	# On a shortcut the road is the branch's own straight line.
+	var road := track.tangent_at(offset) if alternate_route == null else alternate_route.direction
+	if airborne <= 0.0 and velocity.dot(road) < -WRONG_WAY_SPEED:
+		wrong_way_time += dt
+	else:
+		wrong_way_time = 0.0
 	race.tyre_marks(self)
 	if airborne <= 0.0 and ParticleFx.loose(surface) and velocity.length() > DUST_MIN_SPEED:
 		dust_timer -= dt
