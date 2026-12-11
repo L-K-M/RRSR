@@ -19,6 +19,8 @@ func _ready() -> void:
 	# A fresh garage of its own: never the player's.
 	DirAccess.remove_absolute("user://flow_garage.cfg")
 	Garage.reset("user://flow_garage.cfg")
+	DirAccess.remove_absolute("user://flow_records.cfg")
+	Records.reset("user://flow_records.cfg")
 
 
 func _process(dt: float) -> void:

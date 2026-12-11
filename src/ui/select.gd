@@ -1,11 +1,12 @@
 extends Screen
 ## Cup selection, or paged circuit and rules selection for a quick race.
 
-const RULE_NAMES := ["CLASSIC", "STOCK", "MAYHEM"]
+const RULE_NAMES := ["CLASSIC", "STOCK", "MAYHEM", "KNOCKOUT"]
 const RULE_DESCRIPTIONS := [
 	"STANDARD COMBAT AND SUPPLIES",
 	"NO WEAPONS. TURBO SUPPLIES.",
 	"MORE AMMO, RAM PLATES, FASTER REFILLS",
+	"PLAYERS ONLY. LAST CAR ON THE SCREEN WINS EACH ROUND.",
 ]
 
 var sel := 0
@@ -13,6 +14,7 @@ const PAGE_SIZE := 8
 var _tracks := Catalog.all_tracks()
 var _track_names := {}
 var _rules_row := Rect2()
+var _displayed_page_start := 0
 
 
 func _labels() -> Array:
@@ -39,15 +41,8 @@ func _input_screen() -> void:
 	var tap := take_tap()
 	if tap >= 0:
 		if Game.quick:
-			var start := int(sel / PAGE_SIZE) * PAGE_SIZE
-			var count := mini(PAGE_SIZE, _tracks.size() - start)
-			if tap == count:
-				sel = maxi(0, start - PAGE_SIZE)
-			elif tap == count + 1:
-				sel = mini(_tracks.size() - 1, start + PAGE_SIZE)
-			else:
-				sel = start + tap
-				r[1] = "accept"
+			sel = _displayed_page_start + tap
+			r[1] = "accept"
 		else:
 			sel = tap
 			r[1] = "accept"
@@ -55,6 +50,9 @@ func _input_screen() -> void:
 		Game.goto("ui/join")
 	elif r[1] == "accept":
 		if Game.quick:
+			if not _rules_playable():
+				Sfx.play("error", -4.0)
+				return
 			Game.start_quick(_tracks[sel], Game.quick_rules)
 		else:
 			Game.start_season(sel)
@@ -78,11 +76,12 @@ func _draw_screen(size: Vector2) -> void:
 				UI.text(self, tab.position + Vector2(0, 18), label, UI.S, UI.INK, HORIZONTAL_ALIGNMENT_CENTER, tab.size.x)
 		centre(RULE_DESCRIPTIONS[Game.quick_rules], 82, UI.INK)
 		var start := int(sel / PAGE_SIZE) * PAGE_SIZE
-		var items := _labels().slice(start, mini(start + PAGE_SIZE, _tracks.size()))
-		items.append("< PREVIOUS PAGE")
-		items.append("NEXT PAGE >")
-		_rows = menu(items, sel - start, 94.0, 420.0)
-		centre("CIRCUITS %d-%d OF %d" % [start + 1, mini(start + PAGE_SIZE, _tracks.size()), _tracks.size()], 279, UI.DIM)
+		var end := mini(start + PAGE_SIZE, _tracks.size())
+		_displayed_page_start = start
+		_rows = menu(_labels().slice(start, end), sel - start, 94.0, 420.0)
+		_draw_pagination(size.x, start, end)
+		if Records.best(_tracks[sel]) > 0.0:
+			centre("LAP RECORD %s  %s" % [UI.time(Records.best(_tracks[sel])), Records.holder(_tracks[sel])], 296, UI.GOLD)
 	else:
 		title("CHOOSE A CUP")
 		_rows = menu(_labels(), sel, 90.0, 420.0)
@@ -93,17 +92,53 @@ func _draw_screen(size: Vector2) -> void:
 		var names := (s.tracks as Array).map(func(id): return _track_names[id])
 		centre(" > ".join(names.slice(0, 2)), 228, UI.INK)
 		centre(" > ".join(names.slice(2, 4)), 242, UI.INK)
-	var laps: int = int(Game.settings.laps)
-	centre("%d PLAYER%s  -  %d CARS  -  %d LAP%s" % [Game.humans.size(), "" if Game.humans.size() == 1 else "S", maxi(int(Game.settings.cars), Game.humans.size() + 1), laps, "" if laps == 1 else "S"], size.y - 24, UI.DIM)
-
-
-## The rules row has its own hit area so circuit and page tap indexes stay unchanged.
-func _on_tap(pos: Vector2) -> void:
-	if not Game.quick or not _rules_row.has_point(pos):
+	if not _rules_playable():
+		centre("KNOCKOUT NEEDS %d OR MORE PLAYERS" % Game.KNOCKOUT_MIN_PLAYERS, size.y - 24, UI.BAD)
 		return
-	var fraction := (pos.x - _rules_row.position.x) / _rules_row.size.x
-	_select_rules(floori(fraction * RULE_NAMES.size()))
-	accept_event()
+	var laps: int = int(Game.settings.laps)
+	centre("%d PLAYER%s  -  %d CARS  -  %d LAP%s" % [Game.humans.size(), "" if Game.humans.size() == 1 else "S", Game.field_size(), laps, "" if laps == 1 else "S"], size.y - 24, UI.DIM)
+
+
+## Knockout is a contest between players; the other rule sets work for anyone.
+func _rules_playable() -> bool:
+	return not Game.quick or Game.quick_rules != Game.QuickRules.KNOCKOUT or Game.humans.size() >= Game.KNOCKOUT_MIN_PLAYERS
+
+
+func _page_button(width: float, index: int) -> Rect2:
+	var left := floorf((width - 420.0) / 2.0)
+	return Rect2(left + index * 305.0, 248, 115, 24)
+
+
+func _draw_pagination(width: float, start: int, end: int) -> void:
+	var labels := ["< PREV PAGE", "NEXT PAGE >"]
+	for i in labels.size():
+		var button := _page_button(width, i)
+		var enabled := start > 0 if i == 0 else end < _tracks.size()
+		if enabled:
+			panel(button)
+		UI.text(self, button.position + Vector2(0, 16), labels[i], UI.S,
+			UI.INK if enabled else UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, button.size.x)
+	centre("CIRCUITS %d-%d OF %d" % [start + 1, end, _tracks.size()], 264, UI.INK)
+
+
+func _on_tap(pos: Vector2) -> void:
+	if not Game.quick:
+		return
+	if _rules_row.has_point(pos):
+		var fraction := (pos.x - _rules_row.position.x) / _rules_row.size.x
+		_select_rules(floori(fraction * RULE_NAMES.size()))
+		accept_event()
+		return
+	for i in 2:
+		if not _page_button(get_viewport_rect().size.x, i).has_point(pos):
+			continue
+		var start := int(sel / PAGE_SIZE) * PAGE_SIZE
+		var next := start + (-PAGE_SIZE if i == 0 else PAGE_SIZE)
+		if next >= 0 and next < _tracks.size():
+			sel = next
+			Sfx.play("move", -6.0)
+		accept_event()
+		return
 
 
 func _select_rules(index: int) -> void:

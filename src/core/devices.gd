@@ -138,15 +138,14 @@ func read(device: String, out: Controls) -> void:
 		if Input.is_joy_button_pressed(id, JOY_BUTTON_DPAD_LEFT): x = -1.0
 		if Input.is_joy_button_pressed(id, JOY_BUTTON_DPAD_RIGHT): x = 1.0
 		out.steer = signf(x) * pow(absf(x), 1.4)
-		var rt := Input.get_joy_axis(id, JOY_AXIS_TRIGGER_RIGHT)
-		var lt := Input.get_joy_axis(id, JOY_AXIS_TRIGGER_LEFT)
-		out.throttle = maxf(rt if rt > 0.08 else 0.0, 1.0 if Input.is_joy_button_pressed(id, JOY_BUTTON_A) else 0.0)
-		out.brake = maxf(lt if lt > 0.08 else 0.0, 1.0 if Input.is_joy_button_pressed(id, JOY_BUTTON_B) else 0.0)
+		# The classic kart layout, one button per action: the right thumb holds A for gas while the index
+		# finger drifts on RB. The triggers and stick presses stay unbound.
+		out.throttle = 1.0 if Input.is_joy_button_pressed(id, JOY_BUTTON_A) else 0.0
+		out.brake = 1.0 if Input.is_joy_button_pressed(id, JOY_BUTTON_B) else 0.0
 		out.fire_front = Input.is_joy_button_pressed(id, JOY_BUTTON_X)
-		out.drift = Input.is_joy_button_pressed(id, JOY_BUTTON_LEFT_SHOULDER)
+		out.drift = Input.is_joy_button_pressed(id, JOY_BUTTON_RIGHT_SHOULDER)
 		out.fire_rear = Input.is_joy_button_pressed(id, JOY_BUTTON_Y)
-		# The stick press lets the right thumb use an item while the index finger holds RT.
-		out.item = Input.is_joy_button_pressed(id, JOY_BUTTON_RIGHT_SHOULDER) or Input.is_joy_button_pressed(id, JOY_BUTTON_RIGHT_STICK)
+		out.item = Input.is_joy_button_pressed(id, JOY_BUTTON_LEFT_SHOULDER)
 	elif device == "touch":
 		out.copy_from(touch)
 		for action in touch_presses:
