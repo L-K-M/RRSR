@@ -205,7 +205,8 @@ func toggle_pause_from_touch() -> void:
 func _on_draw() -> void:
 	var ci := _draw_node
 	var size := ci.get_viewport_rect().size
-	# Name tags over human cars, arrows for those off screen.
+	# Name tags over human cars, arrows for those off screen. Both carry the same P-number as the
+	# player's corner panel, on a dark chip so they read over grass, snow, dust and explosions.
 	var xf := ci.get_viewport().get_canvas_transform()
 	for car in race.humans:
 		var p: Vector2 = xf * race.track.road_relief.project(car.global_position)
@@ -214,16 +215,22 @@ func _on_draw() -> void:
 			tag += " LAUNCH!"
 		if Rect2(Vector2.ZERO, size).grow(-6).has_point(p):
 			var height := car.size.y * 0.6 - RaceProjection.height_offset(car.visual_height()).y
-			UI.text(ci, p + Vector2(-UI.text_width(tag) / 2.0, -height * race.camera.zoom.y - 4), tag, UI.S, car.driver.color)
+			var w := _chip_width(tag)
+			var at := Vector2(clampf(p.x - w * 0.5, 2.0, size.x - w - 2.0), clampf(p.y - height * race.camera.zoom.y - 16.0, 2.0, size.y - 14.0))
+			_owner_chip(ci, at, tag, car.driver.color)
 		else:
 			var c := size / 2.0
 			var dir := (p - c).normalized()
 			var edge := c + dir * minf(absf((size.x / 2.0 - 12) / maxf(absf(dir.x), 0.001)), absf((size.y / 2.0 - 12) / maxf(absf(dir.y), 0.001)))
 			var pts := PackedVector2Array([edge + dir * 8, edge + dir.rotated(2.5) * 7, edge + dir.rotated(-2.5) * 7])
 			ci.draw_colored_polygon(pts, car.driver.color)
-			UI.text(ci, edge - dir * 14 + Vector2(-6, 3), tag, UI.S, car.driver.color)
-			if car.offscreen_time > 0.0:
-				UI.text(ci, edge - dir * 26 + Vector2(-2, 3), str(maxi(ceili(Race.OFFSCREEN_LIMIT - car.offscreen_time), 0)), UI.S, UI.GOLD)
+			var waiting := car.offscreen_time > 0.0
+			if waiting:
+				tag += " %ds" % maxi(ceili(Race.OFFSCREEN_LIMIT - car.offscreen_time), 0)
+			var w := _chip_width(tag)
+			var centre := edge - dir * (12.0 + w * 0.5)
+			var at := Vector2(clampf(centre.x - w * 0.5, 4.0, size.x - w - 4.0), clampf(centre.y - 6.0, 4.0, size.y - 16.0))
+			_owner_chip(ci, at, tag, car.driver.color, UI.GOLD if waiting else UI.INK)
 	# Player panels in the corners. Slots 1-4 keep their original corners; slots 5-8 stack beside them.
 	for car in race.humans:
 		_panel(ci, _panel_position(car.driver.slot, size), car)
@@ -244,23 +251,32 @@ func _on_draw() -> void:
 		UI.text(ci, Vector2(0, size.y / 2.0 - 30), str(n), UI.L, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 		UI.text(ci, Vector2(0, size.y / 2.0 + 4), race.track.display_name.to_upper(), UI.M, UI.INK, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 		var tagline: String = race.track.data.get("tagline", "")
+		var hint := ""
 		if n <= 2:
-			tagline = "Gas on green"
+			hint = "GAS ON GREEN"
 			if Game.settings.get("touch_gas", true) and race.humans.any(func(c): return c.driver.device == "touch"):
-				tagline = "Hold brake, release on green" if race.humans.size() == 1 else "Gas on green / Auto gas: release brake"
+				hint = "HOLD BRAKE, RELEASE ON GREEN" if race.humans.size() == 1 else "GAS ON GREEN / AUTO GAS: RELEASE BRAKE"
+		var tag_y := size.y / 2.0 + 22
 		if not tagline.is_empty():
-			UI.text(ci, Vector2(0, size.y / 2.0 + 22), tagline.to_upper(), UI.S, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+			UI.text(ci, Vector2(0, tag_y), tagline.to_upper(), UI.S, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+			tag_y += 12.0
+		if not hint.is_empty():
+			UI.text(ci, Vector2(0, tag_y), hint, UI.S, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	elif _finish_time > 0.0:
 		_race_call(ci, size, _finish_banner, UI.INK, true)
 	elif _final_lap_time > 0.0:
 		_race_call(ci, size, "FINAL LAP", UI.GOLD, true)
 	elif race.clock < 1.0:
 		_race_call(ci, size, "GO!", Color("9df078"), false)
-	var y := size.y / 2.0 + 40
+	# Event messages live in the clear strip between the top panels, under the minimap when it is
+	# drawn there, so a pickup or a wreck never covers the pack on the racing line.
+	var y := _message_top(size)
 	for m in _messages:
 		var alpha := clampf(m.t, 0.0, 1.0)
-		var width := ceilf(UI.text_width(m.text)) + 12.0
-		ci.draw_rect(Rect2(Vector2((size.x - width) * 0.5, y - 10).floor(), Vector2(width, 13)), Color(UI.BG, 0.90 * alpha))
+		var width := ceilf(UI.text_width(m.text)) + 14.0
+		var bar := Rect2(Vector2((size.x - width) * 0.5, y - 10).floor(), Vector2(width, 13))
+		ci.draw_rect(bar, Color(UI.BG, 0.90 * alpha))
+		ci.draw_rect(Rect2(bar.position, Vector2(2, bar.size.y)), Color(m.color, alpha))
 		UI.text(ci, Vector2(0, y), m.text, UI.S, Color(m.color, alpha), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 		y += 14
 	if _paused:
@@ -364,10 +380,15 @@ func _panel(ci: Control, at: Vector2, car: Car) -> void:
 	var place := UI.ordinal(car.place)
 	# Gold for the podium: the places that win cars. Nobody is eliminated mid-cup, so the
 	# lower places are plain ink, not the red an elimination would imply.
-	UI.text(ci, at + Vector2(7, 14), place, UI.M, UI.GOLD if car.place <= 3 else UI.INK)
+	UI.text(ci, at + Vector2(7, 18), place, UI.M, UI.GOLD if car.place <= 3 else UI.INK)
 	var lap_text := "FINISHED" if car.finished else "LAP %d/%d" % [mini(car.lap + 1, race.laps), race.laps]
 	var final_lap_now := not car.finished and race.laps > 1 and car.lap == race.laps - 1
 	UI.text(ci, at + Vector2(52, 10), lap_text, UI.S, UI.GOLD if final_lap_now else UI.INK)
+	# The ownership marker: the same P-number the car tag and the offscreen arrow carry.
+	var badge := Rect2(at + Vector2(PANEL.x - 26.0, 2.0), Vector2(22.0, 13.0))
+	ci.draw_rect(badge, Color(0.02, 0.03, 0.07, 0.55))
+	ci.draw_rect(badge, Color(d.color, 0.85), false, 1.0)
+	UI.text(ci, badge.position + Vector2(0, 10), d.label(), UI.S, UI.INK, HORIZONTAL_ALIGNMENT_CENTER, badge.size.x)
 	# Damage bar
 	ci.draw_rect(Rect2(at + Vector2(52, 15), Vector2(84, 5)), Color(0.15, 0.15, 0.2))
 	var dmg := car.damage / 100.0
@@ -387,8 +408,39 @@ func _panel(ci: Control, at: Vector2, car: Car) -> void:
 		if a[k] <= 0 and k != "rocket" and k != "mine":
 			continue
 		ci.draw_texture_rect(Art.tex("icon_" + k), Rect2(x, at.y + 48, 10, 10), false, Color(1, 1, 1, 1.0 if a[k] > 0 else 0.35))
-		UI.text(ci, Vector2(x + 11, at.y + 57), str(a[k]), UI.S, UI.INK if a[k] > 0 else UI.DIM)
-		x += 22
+		var count := str(a[k])
+		UI.text(ci, Vector2(x + 11, at.y + 57), count, UI.S, UI.INK if a[k] > 0 else UI.DIM)
+		x += _ammo_advance(count)
+
+
+static func _chip_width(text: String) -> float:
+	return ceilf(UI.text_width(text)) + 12.0
+
+
+## The horizontal step from one ammo icon to the next: icon, gap, the count at its own width, gap.
+static func _ammo_advance(count: String) -> float:
+	return 11.0 + maxf(UI.text_width(count, UI.S), UI.text_width("0", UI.S)) + 4.0
+
+
+## A small dark chip: a 2 px player-colour stripe, a thin border in the same colour and light text.
+func _owner_chip(ci: Control, at: Vector2, text: String, colour: Color, ink := UI.INK, alpha := 1.0) -> Rect2:
+	var r := Rect2(at.floor(), Vector2(_chip_width(text), 12.0))
+	ci.draw_rect(r, Color(0.02, 0.03, 0.07, 0.86 * alpha))
+	ci.draw_rect(Rect2(r.position, Vector2(2, r.size.y)), Color(colour, 0.95 * alpha))
+	ci.draw_rect(r, Color(colour, 0.55 * alpha), false, 1.0)
+	UI.text(ci, r.position + Vector2(6, 9), text, UI.S, Color(ink, alpha))
+	return r
+
+
+## The y of the first message line: below a top minimap, or just under the top of the screen.
+func _message_top(size: Vector2) -> float:
+	if not Game.settings.minimap or race.track == null or race.camera == null:
+		return 26.0
+	var touch := race.humans.any(func(c): return c.driver.device == "touch")
+	var box := Minimap.box_for(size, touch)
+	if box.position.y < size.y * 0.5:
+		return box.end.y + 14.0
+	return 26.0
 
 
 ## The current lap timer shows a dash before the start and until an interrupted lap is complete.

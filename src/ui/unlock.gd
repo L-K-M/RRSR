@@ -40,7 +40,7 @@ func _draw_screen(size: Vector2) -> void:
 	var id: String = u.id
 	var c := Cars.get_car(id)
 	title("NEW CAR FOR THE GARAGE!", 26, UI.GOLD if int(t * 3) % 2 == 0 else UI.INK)
-	centre("%s (%s): %s" % [d.name, d.label(), u.why], 46, d.color)
+	centre("%s: %s" % [d.name, u.why], 46, d.color)
 	var r := Rect2(size.x / 2.0 - 150, 58, 300, 250)
 	panel(r, d.color)
 	# A slow turntable.
