@@ -380,8 +380,9 @@ func test_settings_type_check() -> void:
 	Game.settings = keep
 
 
-## COMPUTER DRIVERS shifts the field: EASY drivers are slower and calmer, HARD ones faster and bolder. The draws
-## are the same at every level, so the same drivers race the same cars and NORMAL keeps each series' numbers.
+## COMPUTER DRIVERS shifts the field: EASY drivers keep to a slower pace and are calmer, HARD ones are faster and
+## bolder. The draws are the same at every level, so the same drivers race the same cars and NORMAL keeps each
+## series' numbers.
 func test_driver_level_shifts_the_field() -> void:
 	var keep := Game.settings.duplicate()
 	_human("kb_a")
@@ -395,11 +396,34 @@ func test_driver_level_shifts_the_field() -> void:
 	var hard: Array = fields[Game.DriverLevel.HARD]
 	for i in normal.size():
 		check(easy[i].name == normal[i].name and hard[i].model == normal[i].model, "the level changed who races what")
-		check(is_equal_approx(easy[i].skill, normal[i].skill - 0.07) and is_equal_approx(hard[i].skill, normal[i].skill + 0.04),
-			"skill %.3f / %.3f / %.3f not shifted by the level" % [easy[i].skill, normal[i].skill, hard[i].skill])
+		check(easy[i].skill == normal[i].skill and is_equal_approx(hard[i].skill, normal[i].skill + 0.04),
+			"skill %.3f / %.3f / %.3f not set by the level" % [easy[i].skill, normal[i].skill, hard[i].skill])
+		check(easy[i].pace < 1.0 and normal[i].pace == 1.0 and hard[i].pace == 1.0,
+			"pace %.2f / %.2f / %.2f not set by the level" % [easy[i].pace, normal[i].pace, hard[i].pace])
 		check(easy[i].aggression < normal[i].aggression and hard[i].aggression >= normal[i].aggression,
 			"aggression not scaled by the level")
 	Game.settings = keep
+
+
+## An EASY driver eases off on open road but takes a gap or a jump flat out, so it clears it like anyone else.
+func test_easy_driver_keeps_its_pace_except_before_a_jump() -> void:
+	for n in get_children():
+		if n is Race and n.is_queued_for_deletion():
+			n.free()   # races dropped by earlier tests still share the physics space
+	var r := _race("pretzel_flyover")
+	var t := r.track
+	var jump: Dictionary = t.drop_jumps[0]
+	var car: Car = r.cars[0]
+	var ai: AIDriver = r.ai[car]
+	for case in [[1.0, 600.0, 1.0], [0.9, 600.0, 0.9], [0.9, 150.0, 1.0]]:
+		car.driver.pace = case[0]
+		var o := fposmod(float(jump.from) - case[1], t.length)
+		car.place_at(t.point_at(o), t.heading_at(o), o)
+		car.velocity = Vector2.ZERO
+		ai.think(car, r.cars, 1.0 / 60.0)
+		check(is_equal_approx(car.controls.throttle, case[2]),
+			"pace %.1f, %d px before the jump: throttle %.2f, not %.2f" % [case[0], case[1], car.controls.throttle, case[2]])
+	r.free()
 
 
 ## The saved COMPUTER DRIVERS level stays within the option's values, and the Options row steps through them.
@@ -428,6 +452,29 @@ func test_driver_level_setting() -> void:
 	Devices._injected.erase("kb_a")
 	Devices._process(0.0)
 	screen.free()
+	Game.settings = keep
+
+
+## An EASY field still finishes. When EASY lowered skill, the slowest computer car, once damaged, was too slow to
+## clear Pretzel Flyover's drop jump: it fell through it every lap and never finished.
+func test_easy_drivers_finish_pretzel_flyover() -> void:
+	for n in get_children():
+		if n is Race and n.is_queued_for_deletion():
+			n.free()   # races dropped by earlier tests still share the physics space
+	var keep := Game.settings.duplicate()
+	Game.settings.cars = 8
+	Game.settings.drivers = Game.DriverLevel.EASY
+	Game.humans.clear()
+	Game.start_quick("pretzel_flyover")
+	var r := Race.new()
+	r.headless = true
+	add_child(r)
+	r.setup("pretzel_flyover", Game.grid_order(), 2)
+	while r.state != "done" and r.clock < 300.0:
+		r.step(1.0 / 60.0)
+	var out := r.cars.filter(func(c): return not c.finished).map(func(c): return "%s on lap %d" % [c.driver.name, c.lap])
+	check(out.is_empty(), "EASY drivers still racing after %.0f s: %s" % [r.clock, str(out)])
+	r.free()
 	Game.settings = keep
 
 

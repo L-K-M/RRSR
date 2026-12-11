@@ -10,11 +10,15 @@ const MAX_CARS := MAX_HUMANS + 1
 const TITLE := "RRSR: Radical Ramming Speed Racing"
 
 enum QuickRules { CLASSIC, STOCK, MAYHEM }
-## The COMPUTER DRIVERS option. Each level shifts every computer driver's skill (top speed, acceleration, and
-## drifting from 0.9 up) and scales their aggression (boost-pad lines, corner entry, how often they fire).
-## NORMAL keeps each series' own numbers; the random draws are the same at every level.
+## The COMPUTER DRIVERS option. EASY drivers keep to DRIVER_PACE of their top speed, except just before a gap or a
+## jump, which they take flat out. Their cars are no slower, so they clear every jump a NORMAL driver clears:
+## lowering their skill instead left the slowest car, once damaged, falling through Pretzel Flyover's drop jump
+## every lap. HARD drivers get more skill (top speed, acceleration, and drifting from 0.9 up). Aggression
+## (boost-pad lines, corner entry, how often they fire) scales at both ends. NORMAL keeps each series' own numbers,
+## and the random draws are the same at every level.
 enum DriverLevel { EASY, NORMAL, HARD }
-const DRIVER_SKILL_SHIFT := [-0.07, 0.0, 0.04]
+const DRIVER_SKILL_SHIFT := [0.0, 0.0, 0.04]
+const DRIVER_PACE := [0.85, 1.0, 1.0]
 const DRIVER_AGGRESSION_SCALE := [0.7, 1.0, 1.15]
 
 const STOCK_AMMO := {"rocket": 0, "mine": 0, "homing": 0, "oil": 0, "boost": 1}
@@ -152,9 +156,10 @@ func _make_field() -> void:
 		var d := Driver.new()
 		d.name = names[(i * 5 + series * 3) % names.size()]
 		d.color = Catalog.AI_COLORS[i % Catalog.AI_COLORS.size()]
-		d.skill = clampf(skill + rng.randf_range(-0.05, 0.03) + shift, 0.75 + minf(shift, 0.0), 1.02 + maxf(shift, 0.0))
+		d.skill = clampf(skill + rng.randf_range(-0.05, 0.03) + shift, 0.75, 1.02 + shift)
 		d.aggression = minf(rng.randf_range(0.3, 1.0) * DRIVER_AGGRESSION_SCALE[level], 1.0)
 		d.lane = rng.randf_range(-0.35, 0.35)
+		d.pace = DRIVER_PACE[level]
 		d.ammo = {"rocket": 6, "mine": 4, "homing": 1 if series > 0 else 0, "oil": 1, "boost": 1}
 		d.model = _ai_car(rng, field)
 		field.append(d)

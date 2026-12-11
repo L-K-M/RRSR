@@ -109,6 +109,9 @@ func think(car: Car, cars: Array, dt: float) -> void:
 	if stuck_time > 1.1:
 		stuck_time = 0.0
 		reverse_time = 0.7
+	# An easy driver keeps to its pace, except just before a gap or a jump, which it takes flat out to clear it.
+	if car.driver.pace < 1.0 and not t.gap_ahead(car.offset, 260.0):
+		c.throttle = minf(c.throttle, car.driver.pace)
 
 
 func _alternate_target(car: Car, look: float) -> Vector2:
