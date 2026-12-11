@@ -43,6 +43,22 @@ A follow-up Mac run used a fresh process per circuit at 1280×800 on the M4 Max.
 
 These single samples covered 797–1,081 frames with other machine work in progress. Pretzel's longer tail is a lead for the isolated profiling pass below. Platform presentation timing and the share of cost attributable to the hill compositor remain unmeasured. A separate nine-car results capture at 640×360 verified readable ninth-place status alongside points and prizes.
 
+### Mid-race frame pacing, 11 December 2026
+
+On an M4 Max with Godot 4.7.2 Compatibility, Pretzel Flyover slowed as the shared camera showed more moving cars. Across alternating 12-frame windows in the same race, hiding just the car models reduced the mean frame interval from 13.56 to 5.25 ms. Hiding all four particle layers gave 13.71 ms. A native sample showed the main thread spending time creating GPU buffers inside OpenGL draw calls. Each moving car had been submitting its visible body and wheel faces separately.
+
+The table compares the original renderer at `9594d5d` with batching the solid faces between livery overlays. Each run used a fresh process, a 1280×720 window, VSync off, a fixed 60 Hz step, dummy audio, effects on and AI driving each player seat in Mayhem. Intervals are wall time between post-draw callbacks for the first 55 racing seconds, excluding setup and countdown. Each cell gives before → after for one run per revision.
+
+| Circuit | Player seats | Median (ms) | p99 (ms) | Frames over 16.67 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Greenfield | 1 | 8.44 → 3.85 | 13.04 → 6.75 | 0 → 1 |
+| Pretzel Flyover | 8 | 13.33 → 5.59 | 19.75 → 8.19 | 597 → 0 |
+| Enchanted Wood | 8 | 13.47 → 6.41 | 17.87 → 10.57 | 444 → 2 |
+
+The slowest 60-frame block on Pretzel averaged 18.37 ms before and 6.56 ms after. Individual outliers remain, and other workloads were running on this Mac. On a physical Steam Deck, release builds replayed the same 55 seconds of Pretzel Flyover in a private gamescope session with a 1280×720 headless output on the AMD GPU. Median frame time fell from 12.63 to 8.32 ms, p99 from 16.20 to 12.09 ms, and frames over 16.67 ms from 28 to 8. The worst individual frame stayed near 28 ms. Both platforms measured engine frame delivery. Display presentation remains unmeasured.
+
+Run `godot --fixed-fps 60 res://tests/car_draw_calls.tscn` to check the submission cost independently of machine speed. In a separate 640×360 capture, all 108 cars at varied headings, grades and lifts rendered pixel-identically before and after batching.
+
 ### Implementation proposed in this review
 
 Status at `7eabc76` (2026-12-11): none of the pull requests listed below is merged. Of this round's pull requests, only #87 (`4342ed5`) and #91 (`48d20f9`) are on main. A section marked "done by #N" describes what that open pull request does. Treat it as done only once the pull request merges, and re-check its entry then.
