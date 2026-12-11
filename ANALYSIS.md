@@ -34,6 +34,22 @@ A follow-up Mac run used a fresh process per circuit at 1280×800 on the M4 Max.
 
 These single samples covered 797–1,081 frames with other machine work in progress. Pretzel's longer tail is a lead for the isolated profiling pass below. Platform presentation timing and the share of cost attributable to the hill compositor remain unmeasured. A separate nine-car results capture at 640×360 verified readable ninth-place status alongside points and prizes.
 
+### Mid-race frame pacing, 11 December 2026
+
+On an M4 Max with Godot 4.7.2 Compatibility, Pretzel Flyover slowed as the shared camera showed more moving cars. Across alternating 12-frame windows in the same race, hiding just the car models reduced the mean frame interval from 13.56 to 5.25 ms. Hiding all four particle layers gave 13.71 ms. A native sample showed the main thread spending time creating GPU buffers inside OpenGL draw calls. Each moving car had been submitting its visible body and wheel faces separately.
+
+The table compares the original renderer at `9594d5d` with batching the solid faces between livery overlays. Each run used a fresh process, a 1280×720 window, VSync off, a fixed 60 Hz step, dummy audio, effects on and AI driving each player seat in Mayhem. Intervals are wall time between post-draw callbacks for the first 55 racing seconds, excluding setup and countdown. Each cell gives before → after for one run per revision.
+
+| Circuit | Player seats | Median (ms) | p99 (ms) | Frames over 16.67 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Greenfield | 1 | 8.44 → 3.85 | 13.04 → 6.75 | 0 → 1 |
+| Pretzel Flyover | 8 | 13.33 → 5.59 | 19.75 → 8.19 | 597 → 0 |
+| Enchanted Wood | 8 | 13.47 → 6.41 | 17.87 → 10.57 | 444 → 2 |
+
+The slowest 60-frame block on Pretzel averaged 18.37 ms before and 6.56 ms after. Individual outliers remain, and other workloads were running on this Mac. These measurements cover engine frame delivery on this machine. Actual display presentation and handheld frame times remain unmeasured.
+
+Run `godot --fixed-fps 60 res://tests/car_draw_calls.tscn` to check the submission cost independently of machine speed. In a separate 640×360 capture, all 108 cars at varied headings, grades and lifts rendered pixel-identically before and after batching.
+
 ### Implementation proposed in this review
 
 - [Correct touch geometry after a resize](https://github.com/L-K-M/RRSR/pull/80). Update the overlay before the next tap and clear touches that began at the old size. Confirm on the Mate XT when folding and unfolding, with auto gas on and off.

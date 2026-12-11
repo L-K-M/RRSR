@@ -132,20 +132,36 @@ func _draw() -> void:
 	var tilt := Basis(up.cross(back), up, back)
 	var view := tilt.transposed() * Vector3(0.0, RaceProjection.GROUND_SCALE.y, RaceProjection.HEIGHT_SCALE).rotated(Vector3.UP, _yaw)
 	var sun := tilt.transposed() * LIGHT.rotated(Vector3.UP, _yaw)
+	var vertices := PackedVector2Array()
+	var colours := PackedColorArray()
+	var indices := PackedInt32Array()
 	for face in _faces:
 		if face.normal.dot(view) <= 0.005:
 			continue
-		var points := PackedVector2Array()
+		var first := vertices.size()
+		var light := 0.57 + 0.52 * maxf(0.0, face.normal.dot(sun))
+		var shade := Color(light, light, light)
+		var colour := face.colour * shade
 		for vertex in face.vertices:
 			var tilted := tilt * vertex
 			var ground := heading * Vector2(tilted.x, tilted.z)
 			# The course mesh already supplies the ground rise at this corner.
 			var clearance := tilted.y + _lift - _ground_grade.dot(ground)
-			points.append(ground + RaceProjection.height_offset(clearance))
-		var light := 0.57 + 0.52 * maxf(0.0, face.normal.dot(sun))
-		draw_colored_polygon(points, face.colour * Color(light, light, light))
+			vertices.append(ground + RaceProjection.height_offset(clearance))
+			colours.append(colour)
+		# Faces are triangles or convex caps. Keep painter order within each batch.
+		for i in range(first + 2, vertices.size()):
+			indices.append(first)
+			indices.append(i - 1)
+			indices.append(i)
 		if not face.uvs.is_empty() and _decals != null:
-			draw_polygon(points, PackedColorArray([Color(light, light, light)]), face.uvs, _decals)
+			RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), indices, vertices, colours)
+			draw_polygon(vertices.slice(first), PackedColorArray([shade]), face.uvs, _decals)
+			vertices.clear()
+			colours.clear()
+			indices.clear()
+	if not indices.is_empty():
+		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), indices, vertices, colours)
 
 
 ## A flat-sided ring, bevelled in the corners. Front and rear widths can be different.
