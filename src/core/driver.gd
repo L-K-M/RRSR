@@ -30,6 +30,8 @@ var last_bonus := 0         ## fastest lap and most hits
 var last_hits := 0
 var last_wrecks := 0
 var best_lap := 0.0
+var last_rounds := 0         ## Knockout quick race: rounds won
+var finish_time := 0.0      ## seconds the last race took this driver to finish (0: did not finish)
 
 
 func label() -> String:
