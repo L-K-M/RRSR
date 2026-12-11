@@ -239,10 +239,18 @@ func _laps_and_places() -> void:
 		order[i].place = i + 1
 
 
-## Finished cars in finishing order, then everyone else by distance.
+## Finished cars in finishing order, then everyone else by distance. Equal distances keep grid order:
+## sort_custom is not stable, so without a tie-break two cars at exactly the same distance could swap
+## places between ticks.
 func ranking() -> Array[Car]:
 	var rest: Array[Car] = cars.filter(func(c): return not c.finished)
-	rest.sort_custom(func(a, b): return a.race_distance > b.race_distance)
+	var index := {}
+	for i in cars.size():
+		index[cars[i]] = i
+	rest.sort_custom(func(a, b):
+		if a.race_distance != b.race_distance:
+			return a.race_distance > b.race_distance
+		return index[a] < index[b])
 	var out: Array[Car] = finish_order.duplicate()
 	out.append_array(rest)
 	return out

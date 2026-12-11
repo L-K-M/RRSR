@@ -325,9 +325,21 @@ func can_buy_licence(d: Driver) -> bool:
 	return d.out and not d.licence_bought and d.money >= Catalog.LICENCE_PRICE
 
 
+## Cup order: points, then money, then the better last place, then name, so equal points always read the
+## same way in standings, podium and the prize-car award. A driver who has not raced yet sorts after any
+## finisher (last_pos 0).
 func standings() -> Array[Driver]:
 	var s: Array[Driver] = field.duplicate()
-	s.sort_custom(func(a, b): return a.points > b.points)
+	s.sort_custom(func(a, b):
+		if a.points != b.points:
+			return a.points > b.points
+		if a.money != b.money:
+			return a.money > b.money
+		var pa: int = a.last_pos if a.last_pos > 0 else MAX_CARS + 1
+		var pb: int = b.last_pos if b.last_pos > 0 else MAX_CARS + 1
+		if pa != pb:
+			return pa < pb
+		return a.name < b.name)
 	return s
 
 

@@ -326,6 +326,29 @@ func test_bonuses() -> void:
 	check(a in order, "human not on the grid")
 
 
+## Equal cup points are settled by money, then the better last place, so standings, podium and the
+## prize-car award always read the same way. A driver who has not raced yet sorts after any finisher.
+func test_standings_tiebreak() -> void:
+	Game.humans.clear()
+	_human("kb_a")
+	Game.start_season(0)
+	var f: Array = Game.field
+	for d in f:
+		d.points = 7
+		d.money = 100
+		d.last_pos = 0
+	var a: Driver = f[0]
+	var b: Driver = f[1]
+	b.money = 500
+	check(Game.standings().find(b) < Game.standings().find(a), "more money did not win a points tie")
+	a.money = 500
+	b.last_pos = 4
+	a.last_pos = 2
+	check(Game.standings().find(a) < Game.standings().find(b), "better last place did not win a money tie")
+	a.last_pos = 0
+	check(Game.standings().find(b) < Game.standings().find(a), "a driver who has not raced sorted first")
+
+
 ## Settings with the wrong type (hand-edited file) are ignored instead of breaking the options screen.
 func test_settings_type_check() -> void:
 	var keep := Game.settings.duplicate()
@@ -752,6 +775,22 @@ func test_last_lap_time_is_recorded() -> void:
 
 
 ## The catch-up never moves a car backwards (a kept car can be behind a dropped one).
+## Cars at exactly the same race distance keep grid order between ticks: sort_custom is not stable, so
+## without a tie-break their places could flicker.
+func test_ranking_is_stable_for_equal_distance() -> void:
+	var r := _race("greenfield")
+	var a: Car = r.cars[0]
+	var b: Car = r.cars[1]
+	a.race_distance = 500.0
+	b.race_distance = 500.0
+	var first := r.ranking()
+	check(first == r.ranking(), "ranking changed between identical calls")
+	check(first.find(a) < first.find(b), "equal distances did not keep grid order")
+	b.race_distance = 501.0
+	check(r.ranking().find(b) < r.ranking().find(a), "more distance did not win")
+	_drop(r)
+
+
 func test_catch_up_never_backwards() -> void:
 	var r := _race("greenfield")
 	var a: Car = r.cars[0]
