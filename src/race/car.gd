@@ -82,6 +82,7 @@ var place := 0
 var alternate_route: AlternateRoute
 var airborne := 0.0
 var _over_crest := false
+var _ramp_touchdown := false   ## a ramp flight ended this tick; land after _move() has advanced the car
 var _altitude := 0.0              ## absolute height in crest flight
 var _vertical_speed := 0.0
 var level := 0            ## 0 on the ground, 1 on a bridge (Track.level_at)
@@ -282,7 +283,10 @@ func _drive(dt: float) -> void:
 		else:
 			airborne -= dt
 			if airborne <= 0.0:
-				_land()
+				# Touch down in _track_progress(), after this tick's movement, so a jump that
+				# reaches the far bank this tick is not splashed against the water behind it.
+				airborne = 0.0
+				_ramp_touchdown = true
 		return
 	var vf := speed()
 	_update_drift(dt, vf)
@@ -486,15 +490,18 @@ func _hit_car(o: Car, n: Vector2) -> void:
 	if rel >= 0.0:
 		return
 	# Impulse shared by mass: the heavier car is pushed less (equal masses: half each, as before).
+	var impact := -rel
+	# Decide who drove into whom before the impulse: unequal masses shift both velocities enough to
+	# flip the comparison and credit the rammed car with the ram.
+	var attacker := velocity.dot(-n) > o.velocity.dot(n)
 	var j := -1.4 * rel / (1.0 / mass + 1.0 / o.mass)
 	velocity += j / mass * n
 	o.velocity -= j / o.mass * n
-	var impact := -rel
 	if impact > 60.0:
 		var base := (impact - 60.0) * 0.06
 		# The car that drove into the other one hurts it more (ram plates double that).
-		var mine := base * (0.6 if velocity.dot(-n) > o.velocity.dot(n) else 1.0)
-		var theirs := base * (1.0 if velocity.dot(-n) > o.velocity.dot(n) else 0.6)
+		var mine := base * (0.6 if attacker else 1.0)
+		var theirs := base * (1.0 if attacker else 0.6)
 		# The lighter car suffers more.
 		mine *= sqrt(o.mass / mass)
 		theirs *= sqrt(mass / o.mass)
@@ -577,6 +584,7 @@ func _reset_flight() -> void:
 	airborne = 0.0
 	air_total = 0.0
 	_over_crest = false
+	_ramp_touchdown = false
 	_altitude = 0.0
 	_vertical_speed = 0.0
 
@@ -662,6 +670,8 @@ func _splash() -> void:
 
 func _track_progress() -> void:
 	var crest_touchdown := _over_crest and _altitude <= track.road_relief.height_at(global_position)
+	var ramp_touchdown := _ramp_touchdown
+	_ramp_touchdown = false
 	var o := track.offset_near(global_position, offset)
 	if alternate_route != null:
 		if not alternate_route.contains(global_position, AlternateRoute.SHOULDER + 8.0):
@@ -691,7 +701,7 @@ func _track_progress() -> void:
 	if lv != level:
 		level = lv
 		_set_layers()
-	if crest_touchdown and not _land():
+	if (crest_touchdown or ramp_touchdown) and not _land():
 		return
 	var on_pad := false
 	if airborne <= 0.0:
