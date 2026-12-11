@@ -119,7 +119,7 @@ class _Stream extends Node2D:
 			(get_child(i) as CanvasItem).modulate.a = TyreMarks.alpha_step(clampf((1.0 - age) * 2.0, 0.0, 1.0))
 
 
-func build(track: Track, level: int) -> void:
+func build(track: Track, level: int, survey: Survey = null) -> void:
 	_track = track
 	_level = level
 	_rng.seed = hash(track.id) + level
@@ -128,7 +128,7 @@ func build(track: Track, level: int) -> void:
 		var streaks := _Chunk.new()
 		streaks.width = 1.0
 		var launches := _Chunk.new()
-		_lay_bends(streaks)
+		_lay_bends(streaks, survey if survey != null else Survey.new(track, level))
 		if level == 0 and surface in PAVED:
 			_lay_launches(launches)
 		for c in [streaks, launches]:
@@ -236,9 +236,8 @@ func laid_with_track() -> PackedVector2Array:
 
 
 ## Streaks along the line through each bend on this level, and braking streaks into the sharpest.
-func _lay_bends(chunk: _Chunk) -> void:
+func _lay_bends(chunk: _Chunk, road: Survey) -> void:
 	var col := RUBBER if _track.road_surface in PAVED else RUT
-	var road := Survey.new(_track, _level)
 	for b: Vector2i in road.bends():
 		var span := b.y - b.x
 		for i in int(clampf(span * STREAK_STEP / 14.0, 4.0, 22.0)):
