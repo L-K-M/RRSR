@@ -314,7 +314,14 @@ func build(d: Dictionary) -> void:
 	_build_drop_jumps()
 	for spec: Dictionary in data.get("routes", []):
 		alternate_routes.append(AlternateRoute.new(self, spec))
-	_compute_walls()
+	_compute_wall_margins()
+	var main_wall_runs := _wall_runs(1.0) + _wall_runs(-1.0)
+	var route_wall_runs := _route_wall_runs()
+	# Index the same wall paths the builder will draw and use for collision.
+	_wall_segments = PackedVector2Array()
+	_wall_cells = {}
+	for run in main_wall_runs + route_wall_runs:
+		_index_wall(run.points, run.closed)
 	var ground := _build_ground()
 	# On the ground, under everything else: the road crosses each creek at its gap. Each keeps clear of the ones
 	# laid before it.
@@ -358,7 +365,7 @@ func build(d: Dictionary) -> void:
 	_patch_layer.add_child(dressing)
 	marks.append(_tyre_marks(0))
 	_patch_layer.add_child(marks[0])   # over the dressing, under the oil dropped during the race
-	_build_walls()
+	_build_walls(main_wall_runs, route_wall_runs)
 	_build_pads(1)   # on the bridge decks, which _build_walls lays
 	_build_start()
 	terrain.add_relief(self, ground)
@@ -1152,7 +1159,7 @@ func _offset_loop(side: float, margin: float, prune := true) -> PackedVector2Arr
 ## - near another part of the track it stops short of the half-way line, so a car never gets closer to the
 ##   other road's centre line than to its own and lap counting cannot jump across.
 ## Walls then swing in and out no faster than WALL_SLOPE.
-func _compute_walls() -> void:
+func _compute_wall_margins() -> void:
 	var n := centre.size()
 	var step := length / n
 	var cell := 64.0
@@ -1205,11 +1212,6 @@ func _compute_walls() -> void:
 			for i in range(n - 1, -1, -1):
 				m[i] = minf(m[i], m[(i + 1) % n] + WALL_SLOPE * step)
 		wall_margins.append(m)
-	# File the walls' segments now: the scenery is placed against them before the walls are built.
-	_wall_segments = PackedVector2Array()
-	_wall_cells = {}
-	for run in _wall_runs(1.0) + _wall_runs(-1.0) + _route_wall_runs():
-		_index_wall(run.points, run.closed)
 
 
 ## How far beyond the road edge (up to `most`) the wall at sample `i` may stand before it gets as close to
@@ -1623,7 +1625,7 @@ func _build_box_junction(c: Dictionary) -> void:
 		add_child(line)
 
 
-func _build_walls() -> void:
+func _build_walls(main_runs: Array[Dictionary], route_runs: Array[Dictionary]) -> void:
 	var body := StaticBody2D.new()
 	body.collision_layer = 1
 	body.collision_mask = 0
@@ -1638,8 +1640,7 @@ func _build_walls() -> void:
 	# still in the sun.
 	var shadows := Node2D.new()
 	add_child(shadows)
-	var main_runs := _wall_runs(1.0) + _wall_runs(-1.0)
-	for run in main_runs + _route_wall_runs():
+	for run in main_runs + route_runs:
 		var points: PackedVector2Array = run.points
 		wall_lines.append(points + PackedVector2Array([points[0]]) if run.closed else points)
 		if run.closed:
