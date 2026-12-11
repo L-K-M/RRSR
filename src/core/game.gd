@@ -12,11 +12,24 @@ const TITLE := "RRSR: Radical Ramming Speed Racing"
 enum QuickRules { CLASSIC, STOCK, MAYHEM, KNOCKOUT }
 ## Knockout is a contest between players: it needs at least two, and it has no computer cars.
 const KNOCKOUT_MIN_PLAYERS := 2
+## The COMPUTER DRIVERS option. EASY drivers keep to DRIVER_PACE of their top speed, except just before a gap or a
+## jump, which they take flat out. Their cars are no slower, so they clear every jump a NORMAL driver clears:
+## lowering their skill instead left the slowest car, once damaged, falling through Pretzel Flyover's drop jump
+## every lap. HARD drivers get more skill (top speed, acceleration, and drifting from 0.9 up). Aggression
+## (boost-pad lines, corner entry, how often they fire) scales at both ends. NORMAL keeps each series' own numbers,
+## and the random draws are the same at every level.
+enum DriverLevel { EASY, NORMAL, HARD }
+const DRIVER_SKILL_SHIFT := [0.0, 0.0, 0.04]
+const DRIVER_PACE := [0.85, 1.0, 1.0]
+const DRIVER_AGGRESSION_SCALE := [0.7, 1.0, 1.15]
 
 const STOCK_AMMO := {"rocket": 0, "mine": 0, "homing": 0, "oil": 0, "boost": 1}
 const MAYHEM_AMMO := {"rocket": 8, "mine": 5, "homing": 2, "oil": 2, "boost": 2}
 
-var settings := {"laps": 4, "rumble": true, "cars": 8, "sfx": 1.0, "music": 0.7, "touch_gas": true, "fullscreen": false, "effects": true, "minimap": true}
+## The settings a fresh install starts with; the test runner resets to these so a player's saved file
+## cannot change what a test builds.
+const DEFAULT_SETTINGS := {"laps": 4, "rumble": true, "cars": 8, "sfx": 1.0, "music": 0.7, "touch_gas": true, "fullscreen": false, "effects": true, "minimap": true, "drivers": DriverLevel.NORMAL}
+var settings := DEFAULT_SETTINGS.duplicate()
 var humans: Array[Driver] = []      ## joined players, slot order
 var field: Array[Driver] = []       ## everyone in the season (humans + computer)
 var series := 0
@@ -167,14 +180,17 @@ func _make_field() -> void:
 	var names: Array = Catalog.AI_NAMES.duplicate()
 	var total := field_size()
 	var skill: float = Catalog.SERIES[series].skill
+	var level: int = settings.drivers
+	var shift: float = DRIVER_SKILL_SHIFT[level]
 	var i := 0
 	while field.size() < total:
 		var d := Driver.new()
 		d.name = names[(i * 5 + series * 3) % names.size()]
 		d.color = Catalog.AI_COLORS[i % Catalog.AI_COLORS.size()]
-		d.skill = clampf(skill + rng.randf_range(-0.05, 0.03), 0.75, 1.02)
-		d.aggression = rng.randf_range(0.3, 1.0)
+		d.skill = clampf(skill + rng.randf_range(-0.05, 0.03) + shift, 0.75, 1.02 + shift)
+		d.aggression = minf(rng.randf_range(0.3, 1.0) * DRIVER_AGGRESSION_SCALE[level], 1.0)
 		d.lane = rng.randf_range(-0.35, 0.35)
+		d.pace = DRIVER_PACE[level]
 		d.ammo = {"rocket": 6, "mine": 4, "homing": 1 if series > 0 else 0, "oil": 1, "boost": 1}
 		d.model = _ai_car(rng, field)
 		field.append(d)
@@ -416,5 +432,6 @@ func _load_settings(path := SAVE_PATH) -> void:
 				"laps": settings[k] = int(clampf(v, 1, MAX_LAPS))
 				"cars": settings[k] = int(clampf(v, 2, MAX_CARS))
 				"sfx", "music": settings[k] = clampf(v, 0.0, 1.0)
+				"drivers": settings[k] = int(clampf(v, 0, DriverLevel.size() - 1))
 		elif typeof(v) == TYPE_BOOL and typeof(settings[k]) == TYPE_BOOL:
 			settings[k] = v

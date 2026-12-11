@@ -10,6 +10,7 @@ var slot := -1              ## humans: player number 0..MAX_HUMANS-1
 var skill := 1.0            ## computer drivers: 0.8 … 1.0
 var aggression := 0.5
 var lane := 0.0             ## computer drivers: preferred racing-line offset
+var pace := 1.0             ## computer drivers: share of top speed they keep to (COMPUTER DRIVERS: EASY)
 
 var money := Catalog.START_MONEY
 var points := 0
