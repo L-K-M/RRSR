@@ -4396,6 +4396,51 @@ func test_back_gesture_does_not_sell() -> void:
 	shop.free()
 
 
+## B is back everywhere else (ESC or Q on the WASD keys, BACKSPACE or K on the arrows) and used to sell one of
+## the highlighted ammunition. Now LEFT sells one and RIGHT buys one; B only steps back out of READY.
+func test_shop_sells_on_left_not_on_back() -> void:
+	var d := _human("kb_a")
+	Game.start_season(0)
+	d.money = 2000
+	var shop: Control = load("res://src/ui/shop.gd").new()
+	add_child(shop)
+	shop.t = 1.0
+	var p: Dictionary = shop.panels[0]
+	var rows: Array = shop._rows_for(d)
+	p.sel = rows.map(func(row): return row.id).find("item:rocket")
+	var price: int = Catalog.ITEMS.rocket.price
+	var rockets: int = d.ammo.rocket
+	var money := d.money
+	_shop_press(shop, "back")
+	check(d.ammo.rocket == rockets and d.money == money, "B sold a rocket")
+	_shop_press(shop, "left")
+	check(d.ammo.rocket == rockets - 1 and d.money == money + int(price / 2), "LEFT did not sell one rocket")
+	_shop_press(shop, "right")
+	check(d.ammo.rocket == rockets and d.money == money + int(price / 2) - price, "RIGHT did not buy one rocket")
+	p.sel = rows.map(func(row): return row.id).find("part:engine")
+	var engine: int = d.parts.engine
+	money = d.money
+	_shop_press(shop, "left")
+	_shop_press(shop, "right")
+	check(d.parts.engine == engine and d.money == money, "LEFT or RIGHT changed a part")
+	p.sel = rows.map(func(row): return row.id).find("item:rocket")
+	d.ammo.rocket = 0
+	_shop_press(shop, "left")
+	check(d.ammo.rocket == 0 and d.money == money and p.msg == "NONE TO SELL", "LEFT on an empty line did not say NONE TO SELL")
+	p.ready = true
+	_shop_press(shop, "back")
+	check(not p.ready, "B did not step back out of READY")
+	Devices._prev = {}
+	Devices._now = {}
+	shop.free()
+
+
+func _shop_press(shop: Control, action: String) -> void:
+	Devices._prev = {}
+	Devices._now = {"kb_a": {action: true}}
+	shop._input_screen()
+
+
 ## Cars show their grid position before the start, not "0TH".
 func test_grid_places() -> void:
 	var r := _race("greenfield")
