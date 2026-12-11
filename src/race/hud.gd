@@ -12,6 +12,7 @@ var _messages: Array[Dictionary] = []
 var _paused := false
 var _pause_index := 0
 var _pause_device := ""
+var _confirming_quit := false  ## the pause menu asks before a cup is thrown away
 var _best_seen := {}   ## car instance id -> the best lap already seen, for the new-best flash
 var _best_flash := {}  ## car instance id -> seconds the best-lap flash still shows
 var _finish_banner := ""
@@ -23,6 +24,10 @@ const PAUSE_ROW_HEIGHT := 26.0
 const PAUSE_MARGIN := 14.0
 const PAUSE_MENU_WIDTH := 166.0
 const PAUSE_HEADER_HEIGHT := 38.0
+## Quitting a cup loses everything the season built up except the cars won, which the garage keeps.
+const QUIT_ITEMS := ["KEEP RACING", "QUIT TO TITLE"]
+const QUIT_LINES := ["THIS CUP'S POINTS, MONEY AND PARTS ARE LOST.", "CARS YOU WON STAY IN YOUR GARAGE."]
+const QUIT_ROWS_TOP := 80.0
 const CONTROL_TABLE_HEIGHT := 137.0
 const CONTROL_COLUMN_WIDTH := 112.0
 const CONTROL_ACTIONS := ["STEER", "GAS", "BRAKE", "FIRE", "MINE / OIL", "ITEM / BOOST", "DRIFT", "PAUSE"]
@@ -108,10 +113,11 @@ func _pause_input() -> void:
 	if _pause_device != "" and not Devices.is_connected_device(_pause_device):
 		_pause_device = ""
 	var d := _pause_device
+	var count := _menu_items().size()
 	if _menu_pressed(d, "down"):
-		_pause_index = (_pause_index + 1) % PAUSE_ITEMS.size()
+		_pause_index = (_pause_index + 1) % count
 	elif _menu_pressed(d, "up"):
-		_pause_index = (_pause_index + PAUSE_ITEMS.size() - 1) % PAUSE_ITEMS.size()
+		_pause_index = (_pause_index + count - 1) % count
 	elif _menu_pressed(d, "back") or _menu_pressed(d, "pause"):
 		_choose(0)
 	elif _menu_pressed(d, "accept"):
@@ -124,19 +130,43 @@ func _menu_pressed(device: String, action: String) -> bool:
 
 func _pause(device: String) -> void:
 	_paused = true
+	_confirming_quit = false
 	_pause_device = device
 	_pause_index = 0
 	pause_entered.emit()
 	get_tree().paused = true
 
 
+## Row `i` of the menu on screen. B, ESC and the pause button choose row 0: RESUME, or KEEP RACING when asked
+## about quitting.
 func _choose(i: int) -> void:
+	if _confirming_quit:
+		_confirming_quit = false
+		if i == 1:
+			Game.goto("ui/title")
+		else:
+			_pause_index = PAUSE_ITEMS.find("QUIT TO TITLE")
+		return
 	match i:
 		0:
 			if _lost_controller() == "":
 				_resume()
 		1: race.restart()
-		2: Game.goto("ui/title")
+		2: _quit()
+
+
+## A cup builds up points, money and parts over several races, so quitting one asks first, with KEEP RACING
+## selected. A quick race is only this race, and goes straight to the title.
+func _quit() -> void:
+	if Game.quick:
+		Game.goto("ui/title")
+		return
+	_confirming_quit = true
+	_pause_index = 0
+
+
+func _menu_items() -> Array:
+	return QUIT_ITEMS if _confirming_quit else PAUSE_ITEMS
 
 
 ## Taps (and mouse clicks) on the pause menu rows: the touch player has no up/down/accept.
@@ -144,14 +174,25 @@ func _input(event: InputEvent) -> void:
 	if not _paused or race.state == "done":
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var size := _draw_node.get_viewport_rect().size
-		var panel := _pause_rect(size, not _control_layouts().is_empty())
-		for i in PAUSE_ITEMS.size():
-			if _row_rect(i, panel.position).has_point(event.position):
+		var panel := _menu_rect(_draw_node.get_viewport_rect().size)
+		var top := QUIT_ROWS_TOP if _confirming_quit else PAUSE_HEADER_HEIGHT
+		for i in _menu_items().size():
+			if _row_rect(i, panel.position, top).has_point(event.position):
 				_pause_index = i
 				get_viewport().set_input_as_handled()
 				_choose(i)
 				return
+
+
+## The panel on screen while paused: the pause menu, or the question about quitting the cup.
+func _menu_rect(view: Vector2) -> Rect2:
+	if not _confirming_quit:
+		return _pause_rect(view, not _control_layouts().is_empty())
+	var width := PAUSE_MENU_WIDTH
+	for line in QUIT_LINES:
+		width = maxf(width, UI.text_width(line, UI.S))
+	var size := Vector2(width + 2.0 * PAUSE_MARGIN, QUIT_ROWS_TOP + QUIT_ITEMS.size() * PAUSE_ROW_HEIGHT + PAUSE_MARGIN)
+	return Rect2(((view - size) * 0.5).floor(), size)
 
 
 func _pause_rect(view: Vector2, has_table: bool) -> Rect2:
@@ -163,8 +204,8 @@ func _pause_rect(view: Vector2, has_table: bool) -> Rect2:
 	return Rect2(((view - size) * 0.5).floor(), size)
 
 
-func _row_rect(i: int, at: Vector2) -> Rect2:
-	return Rect2(at + Vector2(PAUSE_MARGIN, PAUSE_HEADER_HEIGHT + i * PAUSE_ROW_HEIGHT),
+func _row_rect(i: int, at: Vector2, top := PAUSE_HEADER_HEIGHT) -> Rect2:
+	return Rect2(at + Vector2(PAUSE_MARGIN, top + i * PAUSE_ROW_HEIGHT),
 		Vector2(PAUSE_MENU_WIDTH - PAUSE_MARGIN, PAUSE_ROW_HEIGHT))
 
 
@@ -192,6 +233,7 @@ func _lost_controller() -> String:
 
 func _resume() -> void:
 	_paused = false
+	_confirming_quit = false
 	get_tree().paused = false
 
 
@@ -269,6 +311,9 @@ func _on_draw() -> void:
 
 func _draw_pause(ci: Control, size: Vector2) -> void:
 	ci.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.6))
+	if _confirming_quit:
+		_draw_quit_question(ci, size)
+		return
 	var layouts := _control_layouts()
 	var panel := _pause_rect(size, not layouts.is_empty())
 	var at := panel.position
@@ -276,14 +321,7 @@ func _draw_pause(ci: Control, size: Vector2) -> void:
 	ci.draw_rect(panel, UI.BG)
 	UI.text(ci, at + Vector2(PAUSE_MARGIN, 27), "PAUSED", UI.M, UI.GOLD)
 	for i in PAUSE_ITEMS.size():
-		var row := _row_rect(i, at)
-		var col := UI.INK if i == _pause_index else UI.DIM
-		if i == _pause_index:
-			ci.draw_rect(row, Color("222637"))
-			ci.draw_rect(Rect2(row.position, Vector2(2, row.size.y)), UI.GOLD)
-		if i == 0 and lost != "":
-			col = UI.DIM
-		UI.text(ci, row.position + Vector2(10, 17), PAUSE_ITEMS[i], UI.S, col)
+		_draw_row(ci, _row_rect(i, at), PAUSE_ITEMS[i], i == _pause_index, not (i == 0 and lost != ""))
 	if lost != "":
 		UI.text(ci, at + Vector2(PAUSE_MARGIN, 136), "%s PAD DISCONNECTED" % lost, UI.S, UI.BAD)
 		UI.text(ci, at + Vector2(PAUSE_MARGIN, 151), "RECONNECT TO RESUME", UI.S, UI.DIM)
@@ -292,6 +330,24 @@ func _draw_pause(ci: Control, size: Vector2) -> void:
 	PadDiagram.draw(ci, diagram)
 	if not layouts.is_empty():
 		_draw_controls(ci, panel, layouts)
+
+
+func _draw_quit_question(ci: Control, size: Vector2) -> void:
+	var panel := _menu_rect(size)
+	var at := panel.position
+	ci.draw_rect(panel, UI.BG)
+	UI.text(ci, at + Vector2(PAUSE_MARGIN, 27), "QUIT THE CUP?", UI.M, UI.GOLD)
+	UI.text(ci, at + Vector2(PAUSE_MARGIN, 52), QUIT_LINES[0], UI.S, UI.BAD)
+	UI.text(ci, at + Vector2(PAUSE_MARGIN, 67), QUIT_LINES[1], UI.S, UI.DIM)
+	for i in QUIT_ITEMS.size():
+		_draw_row(ci, _row_rect(i, at, QUIT_ROWS_TOP), QUIT_ITEMS[i], i == _pause_index, true)
+
+
+func _draw_row(ci: Control, row: Rect2, label: String, selected: bool, enabled: bool) -> void:
+	if selected:
+		ci.draw_rect(row, Color("222637"))
+		ci.draw_rect(Rect2(row.position, Vector2(2, row.size.y)), UI.GOLD)
+	UI.text(ci, row.position + Vector2(10, 17), label, UI.S, UI.INK if selected and enabled else UI.DIM)
 
 
 func _draw_controls(ci: Control, panel: Rect2, layouts: Array[String]) -> void:
