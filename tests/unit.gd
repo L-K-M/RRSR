@@ -496,6 +496,34 @@ func test_garage_scrolls() -> void:
 	g.free()
 
 
+## Paging and the wheel keep the highlight on a real car on screen from every view and highlight, including at the
+## ends of the grid where the scroll is clamped and in the short last row. The highlight keeps its row on screen.
+func test_garage_scroll_keeps_the_highlight() -> void:
+	var g: Control = preload("res://src/ui/garage.gd").new()
+	add_child(g)
+	var n: int = g._ids.size()
+	var max_top: int = g._row_count() - g.ROWS
+	var bad := 0
+	for top in max_top + 1:
+		for sel in n:
+			for by in [-g.ROWS, -1, 1, g.ROWS]:
+				g._top = top
+				g.sel = sel
+				g._scroll(by)
+				var row: int = g.sel / g.COLS
+				var moved: bool = g._top != top
+				var valid: bool = g.sel >= 0 and g.sel < n and row >= g._top and row < g._top + g.ROWS
+				var on_screen: bool = sel / g.COLS >= top and sel / g.COLS < top + g.ROWS
+				# From a highlight on screen, it keeps its row on screen unless the short last row moves it up.
+				var kept: bool = not on_screen or row - g._top == sel / g.COLS - top or g.sel == n - 1
+				if (moved or on_screen) and not (valid and kept):
+					bad += 1
+					if bad <= 3:
+						check(false, "scrolling %d from top %d, sel %d gave top %d, sel %d" % [by, top, sel, g._top, g.sel])
+	check(bad == 0, "%d scrolls lost the highlight" % bad)
+	g.free()
+
+
 func test_eight_humans_join_and_ninth_is_refused() -> void:
 	check(Game.MAX_HUMANS == 8, "maximum is %d, not 8" % Game.MAX_HUMANS)
 	for i in 8:
@@ -3445,6 +3473,25 @@ func test_roster() -> void:
 		check(ResourceLoader.exists("res://assets/sprites/car_%s.png" % b), "no sprite for " + b)
 	check(Cars.has(Catalog.DEFAULT_CAR) and Cars.get_car(Catalog.DEFAULT_CAR).start, "default car not a starter")
 
+
+## A car model projects its vertices through one matrix; for any pose and tilt it must put every point exactly where
+## projecting it step by step does (this breaks if the projection ever stops being linear in height).
+func test_car_projection_is_one_matrix() -> void:
+	var model := CarModel.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var worst := 0.0
+	for k in 40:
+		var grade := Vector2(rng.randf_range(-0.4, 0.4), rng.randf_range(-0.4, 0.4))
+		model.pose(rng.randf_range(-PI, PI), rng.randf_range(0.0, 16.0), grade, Vector2(rng.randf_range(-0.4, 0.4), rng.randf_range(-0.4, 0.4)))
+		var tilt := Basis(Vector3(rng.randf(), rng.randf(), rng.randf()).normalized(), rng.randf_range(-0.5, 0.5))
+		var heading := Transform2D(rng.randf_range(-PI, PI), Vector2.ZERO)
+		var to_screen := model._screen_transform(tilt, heading)
+		for j in 20:
+			var v := Vector3(rng.randf_range(-12.0, 12.0), rng.randf_range(0.0, 14.0), rng.randf_range(-22.0, 22.0))
+			worst = maxf(worst, (to_screen * v - model._project(v, tilt, heading)).length())
+	check(worst < 0.001, "the projection matrix is off by %.5f px" % worst)
+	model.free()
 
 ## Every body has one race model: a profile for the everyday bodies, parts for the one-offs. The parts use known
 ## kinds, colours and options, the bodies fit the starting grid, and their liveries are real ones.

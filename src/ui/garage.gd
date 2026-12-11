@@ -95,7 +95,9 @@ func _scroll(rows: int) -> void:
 	var top := clampi(_top + rows, 0, maxi(_row_count() - ROWS, 0))
 	if top == _top:
 		return
-	sel = mini(sel + (top - _top) * COLS, _ids.size() - 1)
+	# The highlight keeps its row on screen; in a short last row it moves to the last car.
+	var row := clampi(sel / COLS - _top, 0, ROWS - 1)
+	sel = mini((top + row) * COLS + sel % COLS, _ids.size() - 1)
 	_top = top
 	Sfx.play("move", -6.0)
 

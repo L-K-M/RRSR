@@ -197,21 +197,39 @@ func _draw() -> void:
 	var tilt := Basis(up.cross(back), up, back)
 	var view := tilt.transposed() * Vector3(0.0, RaceProjection.GROUND_SCALE.y, RaceProjection.HEIGHT_SCALE).rotated(Vector3.UP, _yaw)
 	var sun := tilt.transposed() * LIGHT.rotated(Vector3.UP, _yaw)
+	var to_screen := _screen_transform(tilt, heading)
 	for face in _faces:
 		if face.normal.dot(view) <= 0.005:
 			continue
 		var points := PackedVector2Array()
 		for vertex in face.vertices:
-			var tilted := tilt * vertex
-			var ground := heading * Vector2(tilted.x, tilted.z)
-			# The course mesh already supplies the ground rise at this corner.
-			var clearance := tilted.y + _lift - _ground_grade.dot(ground)
-			points.append(ground + RaceProjection.height_offset(clearance))
+			var p := to_screen * vertex
+			points.append(Vector2(p.x, p.y))
 		var light := 0.57 + 0.52 * maxf(0.0, face.normal.dot(sun))
 		draw_colored_polygon(points, face.colour * Color(light, light, light))
 		if not face.uvs.is_empty() and _decals != null:
 			draw_polygon(points, PackedColorArray([Color(light, light, light)]), face.uvs, _decals)
 
+
+## Where a point of the body lands on screen (z is 0): tilted with the body, turned to the heading and raised by its
+## height above the graded ground.
+func _project(vertex: Vector3, tilt: Basis, heading: Transform2D) -> Vector3:
+	var tilted := tilt * vertex
+	var ground := heading * Vector2(tilted.x, tilted.z)
+	# The course mesh already supplies the ground rise at this corner.
+	var clearance := tilted.y + _lift - _ground_grade.dot(ground)
+	var point := ground + RaceProjection.height_offset(clearance)
+	return Vector3(point.x, point.y, 0.0)
+
+
+## _project as one matrix, built from where it puts the axes. Every step is linear in the point (the lift only
+## shifts it), and one matrix product per vertex draws a car in about two thirds of the time.
+func _screen_transform(tilt: Basis, heading: Transform2D) -> Transform3D:
+	var origin := _project(Vector3.ZERO, tilt, heading)
+	var x := _project(Vector3.RIGHT, tilt, heading) - origin
+	var y := _project(Vector3.UP, tilt, heading) - origin
+	var z := _project(Vector3.BACK, tilt, heading) - origin
+	return Transform3D(Basis(x, y, z), origin)
 
 ## A flat-sided ring, bevelled in the corners. Front and rear widths can be different. A `corner` of 0 or more
 ## cuts the corners by that share of the ring's narrower side (CarShapes.ROUND_BEVEL makes it nearly round).
