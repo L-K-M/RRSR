@@ -92,7 +92,7 @@ The 2026-12-11 Opus 5.5 pass opened these pull requests. All except #83 branch f
 - [Ask before quitting a cup from the pause menu](https://github.com/L-K-M/RRSR/pull/112). QUIT TO TITLE in a cup race asks QUIT THE CUP? and says what is lost and that won cars stay. KEEP RACING is selected first. A quick race still leaves at once.
 - [Sell shop ammunition with LEFT, not with B](https://github.com/L-K-M/RRSR/pull/115). Before, `back` (ESC, Q, BACKSPACE, K, pad B) sold the highlighted ammunition at half price. Ammunition lines are now a stepper: RIGHT or A buys, LEFT sells, and an empty line says NONE TO SELL. B only steps out of READY. Touch is unchanged.
 - [Add a fullscreen shortcut and save Options on change](https://github.com/L-K-M/RRSR/pull/122). F11 and Control-Command-F call `Game.set_fullscreen()`, the same function as the Options row. Alt+Enter is left out because ENTER is the arrow layout's accept. Options saves after every change, so quitting from Options no longer loses a change.
-- [Add a COMPUTER DRIVERS difficulty option](https://github.com/L-K-M/RRSR/pull/125). `Game.DriverLevel` EASY, NORMAL or HARD shifts computer skill by −0.07, 0 or +0.04 and scales aggression by 0.7, 1 or 1.15. The seeded draws are the same at every level, and NORMAL reproduces today's field. The level applies when a field is made, so it never changes a cup in progress.
+- [Add a COMPUTER DRIVERS difficulty option](https://github.com/L-K-M/RRSR/pull/125). `Game.DriverLevel` EASY, NORMAL or HARD. EASY drivers hold their throttle to 85 % of top speed, except within 260 px of a gap or a jump. HARD adds 0.04 skill. Aggression scales by 0.7, 1 or 1.15. In all-computer two-lap races on all 19 circuits, EASY's mean finishing time was 6.1 % above NORMAL's and HARD's 1.9 % below. The first version lowered EASY skill instead, which left a damaged slow car looping at Pretzel Flyover's drop jump (see below). The seeded draws are the same at every level, NORMAL reproduces today's field exactly, and the level applies when a field is made, so it never changes a cup in progress.
 
 It closed [Fit How to Play above its BACK row](https://github.com/L-K-M/RRSR/pull/119) as a duplicate of `48d20f9` (#91). It left out two items. A staged podium waits for #97, which reworks that screen, and is folded into the podium idea below. The focus-loss pause is already #90.
 
@@ -170,7 +170,7 @@ In `Race._check_end()`, `end_timer = FINISH_WAIT if finish_order.size() < cars.s
 
 ### Keep respawned cars apart
 
-`Car._respawn()` puts a wrecked car at `Track.safe_respawn(offset - 70)` and restores its car collisions at once. Neither it nor `Track.respawn_clear()` (which avoids gaps, gates and busy crossings) looks for other cars. Two cars wrecked together (a mine, a pile-up, the same water gap) come back on the same spot, overlapping, and the physics shoves them apart. A car can also land on one driving past. Stagger respawns sideways or backwards when the spot is taken. Alternatively, keep a respawned car off the car layer until it no longer overlaps anything. Test two simultaneous wrecks at one offset, on the ground and on a bridge deck.
+`Car._respawn()` puts a wrecked car at `Track.safe_respawn(offset - 70)` and restores its car collisions at once. Neither it nor `Track.respawn_clear()` (which avoids gaps, gates and busy crossings) looks for other cars. Two cars wrecked together (a mine, a pile-up, the same water gap) come back on the same spot. In a helper's probe, two cars wrecked in the same gap respawned at the same point and were still 1 px apart after a second of driving. A car can also land on one driving past. Stagger respawns sideways or backwards when the spot is taken. Alternatively, keep a respawned car off the car layer until it no longer overlaps anything. Test two simultaneous wrecks at one offset, on the ground and on a bridge deck.
 
 ### Stop computer drivers firing a seeker when they meant to boost
 
@@ -178,11 +178,43 @@ In `Race._check_end()`, `end_timer = FINISH_WAIT if finish_order.size() < cars.s
 
 ### Hit long cars at their ends
 
-`Weapon.step()` counts a hit when `position.distance_to(car.global_position) < radius + car.size.x * 0.6`. That is a circle sized by the car's width, about 13 to 15 px. A GT body is 14 × 34, so a rocket that strikes its nose or tail corners passes through. Coupes and saloons (14 × 30) lose part of their ends the same way. Test the rocket against the car's oriented rectangle grown by the rocket radius. Mines and blasts stay round. Probe straight, glancing and corner hits on a hatchback and a GT before and after.
+`Weapon.step()` counts a hit when `position.distance_to(car.global_position) < radius + car.size.x * 0.6`. That is a circle sized by the car's width, about 13 to 15 px. A GT body is 14 × 34, so a rocket that strikes its nose or tail corners passes through. Coupes and saloons (14 × 30) lose part of their ends the same way. The limousine (12 × 40) and streamliner (11 × 40) are worst: the circle is about 12 px against a half-length of 20 px. In a helper's probe, a rocket crossing a limousine's bonnet 14 px from its centre did no damage. Test the rocket against the car's oriented rectangle grown by the rocket radius. Mines and blasts stay round. Probe straight, glancing and corner hits on a hatchback and a GT before and after.
 
 ### Rescale the pad triggers like the stick
 
 `Devices.read()` gives the left stick a 0.18 deadzone and rescales the rest to 0..1. The triggers pass their raw value once it exceeds 0.08. A worn trigger resting at 0.1 gives a permanent creep of throttle or brake, and the first usable value jumps from 0 to 0.08. Apply the same deadzone and rescale to `JOY_AXIS_TRIGGER_RIGHT` and `JOY_AXIS_TRIGGER_LEFT`, and test a resting value, the threshold and full travel.
+
+### Signal every place a railway crosses the road
+
+`Track._build_train()` runs each railway `bounds.size.length() * 0.6` each way from its crossing, across the whole map, and draws the sleepers end to end. `Track._tick_trains()` hits any car on that line. Only the crossing at `tr.at` has lamps, and only there do computer drivers wait and `respawn_clear()` look for trains. So where the line passes over another stretch of road, a train runs through traffic with no warning. A probe on 2026-12-11 recorded the location of every train hit in two-lap all-computer races. On Alpine Pass (`frostbite`, 1 hit) and Ember Abyss (`inferno_caldera`, 3 hits), every hit was 355 to 945 px from the signalled crossing, at points 473 to 2,639 px along the lap from it. A track-data audit flagged the line crossing a second stretch of road on seven circuits: `frostbite`, `red_mesa`, `inferno_caldera`, `kitchen_chaos`, `clockwork`, `sunset_harbor` and `storm_spire`. It also found a boost pad (`kitchen_chaos` pad 1, at 0.744 of the lap) and a pickup box (`clockwork` box 5, at 0.514) lying on the rails. There are two fixes:
+
+- End each line before it meets another road (tunnel mouths or the map edge).
+- Find every place the line crosses the road, then light each one, make the AI wait there and have `respawn_clear()` check it.
+
+Make the sim report train hits away from a signalled crossing and expect none.
+
+### Decide which side of a bend computer drivers aim for
+
+`AIDriver.line()` is documented as aiming for "the inside of a bend", but it returns the outside. `bend_ahead()` is positive for a right-hander (Godot's y-down `angle_to`), positive lateral is to the right (`Track.right_at()`), and `line()` computes `lane - signf(bend) * …`, which aims left on a right-hander. A helper's probe saw `bend 0.517 → want −0.465` on a right-hander. `tyre_marks.gd` lays its rubber along the same line, so the rubber also sits on the outside. Turning in from the outside is a valid line, so either fix the comment, or flip the sign and re-tune. Before choosing, compare all-circuit sim times, wrecks and drift entries with the sign flipped, and check that the rubber lines still look right.
+
+### Keep a damaged slow car from looping at Pretzel Flyover's drop jump
+
+Damage cuts top speed by up to 30 % (`1 - 0.3 * clamp((damage - 40) / 60)`), and computer drivers never repair during a race. A car that takes off from Pretzel Flyover's elevated ramp below roughly 160 px/s falls through the opening onto the road below (lap offset 1472) and must drive most of the lap again, on every lap. The first version of #125 found this: an EASY computer car (skill 0.747, top speed 214) reached 95 % damage after a wreck and later hits. It then ran at 155 px/s on level road and fell from the bridge on every lap (probed). At NORMAL the slowest quick-race car is skill 0.81 in the slowest D-class body (258.6), which is 209 px/s and about 152 px/s near 95 % damage. So the same loop is possible, although no sim run has shown it. Options:
+
+- Give the drop ramp enough hang time to clear the opening above a floor speed.
+- Let a car that has fallen through twice in a row take the next jump at a guaranteed speed.
+
+Test a damaged slow car on the ramp, and check that every circuit's sim results are unchanged when no car falls.
+
+### Check the track-data audit flags
+
+A scratch audit of all 19 circuits (2026-12-11) printed these heuristic flags, not yet confirmed:
+
+- Course landmarks that may not have been placed: `frostbite` snowrock (0.640); `kitchen_chaos` toaster (0.207), plate (0.300) and board (0.550); `tabletop_toys` block castles (0.220 and 0.675); `giant_garden` boulder (0.540); `clockwork` gear train (0.470) and pipes (0.780). The audit looked for a fixture of that kind within 120 px of the expected spot, so one placed further out would also be flagged.
+- `giant_garden` patch 2 is dirt on a dirt road (0.850), so it has no effect.
+- `lunar_loop` sand sections 1 (0.000 to 0.043) and 2 (0.973 to 1.000) overlap across the start line, and three samples there read concrete inside the sand.
+
+Check each in the track builder and a capture before changing data.
 
 ### Close small interface gaps
 
@@ -219,7 +251,7 @@ A per-step probe on the M4 Max (headless, 2026-12-11, `3d77604`) put `Track.buil
 | Surface dressing | 209 ms |
 | Life | 190 ms |
 
-#98 and #100 target the wall and road-survey shares. The build runs at every race start, every time the title opens (its demo race), and again whenever the demo race ends, so on a phone each visit likely freezes the screen for a noticeable fraction of a second. Options, cheapest first:
+A separate cold and warm run built all 19 circuits in 3.23 s and 3.08 s, so the cost is the work itself, not first-use loading: caching results would help, warming up would not. #98 and #100 target the wall and road-survey shares. The build runs at every race start, every time the title opens (its demo race), and again whenever the demo race ends, so on a phone each visit likely freezes the screen for a noticeable fraction of a second. Options, cheapest first:
 
 - Start the demo after the menu's first frame.
 - Keep one demo race alive across the title's sub-screens.
