@@ -446,9 +446,81 @@ func test_garage_tap_targets() -> void:
 	check(back.size.x >= 44.0 and back.size.y >= 18.0, "garage back target is too small to tap")
 	check(Rect2(Vector2.ZERO, size).encloses(back), "garage back target leaves the view")
 	check(not back.intersects(card), "garage back target overlaps the details card")
-	var rows := ceili(float(g._ids.size()) / g.COLS)
-	var grid := Rect2(g.GRID_POS, Vector2(g.COLS, rows) * g.CELL)
-	check(not back.intersects(grid), "garage back target overlaps the car grid")
+	var grid: Rect2 = g._grid_rect().grow_individual(0, g.STRIP, 0, g.STRIP)
+	check(not back.intersects(grid), "garage back target overlaps the car grid or its paging strips")
+	g.free()
+
+
+## The garage grid scrolls: the view follows the highlight, the arrows wrap round within a column (the last row is
+## short), the strips above and below the grid page it, and the mouse wheel scrolls it a row at a time.
+func test_garage_scrolls() -> void:
+	var g: Control = preload("res://src/ui/garage.gd").new()
+	add_child(g)
+	var n: int = g._ids.size()
+	var rows: int = g._row_count()
+	var grid: Rect2 = g._grid_rect()
+	check(rows > g.ROWS, "the whole garage fits on one screen")
+	check(grid.end.y + g.STRIP <= 360 - 18, "the grid runs into the footer")
+	for i in rows - 1:
+		g.sel = g._vertical(1)
+		g._follow()
+	check(g.sel == (rows - 1) * g.COLS, "down the first column ended on %d" % g.sel)
+	check(g._top == rows - g.ROWS, "the view did not follow the highlight down: top row %d" % g._top)
+	check(g._vertical(1) == 0, "down from the bottom of a column did not wrap to its top")
+	for c in g.COLS:
+		g.sel = c
+		var up: int = g._vertical(-1)
+		check(up % g.COLS == c and up < n and up + g.COLS >= n, "up from the top of column %d went to %d" % [c, up])
+	g.sel = 0
+	g._top = 0
+	g._on_tap(Vector2(grid.get_center().x, grid.end.y + g.STRIP / 2.0))
+	var page: int = mini(g.ROWS, rows - g.ROWS)
+	check(g._top == page and g.sel == page * g.COLS, "a tap below the grid did not page it (top %d, sel %d)" % [g._top, g.sel])
+	g._on_tap(g.GRID_POS + g.CELL * Vector2(2.5, 1.5))
+	check(g.sel == (page + 1) * g.COLS + 2, "a tap on the scrolled grid selected %d" % g.sel)
+	g._on_tap(Vector2(grid.get_center().x, grid.position.y - g.STRIP / 2.0))
+	check(g._top == 0 and g.sel == g.COLS + 2, "a tap above the grid did not page it back (top %d, sel %d)" % [g._top, g.sel])
+	g._scroll(rows)
+	var last: Vector2 = g.GRID_POS + g.CELL * Vector2(g.COLS - 0.5, g.ROWS - 0.5)
+	if n % g.COLS != 0:
+		var keep: int = g.sel
+		g._on_tap(last)
+		check(g.sel == keep, "a tap on an empty cell changed the highlight to %d" % g.sel)
+	g._top = 0
+	g.sel = 0
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	g._gui_input(wheel)
+	check(g._top == 1 and g.sel == g.COLS, "the mouse wheel did not scroll one row (top %d, sel %d)" % [g._top, g.sel])
+	g.free()
+
+
+## Paging and the wheel keep the highlight on a real car on screen from every view and highlight, including at the
+## ends of the grid where the scroll is clamped and in the short last row. The highlight keeps its row on screen.
+func test_garage_scroll_keeps_the_highlight() -> void:
+	var g: Control = preload("res://src/ui/garage.gd").new()
+	add_child(g)
+	var n: int = g._ids.size()
+	var max_top: int = g._row_count() - g.ROWS
+	var bad := 0
+	for top in max_top + 1:
+		for sel in n:
+			for by in [-g.ROWS, -1, 1, g.ROWS]:
+				g._top = top
+				g.sel = sel
+				g._scroll(by)
+				var row: int = g.sel / g.COLS
+				var moved: bool = g._top != top
+				var valid: bool = g.sel >= 0 and g.sel < n and row >= g._top and row < g._top + g.ROWS
+				var on_screen: bool = sel / g.COLS >= top and sel / g.COLS < top + g.ROWS
+				# From a highlight on screen, it keeps its row on screen unless the short last row moves it up.
+				var kept: bool = not on_screen or row - g._top == sel / g.COLS - top or g.sel == n - 1
+				if (moved or on_screen) and not (valid and kept):
+					bad += 1
+					if bad <= 3:
+						check(false, "scrolling %d from top %d, sel %d gave top %d, sel %d" % [by, top, sel, g._top, g.sel])
+	check(bad == 0, "%d scrolls lost the highlight" % bad)
 	g.free()
 
 
@@ -3679,6 +3751,62 @@ func test_roster() -> void:
 	check(Cars.has(Catalog.DEFAULT_CAR) and Cars.get_car(Catalog.DEFAULT_CAR).start, "default car not a starter")
 
 
+## A car model projects its vertices through one matrix; for any pose and tilt it must put every point exactly where
+## projecting it step by step does (this breaks if the projection ever stops being linear in height).
+func test_car_projection_is_one_matrix() -> void:
+	var model := CarModel.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var worst := 0.0
+	for k in 40:
+		var grade := Vector2(rng.randf_range(-0.4, 0.4), rng.randf_range(-0.4, 0.4))
+		model.pose(rng.randf_range(-PI, PI), rng.randf_range(0.0, 16.0), grade, Vector2(rng.randf_range(-0.4, 0.4), rng.randf_range(-0.4, 0.4)))
+		var tilt := Basis(Vector3(rng.randf(), rng.randf(), rng.randf()).normalized(), rng.randf_range(-0.5, 0.5))
+		var heading := Transform2D(rng.randf_range(-PI, PI), Vector2.ZERO)
+		var to_screen := model._screen_transform(tilt, heading)
+		for j in 20:
+			var v := Vector3(rng.randf_range(-12.0, 12.0), rng.randf_range(0.0, 14.0), rng.randf_range(-22.0, 22.0))
+			worst = maxf(worst, (to_screen * v - model._project(v, tilt, heading)).length())
+	check(worst < 0.001, "the projection matrix is off by %.5f px" % worst)
+	model.free()
+
+## Every body has one race model: a profile for the everyday bodies, parts for the one-offs. The parts use known
+## kinds, colours and options, the bodies fit the starting grid, and their liveries are real ones.
+func test_car_shapes() -> void:
+	const KINDS := ["box", "round", "dome", "panel", "wheel"]
+	const NUMBER := [TYPE_FLOAT, TYPE_INT]
+	for body in Cars.BODIES:
+		var b: Dictionary = Cars.BODIES[body]
+		check(CarShapes.SHAPES.has(body) != CarModel.PROFILES.has(body), body + " needs a profile or a shape, not both")
+		check(b.size.x <= 20 and b.size.y <= 40, "%s is too big for the starting grid: %s" % [body, b.size])
+		for livery in b.get("liveries", []):
+			check(livery in Cars.LIVERIES, "%s has an unknown livery %s" % [body, livery])
+	for body in CarShapes.SHAPES:
+		var parts: Array = CarShapes.SHAPES[body].parts
+		check(Cars.BODIES.has(body) and not parts.is_empty(), "shape %s has no body or no parts" % body)
+		for part: Array in parts:
+			var ok: bool = part.size() in [8, 9] and part[0] in KINDS
+			ok = ok and part.slice(1, 7).all(func(v): return typeof(v) in NUMBER) and part[3] > 0 and part[4] > 0
+			ok = ok and (part[7] in CarShapes.COLOURS or part[7] in CarShapes.PAINTS)
+			var options: Dictionary = part[8] if part.size() == 9 else {}
+			for key in options:
+				var v: Variant = options[key]
+				match key:
+					"top", "nose", "tail":
+						ok = ok and typeof(v) in NUMBER
+					"in":
+						ok = ok and v is Array and v.size() == 2
+					"cap":
+						ok = ok and (v in CarShapes.COLOURS or v in CarShapes.PAINTS)
+					"livery", "round":
+						ok = ok and v is bool
+					"mirror":
+						ok = ok and v is bool and part[1] != 0
+					_:
+						ok = false
+			check(ok, "%s has a bad part %s" % [body, part])
+
+
 ## The garage starts with the starters, keeps what is won across loads and ignores a damaged file.
 func test_garage_save_and_load() -> void:
 	check(Garage.count() == 20, "fresh garage has %d cars" % Garage.count())
@@ -4247,6 +4375,26 @@ func test_jump_can_clear_or_fall_to_an_earlier_road() -> void:
 		car._land()
 		check(jump.drops == 2 and car.level == 0, "%s: a sideways miss left the car outside the deck" % id)
 		_drop(r)
+
+
+func test_pretzel_jump_clears_at_damaged_car_speed() -> void:
+	var r := _race("pretzel_flyover")
+	var t := r.track
+	var jump := t.drop_jumps[0]
+	var car: Car = r.cars[0]
+	var approach: float = jump.from - 25.0
+	car.place_at(t.point_at(approach), t.heading_at(approach), approach)
+	car.race_distance = approach
+	# The stalled car reached the ramp at about 150 px/s with near-terminal damage.
+	car.max_speed = 212.0
+	car.damage = 99.0
+	car.velocity = car.forward() * 150.0
+	car.controls.throttle = 1.0
+	for step in 60:
+		car.step(1.0 / 60.0)
+	check(jump.drops == 0 and car.race_distance > jump.to,
+		"a lined-up damaged car could not clear the flyover at full throttle")
+	_drop(r)
 
 
 # --- Crossings ------------------------------------------------------------------

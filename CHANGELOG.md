@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- 100 new one-off cars, 208 in all: tanks, monster trucks, a cat bus,
+  go-karts, a hot dog car, buses, fire engines and bulldozers, dragsters and
+  rocket cars, cars shaped like animals, food and furniture, and original
+  cars in the spirit of famous film and TV cars. Each has a race body of its
+  own. Win them in season races; computer drivers race them too.
+- The garage grid scrolls: the arrows keep the highlighted car in view, a tap
+  above or below the grid pages it, and the mouse wheel scrolls it.
 - Drifting with a charged boost: hold drift (LB, left or right SHIFT, or the DRIFT
   touch button) through a bend, watch the sparks heat up, and let go for a boost.
 - Hold RT for gas while drifting with LB. Use RB or press the right stick for
