@@ -4,6 +4,8 @@ Reviewed on 2026-12-09 at main revision `12e8676` with Godot 4.7.2 on macOS. The
 
 The 2026-12-11 review used main revision `3d77604` with Godot 4.7.2 on macOS. See the historical evidence for measurements and PRs from the earlier reviews. The active items below reflect the current source where it was checked.
 
+The 2026-12-11 MiniMax-M4 pass read the same tree at `195c0d9` with Godot 4.7.2 on macOS (M4 Max), ran the compile check, the unit suite, all 19 circuit simulations and the full cup flow, probed four suspected defects with throwaway scenes, and measured the simulation tick by part. Its working notes were kept in `tmp.md` (in its own worktree) and are folded into this document; its pull requests are listed under "Implementation proposed in this review".
+
 ## Current evidence
 
 - The follow-up ran the Godot 4.7.2 project compile and unit checks on an Apple M4 Max, drove a full Horizon season through the UI and inspected fixed-FPS captures from Greenfield, Pretzel Flyover, Alpine Pass, Countertop Dash, Tabletop Toys, Clockwork Works, Ember Abyss, Cloud Palace and Storm Spire with two to eight seats. Use the live timings below to investigate pacing.
@@ -21,6 +23,12 @@ The 2026-12-11 DeepSeek pass re-ran `tools/check.sh` (COMPILE OK), the 188-test 
 One 2026-12-11 CI run of PR #104 hit the 300 s unit-test timeout at 188 tests while the same tree passed locally in 2m45s. Shard the suite (PR #83) or raise the budget before adding more end-to-end cases.
 
 - The 2026-12-11 Vibe pass reviewed the same source tree (at `195c0d9`, since advanced by concurrent PRs) with Godot 4.7.2 headless: compile check green, unit suite `failures=0`, plus a font-metric probe for the HUD findings that `4342ed5` then fixed. Its full working notes were kept in `tmp.md` and are folded into this document; its four PRs are listed under "Implementation proposed in this review" above.
+- The 2026-12-11 MiniMax-M4 pass ran `tools/check.sh` (COMPILE OK), the unit suite (failures=0, 4m40s under load), all 19 circuits in the two-lap simulation (failures=0, 1m05s) and the full Horizon cup through the menus (`[flow] DONE`, 1m19s), and captured eight-seat races on Greenfield, Pretzel Flyover, Countertop Dash and Neon Skyway.
+- **The simulation tick is cheap; the frame is the world.** One tick for eight cars measured 0.72 ms on Greenfield and 0.59 ms on Pretzel Flyover: cars 0.36 to 0.41 ms (track progress 0.13, visuals 0.14, movement 0.01 to 0.04), AI 0.11, particles 0.06, track and pickups 0.04. With vsync off the same races ran at 80 to 100 frames a second (about 10 ms a frame) while other jobs loaded the machine; hiding the world took that to 2.3 ms, and hiding any single layer changed nothing that survived the noise. Measure on a quiet machine before attributing cost to a layer.
+- **Scenery life is not a cost.** Greenfield has 28 groups and 91 agents (60 in view) and `Life.advance` takes 0.03 ms a frame. The per-tick beacon redraw, the tyre-mark wheel buffers (0.14 ms a frame for all visuals of eight cars) and the shop's per-frame rows are the same kind of microsecond.
+- **The unit suite shares one physics space.** It runs inside the first frame, so `_drop`'s queued deletion left every earlier race's cars and walls in place; two new tests collided with cars from an earlier test until they switched collisions off (#123 frees races at once).
+- **CI's unit job is at its limit.** Two of this pass's pull requests were killed by `timeout 300` about 85 % of the way through the suite on a GitHub runner. Sharding (#83) or a larger budget is needed before more end-to-end cases are added.
+- **The GLM review workflow still fails at startup for every pull request** ("This run likely failed because of a workflow file issue"), so none of the open pull requests has automated review comments.
 
 ### Frame intervals on the graded build
 
@@ -57,17 +65,31 @@ The 2026-12-11 Vibe review pass (working notes in its `tmp.md`) opened these PRs
 - [Queue-free the rolled-over tyre-mark chunk](https://github.com/L-K-M/RRSR/pull/105). `TyreMarks._Stream.add` no longer frees a canvas item mid-frame.
 - [Give the credits screen a visible BACK row](https://github.com/L-K-M/RRSR/pull/107). The garage got its own BACK target in `4342ed5`; credits still had no drawn exit.
 
+The 2026-12-11 MiniMax-M4 pass opened these pull requests:
+
+- [Time finishes and laps to the crossing](https://github.com/L-K-M/RRSR/pull/109). Crossing time interpolated inside the step for laps and finishes, same-step finishers ranked by it, race time and gap columns on results, a photo-finish call under 0.05 s.
+- [Keep a lap record for every circuit](https://github.com/L-K-M/RRSR/pull/110). `Records` in `user://records.cfg`, a record call-out in the race and on results, the time to beat on the circuit screen.
+- [Warn a driver who is going the wrong way](https://github.com/L-K-M/RRSR/pull/111). `WRONG WAY` over the car and in its panel after a second against the road.
+- [Tell shop players how to buy and what a part changes](https://github.com/L-K-M/RRSR/pull/114). Touch hints in the shop, `TOP SPEED +6%`-style info lines, part multipliers moved into `Catalog.PARTS`.
+- [Feel a train hit and hear the first light](https://github.com/L-K-M/RRSR/pull/116). A train hit bumps like a hard wall hit; the first countdown light beeps.
+- [Light menu rows under the mouse pointer](https://github.com/L-K-M/RRSR/pull/117). Hover highlight and pointing-hand cursor that never move the keyboard or pad selection.
+- [Stop advising an uninstall when an Android update is refused](https://github.com/L-K-M/RRSR/pull/118). The build script names the data-preserving procedure instead of printing `adb uninstall`.
+- [Stop re-rendering the world while a race is paused](https://github.com/L-K-M/RRSR/pull/121). The graded-course SubViewport drops to `UPDATE_DISABLED` while paused; a paused frame went from 4.19 ms to 2.03 ms in one loaded-machine run.
+- [Free test races at once](https://github.com/L-K-M/RRSR/pull/123). `tests/unit.gd` `_drop()` frees immediately, so tests no longer share a physics space.
+
+Its cup tie-break pull request (#113, count-back by wins, podiums, latest race, field order) was closed at once as a duplicate of #101 and #102.
+
 ## Correctness and interaction
 
-### Record close finishes in crossing order
+### Record close finishes in crossing order (done by #109)
 
-`Race._laps_and_places()` appends cars in the simulation array's grid order when two cross in the same 60 Hz step. Use pre- and post-move race distance to interpolate the crossing fraction for contenders in the same tick, then keep a stable grid-order fallback for exactly equal fractions. Use the same fractional timing for measured laps once tested. Cover different approach speeds, swapped grid order, exact ties, reverse motion, and catch-up and respawn so a teleport cannot produce a timed record. Decide how timeout finishers and non-finishers should read separately from this fix.
+`Race._laps_and_places()` appended cars in grid order when two crossed in the same 60 Hz step, and timed every crossing to the end of the step. A probe showed a car 0.5 px from the line at 400 px/s losing to one 1.5 px away at 100 px/s, with identical times, although it had crossed 13.75 ms earlier. #109 interpolates the crossing from the distance driven in the step, ranks same-step finishers by it, uses it for lap times, never lets a teleport produce one, and shows race time and gap to the winner on the results table. #101 already keeps cars at exactly equal `race_distance` in grid order in `Race.ranking()`, instead of flickering between ticks.
 
-Once timing and timeout rules are settled, compare a finish-gap column with a single photo-finish line for the closest pair. The race currently copies best lap, hits and damage into the results model without carrying over finish time. Check both presentations at 640×360 with an exact tie and an unfinished driver. Report only the precision the timing code measures.
+Still open:
 
-Prototype the photo-finish treatment at a 0.15 s gap between the first two finishers and compare its readability with the timing sheet alone. A brief callout after the race keeps the road clear.
-
-Done in part by #101: cars at exactly equal `race_distance` now keep grid order in `Race.ranking()` (a stable tie-break) instead of flickering between ticks; the same-tick crossing interpolation above is still open.
+- The photo-finish threshold. #109 calls one under 0.05 s; an earlier note suggested prototyping 0.15 s. Compare both against the timing sheet alone with first-time players, and keep the call brief so the road stays clear.
+- How timeout finishers and non-finishers read beside times and gaps (#81 adds a marker for distance-ranked racers; #109 prints `-`).
+- Whether the gap's third decimal earns its place: it is a linear estimate inside one step.
 
 ### Give disconnected seats an exit path outside a race
 
@@ -83,13 +105,19 @@ The race pauses and accepts a replacement pad. Car choice, shop and press still 
 
 ### Settle cup ties explicitly
 
-A results marker for unfinished racers is tracked above. For equal cup points, specify whether race wins, best finishes or a shared place decide the champion. Use the same rule in standings, podium and the prize-car award. Cover a two-way tie and an AI/human tie, including the last round. Done by #101: `Game.standings()` now sorts by points, then money, then the better last place (a driver who has not raced sorts last among ties), then name, with `test_standings_tiebreak`. Still open: the champion rule beyond that (race wins vs shared place) and its tests.
+A results marker for unfinished racers is tracked above. Before any fix, level points kept the field's order, which put every player ahead of every computer driver (probed: every driver on 10 points came out players first, on every call). For equal cup points, specify whether race wins, best finishes or a shared place decide the champion. Use the same rule in standings, podium and the prize-car award. Cover a two-way tie and an AI/human tie, including the last round. Done by #101: `Game.standings()` now sorts by points, then money, then the better last place (a driver who has not raced sorts last among ties), then name, with `test_standings_tiebreak`. Still open: the champion rule beyond that (race wins vs shared place) and its tests.
+
+#102 offers the motorsport count-back (most wins, then most podiums, then the better finish in the latest race); the MiniMax-M4 pass wrote the same rule as #113 and closed it as a duplicate. Pick one, record it in DESIGN.md and the README, and say so on the standings screen when a tie was broken.
 
 The first grid currently shuffles from `42 + series`, so a Quick Race with the same player count keeps assigning the same slots. Treat grid variety as a separate rule change. If repeats call for variety, derive the running seed per session and expose a fixed seed to simulation tests. Keep post-race standings and grid reversal consistent with the chosen tie rule.
 
 ### Decide whether swapping cars is a free repair
 
-`shop.gd _buy_car` sets `d.damage = 0` on any purchase, and the trade-in can make a swap between equal-priced cars cost $0 — a free full repair that bypasses the REPAIR row. Either accept it as "a traded-in car arrives undamaged" and price the swap accordingly, or carry damage over and leave repair to the shop. Balance decision, not a crash; record the choice in DESIGN.md.
+`shop.gd _buy_car` sets `d.damage = 0` on any purchase. The price is `max(0, new - 0.6 * old)`, so a swap between two cars of the same price costs 40 % of that price, not nothing; it is free only when the new car costs 60 % of the old one or less. The real quirk is a cheap full repair by downgrading to a cheaper car, which bypasses the REPAIR row. Either accept it as "a traded-in car arrives undamaged" and price the swap accordingly, or carry damage over and leave repair to the shop. Balance decision, not a crash; record the choice in DESIGN.md.
+
+### Decide whether a stale hit still earns wreck credit
+
+`Car._wreck()` credits `last_hit_by` however long ago the hit was: a light touch ten seconds before a car wrecks on a wall gives the other driver the "most wrecks caused" bonus and a `WRECKED BY` line (probed). Only the takedown turbo needs the three-second window, and `test_takedown_turbo_rewards_recent_hits` asserts the present rule ("stale contact awarded turbo or lost wreck credit"). Decide whether the bonus and the message should use the same window as the turbo; if so, change the test and the wording in DESIGN.md together.
 
 ### Reproduce a late results transition
 
@@ -115,6 +143,15 @@ The pause menu's RESTART RACE restores the starting ammo (`Race._restore_startin
 
 `Race._check_end()` ends a race only at `clock > laps * 150.0` — 22.5 minutes at 9 laps. Consider a shorter guard or a "no human has made progress in N seconds" rule; the FINISH_WAIT path after all humans finish is fine.
 
+### Close small interface gaps
+
+- The join screen's `PRESS A` prompt blinks off half the time, so an empty seat looks dead. Pulse its colour instead.
+- A touch player in seat four gets the bottom-right HUD panel (492..636 x 293..356 at 640x360) directly under the touch buttons. Rare, since touch usually joins first, but the two layers fight.
+- `Devices.touch_active` is written by the touch overlay and never read.
+- Results still print `PLAYER 1 (P1)`, which says the same thing twice; standings, podium and unlock dropped the `(P1)` in `4342ed5`.
+- Eight humans start eight identical engine loops at one level. Scale the level with the number of engines.
+- A car shows damage only as smoke above 60 %. A darker body as damage rises would read at a glance.
+
 ### Give credits a drawn exit
 
 Done by #107: the credits screen now draws the same tappable BACK row HELP has (the garage got its own BACK target in `4342ed5`). Verify on a phone that the row does not collide with the licence line at 640×360.
@@ -125,7 +162,7 @@ Done by #107: the credits screen now draws the same tappable BACK row HELP has (
 
 The title starts a full `Race` under a SubViewport, and every race synchronously builds terrain, patches, props, elevation and life in `Track.build()`. Existing headless unit timings for combinations of track builds reach several seconds in this run. Those timings include assertions and concurrent machine load. Repeat the initial measurements above with fresh-process and warm-run timings per track, separately measuring JSON/curve and wall building, terrain/scenery building, first rendered frame and first responsive menu frame. Then sample render/physics frame times (median, p95, p99) during a full eight-car pack and a spread pack, with and without scenery life and particles, on the Mac and Deck or a phone. The device runs above cover the full pack with effects on. The spread pack and the runs without life and particles remain. Use Greenfield, Pretzel Flyover and a dense themed track. Preserve race replay results when changing visuals. Compare measured savings with the proposed 16.7 ms budget for 60 fps.
 
-`RoadReliefView` renders a padded world SubViewport in `UPDATE_ALWAYS`, rebuilds a 16-world-pixel mesh on race entry, then warps the world texture. Record cold and warm setup, first draw, shader/canvas and script times on level Tabletop Toys and graded Alpine Pass, then the busy Pretzel bridge. Capture nine cars both bunched and spread, with effects on and off, at 60 and 120 Hz. Compare p95/p99 and missed presentation intervals on a Mac and Deck or phone. Include ten seconds of paused menu to see whether rendering an unchanged world costs a pass. If the paused render dominates, try updating the source only when the race camera or world changes, and force a refresh on resize/unpause. Keep a reference screenshot and compare world/bridge/lamp pixels before shipping.
+`RoadReliefView` renders a padded world SubViewport in `UPDATE_ALWAYS`, rebuilds a 16-world-pixel mesh on race entry, then warps the world texture. Record cold and warm setup, first draw, shader/canvas and script times on level Tabletop Toys and graded Alpine Pass, then the busy Pretzel bridge. Capture nine cars both bunched and spread, with effects on and off, at 60 and 120 Hz. Compare p95/p99 and missed presentation intervals on a Mac and Deck or phone. #121 stops rendering the world while the race is paused: a paused frame went from 4.19 ms to 2.03 ms in one loaded-machine run. Whether the same idea helps a running race (update the source only when the camera or world changed) is untested. Keep a reference screenshot and compare world/bridge/lamp pixels before shipping.
 
 Profile the remaining setup candidates individually. `Terrain._grain()` regenerates a 256×256 noise image on every build. Check reuse by seed and settings, with a bounded cache if it improves repeat transitions. In `TerrainRelief._grade_course()`, closely spaced road samples stamp overlapping cells. Measure the inner loop, try squared-distance rejection, and use terrain and collision fingerprints before considering coarser sampling. Quantify the allocation cost in `RoadReliefView._surface()` before pre-sizing the packed vertices and indices. Recheck bridge seams and deterministic lap results after each change.
 
@@ -141,21 +178,23 @@ Review Alpine, kitchen and cloud courses in motion at the solo and farthest shar
 
 ### Cut repeated work from the shop
 
-The shop reconstructs every driver's rows and sorts eligible garage cars during input and again when drawing. Profile the row and garage work at eight seats and 108 unlocked cars before caching further. If it matters, invalidate per-driver rows on a purchase, sale, car change, licence change or redisplay when the garage changes. Confirm prices, available rows and selected state still update on the same frame.
+The shop reconstructs every driver's rows and sorts eligible garage cars during input and again when drawing. Profile the row and garage work at eight seats and 108 unlocked cars before caching further. If it matters, invalidate per-driver rows on a purchase, sale, car change, licence change or redisplay when the garage changes. Confirm prices, available rows and selected state still update on the same frame. Expect microseconds against a 10 ms frame: cache only if a profile says so.
 
 ### Menu background is one draw call (done by #103)
 
 `Screen._draw` used to tile the scrolling dimmed grass with a loop of `draw_texture` calls — about 240 draws per frame at 1280×720 on every menu. It now fills the scrolled rect with a single tiled `draw_texture_rect`; the flow screenshots show the same background. Remaining menu cost is the per-frame `queue_redraw()` on every screen, which a static-menu option (see reduced motion) would remove.
 
-### Stop redrawing scenery life when nothing visible moves
+### Stop redrawing scenery life when nothing visible moves (measured: not worth doing)
 
-`Life.advance` walks every group each process frame and queues a redraw on every layer, then `_draw_layer` skips the groups far from the camera. The skip keeps the draw cheap, but the walk and the redraw happen even when nothing on screen moved. Gate the redraw on a visible group having moved, and keep the walk to the groups near the camera. Verify animals still move and measure the frame cost on a dense themed track. Same class of fix, smaller: `Pickups.tick` redraws the whole beacon canvas item every physics tick for the bobbing animation (make the beacons small nodes that move instead), and `Race._camera` / `Race._laps_and_places` allocate filtered/sorted arrays every tick (nine cars, so cheap, but easy to make allocation-free).
+`Life.advance` walks every group each process frame and queues a redraw on every layer. Greenfield has 28 groups and 91 agents, 60 of them in view, and the walk takes 0.03 ms a frame. Gating the redraw would save nothing measurable, and neither would the per-tick beacon redraw or the per-tick array allocations in `Race._camera` and `Race._laps_and_places` (nine cars). Do these only if a quiet-machine profile points at them.
 
-In a dense scene, sample frame costs in `CarModel`, `Minimap` and `ParticleFx`. Compare allocations from per-face meshes, static minimap reprojection and empty particle redraws. Cache outline projection by viewport rectangle, keeping moving car dots live. Skip empty particle redraws only after flushing the last visible frame. Measure time at the 800-particle cap before replacing front removal. Preserve pixel output and check pause, resize and split road levels.
+### Sample per-frame costs in a dense scene
+
+In a dense scene, sample frame costs in `CarModel`, `Minimap` and `ParticleFx`. Compare allocations from per-face meshes, static minimap reprojection and empty particle redraws. Cache outline projection by viewport rectangle, keeping moving car dots live. Skip empty particle redraws only after flushing the last visible frame. Measure time at the 800-particle cap before replacing front removal. Preserve pixel output and check pause, resize and split road levels. A 2026-12-11 measurement could not attribute a frame's cost to any single layer while other jobs loaded the machine: repeat it quiet.
 
 ### Reuse the tyre-mark wheel buffers
 
-`Car._update_visuals` calls `TyreMarks.lay` every physics step, which calls `Car.rear_wheels()` and allocates a fresh `PackedVector2Array`; eight cars at 60 Hz is about a thousand short-lived arrays a second. Keep a reusable buffer per car, or have `TyreMarks.lay` read the two wheel positions into caller-owned storage. Confirm the marks are pixel-identical before and after. The mid-frame `get_child(0).free()` half is done by #105 (`queue_free()`, with live-count/fade/points skipping queued chunks); the wheel-buffer reuse remains.
+`Car._update_visuals` calls `TyreMarks.lay` every physics step, which calls `Car.rear_wheels()` and allocates a fresh `PackedVector2Array`; eight cars at 60 Hz is about a thousand short-lived arrays a second. Keep a reusable buffer per car, or have `TyreMarks.lay` read the two wheel positions into caller-owned storage. Confirm the marks are pixel-identical before and after. All of a car's per-step visuals, tyre marks included, measured 0.14 ms a frame for eight cars: this is a cleanup, not a saving. The mid-frame `get_child(0).free()` half is done by #105 (`queue_free()`, with live-count/fade/points skipping queued chunks); the wheel-buffer reuse remains.
 
 ### Make the title interactive before starting the demo
 
@@ -167,7 +206,7 @@ Cars and camera currently update during the 60 Hz simulation and art is sampled 
 
 ### Test player tracking in a crowded race
 
-Main now puts the same player identifier on corner panels, cars and offscreen markers. It also adjusts the place baseline and the ammo spacing and moves messages away from the middle of the track. Verify the nine-car field at the minimum shared-camera zoom, over grass, snow and dust, with similar paint colors and two offscreen players, and include foliage, a sand wash, an explosion and podium labels in the contrast check. Check maximum ammo counts, touch controls and the view at handheld distance. Time how quickly a driver reacquires their car after a wreck. If recovery is still hard to follow, try moving the rejoin countdown and personal pickup feedback into that driver's panel.
+Main now puts the same player identifier on corner panels, cars and offscreen markers. It also adjusts the place baseline and the ammo spacing and moves messages away from the middle of the track. Verify the nine-car field at the minimum shared-camera zoom, over grass, snow and dust, with similar paint colors and two offscreen players, and include foliage, a sand wash, an explosion and podium labels in the contrast check. Check maximum ammo counts, touch controls and the view at handheld distance. Time how quickly a driver reacquires their car after a wreck. If recovery is still hard to follow, try moving the rejoin countdown and personal pickup feedback into that driver's panel. With eight players the four 144x63 panels per side cover the outer 45 % of the width in the top and bottom quarters (eight-seat captures): the middle band is clear, the corners hide the track. A compact panel for five or more players is the open design question.
 
 ### Use the menu space for decisions
 
@@ -181,11 +220,11 @@ Start with the existing minimap route geometry and one larger preview of the hig
 
 ### Test semantic controls and reduced motion on macOS
 
-`Screen` draws nearly every menu and its hit targets on one Control. Prototype real focusable controls with the same pixel styling in Options first, retaining shared keyboard, pad and touch input. Check keyboard focus order and whether the platform exposes button names and values to VoiceOver on the shipped Godot build. Provide a static-menu option that freezes scroll and attract motion while preserving all text. Separately check standard macOS window behavior and Settings access, including Command-comma, focus loss during a race, reopening windowed mode and resizing on a Retina display. Keep native affordances at the window boundary and original game styling in the viewport. Prototype integer-scale window presets alongside reversible fullscreen changes. Measure click targets and text at 1×/2× and a fractional Retina resize. Verify that focus-loss pause requires an explicit resume on a physical Mac. Include camera shake in the reduced-motion setting.
+`Screen` draws nearly every menu and its hit targets on one Control. Prototype real focusable controls with the same pixel styling in Options first, retaining shared keyboard, pad and touch input. Check keyboard focus order and whether the platform exposes button names and values to VoiceOver on the shipped Godot build. Provide a static-menu option that freezes scroll and attract motion while preserving all text. Separately check standard macOS window behavior and Settings access, including Command-comma, focus loss during a race, reopening windowed mode and resizing on a Retina display. Keep native affordances at the window boundary and original game styling in the viewport. Prototype integer-scale window presets alongside reversible fullscreen changes. Measure click targets and text at 1×/2× and a fractional Retina resize. #90 pauses on focus loss; verify on a physical Mac that it requires an explicit resume and that resuming does not fire a weapon. Include camera shake in the reduced-motion setting.
 
 Verify that the existing Effects bus controls engine loops, zero mutes music and effects, and step sizes are usable on keyboard, pad and touch. When Settings becomes available during a race, preserve pause ownership.
 
-Test a pointer hover state that leaves keyboard and pad focus visible and has no effect until the mouse moves. Add visible Back and Continue actions to lobby, car choice and circuit selection as needed; a desktop click must never silently claim the touch seat. Use Control-Command-F for fullscreen if Godot receives the event cleanly. Restore the last valid window size on the current display. Prototype quick settings for volume, minimap and effects inside the existing pause overlay. Measure a short transition fade only after reducing track-build stalls, and skip it with reduced motion.
+#117 adds a pointer hover highlight and pointing-hand cursor that leave the selection alone; verify with a real mouse on a Mac that it never moves the keyboard or pad focus and does not linger after a touch. Add visible Back and Continue actions to lobby, car choice and circuit selection as needed; a desktop click must never silently claim the touch seat. Use Control-Command-F for fullscreen if Godot receives the event cleanly. Restore the last valid window size on the current display. Prototype quick settings for volume, minimap and effects inside the existing pause overlay. Measure a short transition fade only after reducing track-build stalls, and skip it with reduced motion.
 
 ### Plan a clean macOS download experience
 
@@ -199,7 +238,7 @@ The buggy, hot rod, open-wheel and monster bodies draw all wheel faces before th
 
 ### Practice a circuit before committing to a cup
 
-Add a repeatable solo trial reached from Quick Race, with a rolling restart, no AI or weapon economy, and one personal best per circuit and car class. Use `Race` lap validity rules and a separate versioned records file. Start with sector splits and a time delta. Pilot a one-lap challenge around a fork using one fixed car. Give the player a split at the merge and a damage target. Verify the next restart starts from the same conditions and a beginner can tell where they improved across three attempts. A position-snapshot ghost can follow once the valid start/finish and time format are stable. Verify no writes to garage progress, invalid laps after recovery and restart speed.
+Add a repeatable solo trial reached from Quick Race, with a rolling restart, no AI or weapon economy, and one personal best per circuit and car class. Use `Race` lap validity rules and its own versioned file, not `Records` (#110), which holds one all-cars record per circuit. Start with sector splits and a time delta. Pilot a one-lap challenge around a fork using one fixed car. Give the player a split at the merge and a damage target. Verify the next restart starts from the same conditions and a beginner can tell where they improved across three attempts. A position-snapshot ghost can follow once the valid start/finish and time format are stable. Verify no writes to garage progress, invalid laps after recovery and restart speed.
 
 ### Put a choice on one dangerous line per pilot circuit
 
@@ -281,9 +320,18 @@ Store the previous round's order in `Game` and draw up/down/– markers beside e
 
 List counts of gates, trains, ramps and gaps (`track.gates`, `trains`, `ramps`, `gaps`) on the pause screen, so a new player pausing on round one learns what the track does before the next start.
 
-### Per-circuit best laps in the garage or track picker
+### Per-circuit best laps (done for one board by #110)
 
-Once the practice mode's records file exists (above), show the player's best lap per circuit — and per car class — on the garage card or the quick-race picker.
+#110 keeps one record per circuit, whatever the car, in `user://records.cfg`; it is called out in the race and on the results screen and shown on the Quick Race circuit screen. Still open: boards per car class, the same records on the garage card, and a holder name once players can name themselves.
+
+### More small additions
+
+- **Print the fastest speed of the race.** Record each car's top speed and add `TOP SPEED 318: P2` to the results notes; later a bonus. It fills the empty lower half of the results screen with something to argue about.
+- **Podium confetti** in chunky pixels. The podium is the one screen with room for a little celebration.
+- **A profile line on the title**: `GARAGE 22/108 - HORIZON CUP: BEST 2ND`, from data the game already has.
+- **A dimmed demo race behind every menu** instead of the scrolling grass tile. The title already runs one; menus would look far more finished, at the cost of rendering a race all the time.
+- **Reset the garage from Options**, with a confirmation. A shared machine needs it.
+- **Command-comma opens Options** on macOS.
 
 ## Historical evidence
 
