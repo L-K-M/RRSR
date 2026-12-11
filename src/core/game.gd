@@ -121,6 +121,7 @@ func _make_field() -> void:
 	for h in humans:
 		h.money = Catalog.START_MONEY
 		h.points = 0
+		h.places = []
 		h.licence = 3
 		h.licence_bought = false
 		h.out = false
@@ -198,7 +199,7 @@ func series_length() -> int:
 	return 1 if quick else Catalog.SERIES[series].tracks.size()
 
 
-## Grid order: first race shuffled (seeded), later ones by points, leader at the back.
+## Grid order: first race shuffled (seeded), later ones in reverse cup order (standings()), leader at the back.
 func grid_order() -> Array[Driver]:
 	var order: Array[Driver] = field.filter(func(d): return not d.out)
 	if round_index == 0:
@@ -210,7 +211,7 @@ func grid_order() -> Array[Driver]:
 			order[k] = order[j]
 			order[j] = t
 	else:
-		order.sort_custom(func(a, b): return a.points < b.points)
+		order.sort_custom(func(a, b): return _ranks_above(b, a))
 	return order
 
 
@@ -238,6 +239,8 @@ func finish_race(order: Array[Driver]) -> void:
 			d.damage = 0.0
 			d.ammo.rocket = maxi(d.ammo.rocket, 5)
 			d.ammo.mine = maxi(d.ammo.mine, 3)
+	for d in field:
+		d.places.append(order.find(d) + 1)
 	if not quick:
 		_award_cars(order)
 
@@ -325,10 +328,32 @@ func can_buy_licence(d: Driver) -> bool:
 	return d.out and not d.licence_bought and d.money >= Catalog.LICENCE_PRICE
 
 
+## The cup table, in the same order on every screen and for the title: see _ranks_above().
 func standings() -> Array[Driver]:
 	var s: Array[Driver] = field.duplicate()
-	s.sort_custom(func(a, b): return a.points > b.points)
+	s.sort_custom(_ranks_above)
 	return s
+
+
+## Whether `a` is ahead of `b` in the cup: more points; on equal points more wins, then more second places and so
+## on (countback); then the better place in the latest race both drove; then the earlier entry in the field.
+## No two drivers compare equal, so sorting cannot shuffle a tie between screens.
+func _ranks_above(a: Driver, b: Driver) -> bool:
+	if a.points != b.points:
+		return a.points > b.points
+	for place in range(1, field.size() + 1):
+		var count_a := a.places.count(place)
+		var count_b := b.places.count(place)
+		if count_a != count_b:
+			return count_a > count_b
+	var na := a.places.size()
+	var nb := b.places.size()
+	for k in mini(na, nb):
+		var pa := a.places[na - 1 - k]
+		var pb := b.places[nb - 1 - k]
+		if pa > 0 and pb > 0 and pa != pb:
+			return pa < pb
+	return field.find(a) < field.find(b)
 
 
 func goto(scene: String) -> void:
