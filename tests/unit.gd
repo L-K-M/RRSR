@@ -1145,6 +1145,47 @@ func test_pause_entry_discards_held_and_queued_touches() -> void:
 	race.free()
 
 
+## The key that chooses RESUME fires on most keyboard layouts: SPACE and L fire forward, K drops a mine. Still held
+## on the first step back, it used to fire as a fresh press. Letting go and pressing again still fires.
+func test_resuming_with_a_fire_key_fires_nothing() -> void:
+	for binding in [["kb_a", KEY_SPACE, "rocket"], ["kb_b", KEY_L, "rocket"], ["kb_b", KEY_K, "mine"]]:
+		Game.humans.clear()
+		_human(binding[0])
+		Game.start_quick("greenfield")
+		var race := Race.new()
+		add_child(race)
+		race.state = "racing"
+		race.clock = 5.0
+		var car: Car = race.humans[0]
+		var kind: String = binding[2]
+		car.driver.ammo.rocket = 0
+		car.driver.ammo.homing = 0
+		car.driver.ammo.mine = 0
+		car.driver.ammo[kind] = 3
+		race.hud._pause(binding[0])
+		_key(binding[1], true)
+		race.hud._choose(0)
+		check(not get_tree().paused, "%s did not resume" % binding[0])
+		race.step(1.0 / 60.0)
+		check(car.driver.ammo[kind] == 3, "%s: the key that resumed the race fired a %s" % [binding[0], kind])
+		_key(binding[1], false)
+		race.step(1.0 / 60.0)
+		_key(binding[1], true)
+		race.step(1.0 / 60.0)
+		check(car.driver.ammo[kind] == 2, "%s: a fresh press after resuming did not fire" % binding[0])
+		_key(binding[1], false)
+		race.free()
+
+
+func _key(key: Key, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = key
+	e.keycode = key
+	e.pressed = down
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
 func test_quick_touch_is_read_by_physics() -> void:
 	var t: CanvasLayer = preload("res://src/race/touch_controls.gd").new()
 	add_child(t)
