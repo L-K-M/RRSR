@@ -625,8 +625,10 @@ func _race(track_id: String, parent: Node = self) -> Race:
 	return r
 
 
+## Free a race at once. The whole suite runs inside one frame, so a queued deletion would leave its cars and
+## walls in the physics space for every test that follows, on the same track and grid slots.
 func _drop(r: Race) -> void:
-	r.queue_free()
+	r.free()
 
 
 func test_takedown_turbo_rewards_recent_hits() -> void:
