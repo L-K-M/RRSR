@@ -3306,6 +3306,30 @@ func test_pause_menu_with_lost_controller() -> void:
 	_drop(r)
 
 
+func test_losing_focus_pauses_until_a_player_resumes() -> void:
+	var race := Race.new()
+	var hud: CanvasLayer = preload("res://src/race/hud.gd").new()
+	hud.race = race
+	add_child(hud)
+	hud.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(get_tree().paused, "leaving the app did not pause the countdown")
+	check(hud._pause_device == "", "focus loss assigned the pause menu to a device")
+	hud.notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	check(get_tree().paused, "returning to the app resumed the countdown")
+	hud._choose(0)
+	check(not get_tree().paused, "explicit resume did not unpause the countdown")
+	hud._pause("kb_a")
+	hud.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(hud._pause_device == "kb_a", "focus loss stole a player's pause menu")
+	hud._choose(0)
+	race.state = "done"
+	hud.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(not get_tree().paused, "focus loss paused a completed race")
+	get_tree().paused = false
+	hud.free()
+	race.free()
+
+
 ## Engine loops go quiet while the game is paused (the race stops updating them).
 func test_engines_quiet_when_paused() -> void:
 	var car := Node.new()
