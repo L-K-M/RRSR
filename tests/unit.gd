@@ -380,6 +380,57 @@ func test_settings_type_check() -> void:
 	Game.settings = keep
 
 
+## COMPUTER DRIVERS shifts the field: EASY drivers are slower and calmer, HARD ones faster and bolder. The draws
+## are the same at every level, so the same drivers race the same cars and NORMAL keeps each series' numbers.
+func test_driver_level_shifts_the_field() -> void:
+	var keep := Game.settings.duplicate()
+	_human("kb_a")
+	var fields := {}
+	for level in Game.DriverLevel.values():
+		Game.settings.drivers = level
+		Game.start_season(1)
+		fields[level] = Game.field.filter(func(d): return not d.human)
+	var easy: Array = fields[Game.DriverLevel.EASY]
+	var normal: Array = fields[Game.DriverLevel.NORMAL]
+	var hard: Array = fields[Game.DriverLevel.HARD]
+	for i in normal.size():
+		check(easy[i].name == normal[i].name and hard[i].model == normal[i].model, "the level changed who races what")
+		check(is_equal_approx(easy[i].skill, normal[i].skill - 0.07) and is_equal_approx(hard[i].skill, normal[i].skill + 0.04),
+			"skill %.3f / %.3f / %.3f not shifted by the level" % [easy[i].skill, normal[i].skill, hard[i].skill])
+		check(easy[i].aggression < normal[i].aggression and hard[i].aggression >= normal[i].aggression,
+			"aggression not scaled by the level")
+	Game.settings = keep
+
+
+## The saved COMPUTER DRIVERS level stays within the option's values, and the Options row steps through them.
+func test_driver_level_setting() -> void:
+	var keep := Game.settings.duplicate()
+	var path := "user://unit_settings_drivers.cfg"
+	var cfg := ConfigFile.new()
+	cfg.set_value("settings", "drivers", 7)
+	cfg.save(path)
+	Game._load_settings(path)
+	check(Game.settings.drivers == Game.DriverLevel.HARD, "saved level %s outside the option" % Game.settings.drivers)
+	cfg.set_value("settings", "drivers", "easy")
+	cfg.save(path)
+	Game._load_settings(path)
+	check(Game.settings.drivers == Game.DriverLevel.HARD, "a level of the wrong type replaced a valid one")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	Game.settings.drivers = Game.DriverLevel.NORMAL
+	var screen: Screen = preload("res://src/ui/options.gd").new()
+	add_child(screen)
+	screen.sel = screen._ids().find("drivers")
+	Devices.inject("kb_a", "right")
+	Devices._process(0.0)
+	screen._input_screen()
+	check(Game.settings.drivers == Game.DriverLevel.HARD and "COMPUTER DRIVERS: HARD" in screen._items(),
+		"RIGHT on COMPUTER DRIVERS did not step to HARD")
+	Devices._injected.erase("kb_a")
+	Devices._process(0.0)
+	screen.free()
+	Game.settings = keep
+
+
 func test_saved_setting_bounds() -> void:
 	var keep := Game.settings.duplicate()
 	var path := "user://unit_settings_bounds.cfg"

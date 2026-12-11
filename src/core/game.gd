@@ -10,11 +10,17 @@ const MAX_CARS := MAX_HUMANS + 1
 const TITLE := "RRSR: Radical Ramming Speed Racing"
 
 enum QuickRules { CLASSIC, STOCK, MAYHEM }
+## The COMPUTER DRIVERS option. Each level shifts every computer driver's skill (top speed, acceleration, and
+## drifting from 0.9 up) and scales their aggression (boost-pad lines, corner entry, how often they fire).
+## NORMAL keeps each series' own numbers; the random draws are the same at every level.
+enum DriverLevel { EASY, NORMAL, HARD }
+const DRIVER_SKILL_SHIFT := [-0.07, 0.0, 0.04]
+const DRIVER_AGGRESSION_SCALE := [0.7, 1.0, 1.15]
 
 const STOCK_AMMO := {"rocket": 0, "mine": 0, "homing": 0, "oil": 0, "boost": 1}
 const MAYHEM_AMMO := {"rocket": 8, "mine": 5, "homing": 2, "oil": 2, "boost": 2}
 
-var settings := {"laps": 4, "rumble": true, "cars": 8, "sfx": 1.0, "music": 0.7, "touch_gas": true, "fullscreen": false, "effects": true, "minimap": true}
+var settings := {"laps": 4, "rumble": true, "cars": 8, "sfx": 1.0, "music": 0.7, "touch_gas": true, "fullscreen": false, "effects": true, "minimap": true, "drivers": DriverLevel.NORMAL}
 var humans: Array[Driver] = []      ## joined players, slot order
 var field: Array[Driver] = []       ## everyone in the season (humans + computer)
 var series := 0
@@ -139,13 +145,15 @@ func _make_field() -> void:
 	var names: Array = Catalog.AI_NAMES.duplicate()
 	var total := maxi(int(settings.cars), humans.size() + 1)
 	var skill: float = Catalog.SERIES[series].skill
+	var level: int = settings.drivers
+	var shift: float = DRIVER_SKILL_SHIFT[level]
 	var i := 0
 	while field.size() < total:
 		var d := Driver.new()
 		d.name = names[(i * 5 + series * 3) % names.size()]
 		d.color = Catalog.AI_COLORS[i % Catalog.AI_COLORS.size()]
-		d.skill = clampf(skill + rng.randf_range(-0.05, 0.03), 0.75, 1.02)
-		d.aggression = rng.randf_range(0.3, 1.0)
+		d.skill = clampf(skill + rng.randf_range(-0.05, 0.03) + shift, 0.75 + minf(shift, 0.0), 1.02 + maxf(shift, 0.0))
+		d.aggression = minf(rng.randf_range(0.3, 1.0) * DRIVER_AGGRESSION_SCALE[level], 1.0)
 		d.lane = rng.randf_range(-0.35, 0.35)
 		d.ammo = {"rocket": 6, "mine": 4, "homing": 1 if series > 0 else 0, "oil": 1, "boost": 1}
 		d.model = _ai_car(rng, field)
@@ -354,5 +362,6 @@ func _load_settings(path := SAVE_PATH) -> void:
 				"laps": settings[k] = int(clampf(v, 1, MAX_LAPS))
 				"cars": settings[k] = int(clampf(v, 2, MAX_CARS))
 				"sfx", "music": settings[k] = clampf(v, 0.0, 1.0)
+				"drivers": settings[k] = int(clampf(v, 0, DriverLevel.size() - 1))
 		elif typeof(v) == TYPE_BOOL and typeof(settings[k]) == TYPE_BOOL:
 			settings[k] = v

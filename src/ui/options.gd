@@ -1,10 +1,12 @@
 extends Screen
-## Options: laps, field size, sound volumes, rumble, touch auto-gas, fullscreen. Saved to user://settings.cfg.
+## Options: laps, field size, how good the computer drivers are, sound volumes, rumble, touch auto-gas,
+## fullscreen. Saved to user://settings.cfg.
 
 var sel := 0
 
 ## Row ids in the order they are listed; the fullscreen row exists only on desktop.
-const IDS := ["laps", "cars", "sfx", "music", "rumble", "touch_gas", "effects", "minimap"]
+const IDS := ["laps", "cars", "drivers", "sfx", "music", "rumble", "touch_gas", "effects", "minimap"]
+const DRIVER_LEVELS := ["EASY", "NORMAL", "HARD"]   ## Game.DriverLevel
 const IDS_DESKTOP := IDS + ["fullscreen"]
 const VOLUME_STEPS := 10   ## slider steps for sfx and music, 0 … 10
 
@@ -24,6 +26,7 @@ func _items() -> Array:
 	var labels := [
 		"LAPS: %d" % s.laps,
 		"CARS IN A RACE: %d" % s.cars,
+		"COMPUTER DRIVERS: %s" % DRIVER_LEVELS[s.drivers],
 		"SOUND EFFECTS: %d%%" % roundi(float(s.sfx) * 100.0),
 		"MUSIC: %d%%" % roundi(float(s.music) * 100.0),
 		"RUMBLE: %s" % ("ON" if s.rumble else "OFF"),
@@ -69,6 +72,7 @@ func _input_screen() -> void:
 		"laps": s.laps = wrapi(int(s.laps) + dir, 1, Game.MAX_LAPS + 1)
 		# wrapi's upper bound is exclusive: eight humans plus one computer means a 9-car option.
 		"cars": s.cars = wrapi(int(s.cars) + dir, 2, Game.MAX_CARS + 1)
+		"drivers": s.drivers = wrapi(int(s.drivers) + dir, 0, DRIVER_LEVELS.size())
 		"sfx":
 			_adjust_volume("sfx", dir)
 			Sfx.play("beep", -8.0)   # preview the new level, including after confirm
