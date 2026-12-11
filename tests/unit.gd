@@ -1,6 +1,8 @@
 extends Node
 ## Headless regression tests for game rules (season, money, press room, input), one function per bug.
 ## godot --headless res://tests/unit.tscn   → prints "UNIT DONE failures=0", exit code 1 on any failure.
+## godot --headless res://tests/unit.tscn -- --shard=K/N runs every Nth test from the Kth (0-based); tests/unit.sh
+## runs all N shards in parallel processes, each with its own garage file.
 ## An error logged while a test runs fails it too, unless the test expects it (expect_error). A script error stops
 ## the test function and the runner goes on to the next, so without this a test that crashed passed, with its
 ## remaining checks never run.
@@ -39,10 +41,22 @@ class _ErrorLog extends Logger:
 
 
 func _ready() -> void:
+	var shard := _shard(OS.get_cmdline_user_args())
+	if shard.y < 1:
+		print("UNIT ERROR: expected --shard=K/N with 0 <= K < N, got %s" % " ".join(OS.get_cmdline_user_args()))
+		get_tree().quit(2)
+		return
+	if shard.y > 1:
+		_test_garage = "user://test_garage_%d.cfg" % shard.x
+		print("UNIT SHARD %d/%d" % [shard.x, shard.y])
 	OS.add_logger(_errors)
+	var index := -1
 	for m in get_method_list():
 		var n: String = m.name
 		if n.begins_with("test_"):
+			index += 1
+			if index % shard.y != shard.x:
+				continue
 			_name = n
 			_reset()
 			var t0 := Time.get_ticks_msec()
@@ -53,6 +67,21 @@ func _ready() -> void:
 	_reset()
 	OS.remove_logger(_errors)
 	get_tree().quit(1 if failures > 0 else 0)
+
+
+## The shard to run from the user arguments: Vector2i(K, N) for "--shard=K/N", (0, 1) without one, and
+## (0, 0) for a malformed one.
+static func _shard(args: PackedStringArray) -> Vector2i:
+	for a in args:
+		if not a.begins_with("--shard="):
+			continue
+		var parts := a.trim_prefix("--shard=").split("/")
+		if parts.size() != 2 or not parts[0].is_valid_int() or not parts[1].is_valid_int():
+			return Vector2i.ZERO
+		var k := parts[0].to_int()
+		var n := parts[1].to_int()
+		return Vector2i(k, n) if n >= 1 and k >= 0 and k < n else Vector2i.ZERO
+	return Vector2i(0, 1)
 
 
 func check(ok: bool, what: String) -> void:
@@ -84,13 +113,13 @@ func _check_errors() -> void:
 	_expected.clear()
 
 
-const TEST_GARAGE := "user://test_garage.cfg"
+## Never the player's real garage, and one per shard: shards run at the same time in one user:// folder.
+var _test_garage := "user://test_garage.cfg"
 
 
 func _reset() -> void:
-	# Never touch the player's real garage.
-	DirAccess.remove_absolute(TEST_GARAGE)
-	Garage.reset(TEST_GARAGE)
+	DirAccess.remove_absolute(_test_garage)
+	Garage.reset(_test_garage)
 	Game.new_unlocks = []
 	Game.humans.clear()
 	Game.field.clear()
@@ -132,6 +161,14 @@ func test_touch_shop_header_is_outside_list() -> void:
 func test_runner_sees_errors() -> void:
 	expect_error("unit runner self-check")
 	push_error("unit runner self-check: this error is expected")
+
+
+## tests/unit.sh splits the suite with --shard=K/N; anything else malformed must stop the run, not run nothing.
+func test_runner_reads_its_shard() -> void:
+	check(_shard(PackedStringArray()) == Vector2i(0, 1), "no shard argument does not run everything")
+	check(_shard(PackedStringArray(["--shard=2/4"])) == Vector2i(2, 4), "--shard=2/4 misread")
+	for bad in ["--shard=4/4", "--shard=-1/4", "--shard=1/0", "--shard=x/4", "--shard=1"]:
+		check(_shard(PackedStringArray([bad])) == Vector2i.ZERO, "%s accepted" % bad)
 
 
 # --- Season and money -----------------------------------------------------------
@@ -246,17 +283,20 @@ func test_quick_race_pages_reach_all_circuits() -> void:
 	var screen = load("res://src/ui/select.tscn").instantiate()
 	add_child(screen)
 	check(screen._labels().size() == Catalog.all_tracks().size(), "quick race does not list all tracks")
-	screen._tapped = 9
-	screen._input_screen()
+	var width: float = screen.get_viewport_rect().size.x
+	var previous: Vector2 = screen._page_button(width, 0).get_center()
+	var next: Vector2 = screen._page_button(width, 1).get_center()
+	screen._on_tap(previous)
+	check(screen.sel == 0, "previous changed the selection on the first page")
+	screen._on_tap(next)
 	check(screen.sel == 8, "next page did not select the ninth track")
-	screen._tapped = 9
-	screen._input_screen()
+	screen._on_tap(next)
 	check(screen.sel == 16 and screen._tracks[16] == Catalog.QUICK_RACE_TRACKS[0], "third page did not reach the quick-race circuits")
-	screen._tapped = Catalog.all_tracks().size() - 16   # "< PREVIOUS PAGE" follows the circuits on the page
-	screen._input_screen()
+	screen._on_tap(next)
+	check(screen.sel == 16, "next changed the selection on the last page")
+	screen._on_tap(previous)
 	check(screen.sel == 8, "previous page did not return to the ninth track")
-	screen._tapped = 8
-	screen._input_screen()
+	screen._on_tap(previous)
 	check(screen.sel == 0, "previous page did not return to first track")
 	screen.free()
 
@@ -625,8 +665,10 @@ func _race(track_id: String, parent: Node = self) -> Race:
 	return r
 
 
+## Free a race at once. The whole suite runs inside one frame, so a queued deletion would leave its cars and
+## walls in the physics space for every test that follows, on the same track and grid slots.
 func _drop(r: Race) -> void:
-	r.queue_free()
+	r.free()
 
 
 func test_takedown_turbo_rewards_recent_hits() -> void:
@@ -850,6 +892,27 @@ func test_first_countdown_light_beeps() -> void:
 	add_child(r)
 	check(Sfx._last.has("beep"), "the countdown started without its first beep")
 	_drop(r)
+
+
+## A paused race keeps its last world frame instead of rendering the course again every frame.
+func test_paused_race_stops_rendering_the_world() -> void:
+	Game.start_quick("greenfield")
+	var r := Race.new()
+	add_child(r)
+	var view: RoadReliefView = null
+	for child in r.get_children():
+		if child is RoadReliefView:
+			view = child
+	check(view != null and view.source.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "the world is not drawn while the race runs")
+	get_tree().paused = true
+	view._sync_camera()
+	check(view.source.render_target_update_mode == SubViewport.UPDATE_DISABLED, "the world is still redrawn while paused")
+	# A window resize clears the render target, so that one frame is drawn again.
+	view._resize()
+	check(view.source.render_target_update_mode == SubViewport.UPDATE_ONCE, "a resize while paused did not redraw the world once")
+	get_tree().paused = false
+	view._sync_camera()
+	check(view.source.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "the world is not redrawn after resuming")	_drop(r)
 
 
 ## The catch-up never moves a car backwards (a kept car can be behind a dropped one).
@@ -1492,6 +1555,28 @@ func test_pause_entry_discards_held_and_queued_touches() -> void:
 	Devices.read("touch", controls)
 	check(controls.fire_front, "a fresh touch after resume did not fire")
 	race.free()
+
+
+func test_touch_controls_follow_viewport_resize() -> void:
+	var view := SubViewport.new()
+	view.size = Vector2i(640, 360)
+	add_child(view)
+	var overlay: CanvasLayer = preload("res://src/race/touch_controls.gd").new()
+	view.add_child(overlay)
+	var fire_centres := func() -> Array:
+		return overlay._buttons.filter(func(b): return b.role == "fire_front").map(func(b): return b.pos)
+
+	check(fire_centres.call() == [Vector2(596, 290)], "layout was missing before the first tap")
+	view.size = Vector2i(800, 400)
+	check(fire_centres.call() == [Vector2(756, 330)], "buttons did not move on viewport resize")
+	var tap := InputEventScreenTouch.new()
+	tap.position = Vector2(756, 330)
+	tap.pressed = true
+	overlay._input(tap)
+	check(Devices.touch.fire_front, "tap at the resized FIRE centre missed")
+	view.size = Vector2i(760, 400)
+	check(not Devices.touch.fire_front and Devices.touch_presses.is_empty(), "resize kept input from the old viewport")
+	view.free()
 
 
 func test_quick_touch_is_read_by_physics() -> void:
@@ -3692,6 +3777,30 @@ func test_pause_menu_with_lost_controller() -> void:
 	_drop(r)
 
 
+func test_losing_focus_pauses_until_a_player_resumes() -> void:
+	var race := Race.new()
+	var hud: CanvasLayer = preload("res://src/race/hud.gd").new()
+	hud.race = race
+	add_child(hud)
+	hud.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(get_tree().paused, "leaving the app did not pause the countdown")
+	check(hud._pause_device == "", "focus loss assigned the pause menu to a device")
+	hud.notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	check(get_tree().paused, "returning to the app resumed the countdown")
+	hud._choose(0)
+	check(not get_tree().paused, "explicit resume did not unpause the countdown")
+	hud._pause("kb_a")
+	hud.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(hud._pause_device == "kb_a", "focus loss stole a player's pause menu")
+	hud._choose(0)
+	race.state = "done"
+	hud.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(not get_tree().paused, "focus loss paused a completed race")
+	get_tree().paused = false
+	hud.free()
+	race.free()
+
+
 ## Every corner panel stays inside the view and clear of the other panels at 16:9, 16:10, 4:3 and a wide
 ## window, and the panel marker is the same P-number the car tag and the offscreen arrow use.
 func test_hud_panels_stay_inside_and_apart() -> void:
@@ -3843,14 +3952,14 @@ func test_garage_save_and_load() -> void:
 	check(Garage.unlock(id), "unlock failed")
 	check(not Garage.unlock(id), "unlocked twice")
 	Garage.set_last_pick(1, id)
-	Garage.reset(TEST_GARAGE)
+	Garage.reset(_test_garage)
 	check(Garage.is_unlocked(id) and Garage.count() == 21, "unlock lost on reload")
 	check(Garage.last_pick(1) == id, "last pick lost")
 	var cfg := ConfigFile.new()
 	cfg.set_value("garage", "unlocked", 5)
 	cfg.set_value("garage", "last", "nope")
-	cfg.save(TEST_GARAGE)
-	Garage.reset(TEST_GARAGE)
+	cfg.save(_test_garage)
+	Garage.reset(_test_garage)
 	check(Garage.count() == 20 and Garage.last_pick(1) == "", "damaged garage file not ignored")
 
 
@@ -4174,45 +4283,55 @@ func test_drift_boost_beats_top_speed() -> void:
 	boosted.free()
 
 
+## Pads use the classic kart layout with one button per action: A gas, B brake, RB drift, LB item,
+## X fire and Y mine. The triggers and the right-stick press do nothing in a race.
 func test_controller_shoulders_and_weapons() -> void:
 	var out := Controls.new()
 	# Keep the gas and steering held while trying each action as in a real drift.
-	var gas := InputEventJoypadMotion.new()
-	gas.device = 7
-	gas.axis = JOY_AXIS_TRIGGER_RIGHT
-	gas.axis_value = 0.8
-	var steer := InputEventJoypadMotion.new()
-	steer.device = gas.device
-	steer.axis = JOY_AXIS_LEFT_X
-	steer.axis_value = -0.8
-	Input.parse_input_event(gas)
-	Input.parse_input_event(steer)
+	_move_joy(JOY_AXIS_LEFT_X, -0.8)
+	_press_joy(JOY_BUTTON_A, true)
 	var bindings := {
-		JOY_BUTTON_RIGHT_SHOULDER: "drift", JOY_BUTTON_LEFT_SHOULDER: "item", JOY_BUTTON_RIGHT_STICK: "item",
+		JOY_BUTTON_RIGHT_SHOULDER: "drift", JOY_BUTTON_LEFT_SHOULDER: "item", JOY_BUTTON_RIGHT_STICK: "",
 		JOY_BUTTON_X: "fire_front", JOY_BUTTON_Y: "fire_rear",
 	}
 	for button in bindings:
-		var event := InputEventJoypadButton.new()
-		event.device = 7
-		event.button_index = button
-		event.pressed = true
-		Input.parse_input_event(event)
-		Input.flush_buffered_events()
+		_press_joy(button, true)
 		Devices.read("joy:7", out)
-		check(is_equal_approx(out.throttle, 0.8) and out.steer < -0.5 and is_zero_approx(out.brake),
-			"button %s did not work alongside accelerator and steering" % button)
+		check(is_equal_approx(out.throttle, 1.0) and out.steer < -0.5 and is_zero_approx(out.brake),
+			"button %s did not work alongside gas and steering" % button)
 		for action in ["drift", "item", "fire_front", "fire_rear"]:
 			check(out.get(action) == (action == bindings[button]), "button %s incorrectly mapped for %s" % [button, action])
-		event = event.duplicate()
-		event.pressed = false
-		Input.parse_input_event(event)
-		Input.flush_buffered_events()
-	gas = gas.duplicate()
-	steer = steer.duplicate()
-	gas.axis_value = 0.0
-	steer.axis_value = 0.0
-	Input.parse_input_event(gas)
-	Input.parse_input_event(steer)
+		_press_joy(button, false)
+	_press_joy(JOY_BUTTON_A, false)
+
+	_press_joy(JOY_BUTTON_B, true)
+	Devices.read("joy:7", out)
+	check(is_zero_approx(out.throttle) and is_equal_approx(out.brake, 1.0), "B does not brake on its own")
+	_press_joy(JOY_BUTTON_B, false)
+
+	for axis in [JOY_AXIS_TRIGGER_RIGHT, JOY_AXIS_TRIGGER_LEFT]:
+		_move_joy(axis, 1.0)
+		Devices.read("joy:7", out)
+		check(is_zero_approx(out.throttle) and is_zero_approx(out.brake), "trigger axis %d still drives the car" % axis)
+		_move_joy(axis, 0.0)
+	_move_joy(JOY_AXIS_LEFT_X, 0.0)
+
+
+func _press_joy(button: JoyButton, pressed: bool) -> void:
+	var event := InputEventJoypadButton.new()
+	event.device = 7
+	event.button_index = button
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func _move_joy(axis: JoyAxis, value: float) -> void:
+	var event := InputEventJoypadMotion.new()
+	event.device = 7
+	event.axis = axis
+	event.axis_value = value
+	Input.parse_input_event(event)
 	Input.flush_buffered_events()
 
 
