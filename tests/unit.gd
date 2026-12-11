@@ -5319,3 +5319,48 @@ func test_help_fits_above_the_back_row() -> void:
 			var text: String = help_script.LINES[i][0]
 			check(l.x + UI.text_width(text, UI.S) <= p.end.x - 4.0,
 				"help line %d does not fit the panel: %s" % [i, text])
+## A ramp touchdown is judged at the position the car reaches this tick, so a jump that clears a gap
+## and touches down on the far bank does not splash against the water it has just left.
+func test_a_ramp_lands_after_this_ticks_movement() -> void:
+	const DT := 1.0 / 60.0
+	var space := _isolated_physics_space()
+	var r := _race("red_mesa", space)
+	var car := r.cars[0]
+	var gap: Dictionary = r.track.gaps[0]
+	var edge := float(gap.to) - 2.0
+	car.place_at(r.track.point_at(edge), r.track.heading_at(edge), edge)
+	car.armour = 1.0
+	car.velocity = car.forward() * 240.0
+	car.controls.throttle = 1.0
+	car.airborne = DT
+	car.air_total = 0.6
+	car._set_layers()
+	car.step(DT)
+	check(car.airborne <= 0.0, "the ramp flight did not end")
+	check(car.surface != "gap" and car.damage == 0.0, "a ramp landing on the far bank splashed in the gap")
+	space.free()
+
+
+## The car that drove into the other one is credited before the impulse, which unequal masses can
+## shift enough to blame the rammed car instead.
+func test_the_rammer_is_credited_before_the_impulse() -> void:
+	var r := _race("greenfield")
+	var a: Car = r.cars[0]
+	var b: Car = r.cars[1]
+	a.driver.ram = false
+	b.driver.ram = false
+	a.mass = 0.2
+	b.mass = 5.0
+	a.armour = 1.0
+	b.armour = 1.0
+	a.damage = 0.0
+	b.damage = 0.0
+	a.velocity = Vector2(0, -260)
+	b.velocity = Vector2.ZERO
+	a._hit_car(b, Vector2(0, 1))
+	var base := (260.0 - 60.0) * 0.06
+	var mine := base * 0.6 * sqrt(b.mass / a.mass)
+	var theirs := base * 1.0 * sqrt(a.mass / b.mass)
+	check(is_equal_approx(a.damage, mine), "the rammer took %.3f, expected %.3f" % [a.damage, mine])
+	check(is_equal_approx(b.damage, theirs), "the rammed car took %.3f, expected %.3f" % [b.damage, theirs])
+	_drop(r)
