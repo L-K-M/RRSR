@@ -1,6 +1,12 @@
 extends Screen
 ## How to play: goal, controls for every device, drifting, weapons, and what happens between races.
 
+## The text sits between the title and the BACK row of the smallest view, 640 x 360.
+const TOP := 42.0              ## baseline of the first line, under the title
+const LINE_HEIGHT := 11.5
+const SECTION_GAP := 4.0       ## air above each section header but the first
+const BACK_FROM_BOTTOM := 25.0 ## the BACK row's top, up from the bottom of the view
+
 ## [text, colour]; header lines are gold. Lines are wrapped to fit the 640-wide view.
 const LINES := [
 	["GOAL", UI.GOLD],
@@ -42,10 +48,19 @@ func _input_screen() -> void:
 
 func _draw_screen(size: Vector2) -> void:
 	title("HOW TO PLAY", 24)
-	var y := 42.0
-	for l in LINES:
-		if l[1] == UI.GOLD:
-			y += 5   # a little air before each section header
-		UI.text(self, Vector2(30, y), l[0], UI.S, l[1])
-		y += 11.5
-	_rows = menu(["BACK"], 0, size.y - 25.0)
+	var ys := baselines()
+	for i in LINES.size():
+		UI.text(self, Vector2(30, ys[i]), LINES[i][0], UI.S, LINES[i][1])
+	_rows = menu(["BACK"], 0, size.y - BACK_FROM_BOTTOM)
+
+
+## The baseline of each line in LINES.
+static func baselines() -> Array[float]:
+	var out: Array[float] = []
+	var y := TOP
+	for i in LINES.size():
+		if i > 0 and LINES[i][1] == UI.GOLD:
+			y += SECTION_GAP
+		out.append(y)
+		y += LINE_HEIGHT
+	return out

@@ -424,6 +424,19 @@ func test_volume_and_fullscreen_settings_round_trip() -> void:
 	Game.settings = keep
 
 
+## How to Play's last line ran into the BACK row on the smallest view, 640 x 360. Every line now ends above the
+## row and fits the width.
+func test_help_fits_the_smallest_view() -> void:
+	var help: GDScript = load("res://src/ui/help.gd")
+	var view := Vector2(640, 360)
+	var ys: Array[float] = help.baselines()
+	var bottom: float = ys.back() + UI.font().get_descent(UI.S)
+	var back_top: float = view.y - help.BACK_FROM_BOTTOM
+	check(bottom <= back_top - 4.0, "the last line ends at %.1f, the BACK row starts at %.1f" % [bottom, back_top])
+	for line in help.LINES:
+		check(30.0 + UI.text_width(line[0], UI.S) <= view.x - 30.0, "too wide for the view: %s" % line[0])
+
+
 func test_options_focusing_back_keeps_screen_open() -> void:
 	var screen: Screen = preload("res://src/ui/options.gd").new()
 	add_child(screen)
