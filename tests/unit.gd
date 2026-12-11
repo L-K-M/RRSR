@@ -3404,6 +3404,10 @@ func test_shop_sells_on_left_not_on_back() -> void:
 	_shop_press(shop, "left")
 	_shop_press(shop, "right")
 	check(d.parts.engine == engine and d.money == money, "LEFT or RIGHT changed a part")
+	p.sel = rows.map(func(row): return row.id).find("item:rocket")
+	d.ammo.rocket = 0
+	_shop_press(shop, "left")
+	check(d.ammo.rocket == 0 and d.money == money and p.msg == "NONE TO SELL", "LEFT on an empty line did not say NONE TO SELL")
 	p.ready = true
 	_shop_press(shop, "back")
 	check(not p.ready, "B did not step back out of READY")
