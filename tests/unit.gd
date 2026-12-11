@@ -3724,6 +3724,30 @@ func test_pause_menu_with_lost_controller() -> void:
 	_drop(r)
 
 
+func test_losing_focus_pauses_until_a_player_resumes() -> void:
+	var race := Race.new()
+	var hud: CanvasLayer = preload("res://src/race/hud.gd").new()
+	hud.race = race
+	add_child(hud)
+	hud.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(get_tree().paused, "leaving the app did not pause the countdown")
+	check(hud._pause_device == "", "focus loss assigned the pause menu to a device")
+	hud.notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	check(get_tree().paused, "returning to the app resumed the countdown")
+	hud._choose(0)
+	check(not get_tree().paused, "explicit resume did not unpause the countdown")
+	hud._pause("kb_a")
+	hud.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(hud._pause_device == "kb_a", "focus loss stole a player's pause menu")
+	hud._choose(0)
+	race.state = "done"
+	hud.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(not get_tree().paused, "focus loss paused a completed race")
+	get_tree().paused = false
+	hud.free()
+	race.free()
+
+
 ## Every corner panel stays inside the view and clear of the other panels at 16:9, 16:10, 4:3 and a wide
 ## window, and the panel marker is the same P-number the car tag and the offscreen arrow use.
 func test_hud_panels_stay_inside_and_apart() -> void:
