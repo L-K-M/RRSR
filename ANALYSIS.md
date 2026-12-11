@@ -16,6 +16,8 @@ The 2026-12-11 review used main revision `3d77604` with Godot 4.7.2 on macOS. Se
 
 Main includes HUD ownership, ammo spacing and garage Back fixes from `4342ed5`, plus the How to Play overflow fix and layout regression from `48d20f9`. Verify the HUD and garage on the Deck and phone.
 
+- The 2026-12-11 Vibe pass reviewed the same source tree (at `195c0d9`, since advanced by concurrent PRs) with Godot 4.7.2 headless: compile check green, unit suite `failures=0`, plus a font-metric probe for the HUD findings that `4342ed5` then fixed. Its full working notes were kept in `tmp.md` and are folded into this document; its four PRs are listed under "Implementation proposed in this review" above.
+
 ### Frame intervals on the graded build
 
 A follow-up Mac run used a fresh process per circuit at 1280×800 on the M4 Max. The combined review patches were applied over `3d77604`. Default VSync and effects were on and eight autopilot seats shared the camera. Setup measures synchronous race construction. First draw includes setup. Frame intervals come from Godot's draw callbacks during race seconds 2–12.
@@ -44,6 +46,13 @@ The follow-up review opened these independent PRs. Keep them out of the active b
 - [Reuse indexed and rendered wall runs](https://github.com/L-K-M/RRSR/pull/98). The wall geometry and spatial index matched on all 19 circuits. In a noisy local run, the median of the per-circuit time differences was about −2 ms, within normal variation.
 - [Share the ground-road survey](https://github.com/L-K-M/RRSR/pull/100). Road-wear and tyre-mark geometry matched on all 19 circuits. Bridge marks retain their own survey.
 
+The 2026-12-11 Vibe review pass (working notes in its `tmp.md`) opened these PRs:
+
+- [Settle ties in standings and race places](https://github.com/L-K-M/RRSR/pull/101). `Game.standings()` breaks equal points by money, then last place, then name; `Race.ranking()` tie-breaks equal distances by grid index.
+- [Draw the menu background as one tiled rect](https://github.com/L-K-M/RRSR/pull/103). Replaces the per-tile draw loop in `Screen._draw`.
+- [Queue-free the rolled-over tyre-mark chunk](https://github.com/L-K-M/RRSR/pull/105). `TyreMarks._Stream.add` no longer frees a canvas item mid-frame.
+- [Give the credits screen a visible BACK row](https://github.com/L-K-M/RRSR/pull/107). The garage got its own BACK target in `4342ed5`; credits still had no drawn exit.
+
 ## Correctness and interaction
 
 ### Record close finishes in crossing order
@@ -53,6 +62,8 @@ The follow-up review opened these independent PRs. Keep them out of the active b
 Once timing and timeout rules are settled, compare a finish-gap column with a single photo-finish line for the closest pair. The race currently copies best lap, hits and damage into the results model without carrying over finish time. Check both presentations at 640×360 with an exact tie and an unfinished driver. Report only the precision the timing code measures.
 
 Prototype the photo-finish treatment at a 0.15 s gap between the first two finishers and compare its readability with the timing sheet alone. A brief callout after the race keeps the road clear.
+
+Done in part by #101: cars at exactly equal `race_distance` now keep grid order in `Race.ranking()` (a stable tie-break) instead of flickering between ticks; the same-tick crossing interpolation above is still open.
 
 ### Give disconnected seats an exit path outside a race
 
@@ -68,7 +79,7 @@ The race pauses and accepts a replacement pad. Car choice, shop and press still 
 
 ### Settle cup ties explicitly
 
-A results marker for unfinished racers is tracked above. For equal cup points, specify whether race wins, best finishes or a shared place decide the champion. Use the same rule in standings, podium and the prize-car award. Cover a two-way tie and an AI/human tie, including the last round. (Related small fix from the third pass: `Game.standings()` currently sorts by points only, so ties keep field order — a money-then-last-place tie-break is one line.)
+A results marker for unfinished racers is tracked above. For equal cup points, specify whether race wins, best finishes or a shared place decide the champion. Use the same rule in standings, podium and the prize-car award. Cover a two-way tie and an AI/human tie, including the last round. Done by #101: `Game.standings()` now sorts by points, then money, then the better last place (a driver who has not raced sorts last among ties), then name, with `test_standings_tiebreak`. Still open: the champion rule beyond that (race wins vs shared place) and its tests.
 
 The first grid currently shuffles from `42 + series`, so a Quick Race with the same player count keeps assigning the same slots. Treat grid variety as a separate rule change. If repeats call for variety, derive the running seed per session and expose a fixed seed to simulation tests. Keep post-race standings and grid reversal consistent with the chosen tie rule.
 
@@ -87,6 +98,22 @@ Compare `Screen.nav()` with mouse selection in Title, Select, Options, Garage an
 ### Show settings for the available input devices
 
 Options always displays Touch Auto Gas. Verify touch detection on a touchscreen desktop, the phone during fold/unfold, and the web export before removing the row from keyboard or pad-only sessions. Build visible rows and input actions from the same list so hiding a setting never shifts another action onto its label.
+
+### Save settings on every change
+
+`Game.save_settings()` runs only when Options is left via BACK, so toggling FULLSCREEN or a volume and then quitting the app (window close, QUIT) loses the change. Save on change (or on quit) and keep the wrong-type guards from `test_settings_type_check`.
+
+### Decide what RESTART RACE resets
+
+The pause menu's RESTART RACE restores the starting ammo (`Race._restore_starting_ammo`) but keeps the damage the cars accumulated in the aborted attempt. Decide whether a restart also returns damage to the grid state, and record the choice in DESIGN.md.
+
+### Shorten the stuck-race stall guard
+
+`Race._check_end()` ends a race only at `clock > laps * 150.0` — 22.5 minutes at 9 laps. Consider a shorter guard or a "no human has made progress in N seconds" rule; the FINISH_WAIT path after all humans finish is fine.
+
+### Give credits a drawn exit
+
+Done by #107: the credits screen now draws the same tappable BACK row HELP has (the garage got its own BACK target in `4342ed5`). Verify on a phone that the row does not collide with the licence line at 640×360.
 
 ## Performance and presentation
 
@@ -112,6 +139,10 @@ Review Alpine, kitchen and cloud courses in motion at the solo and farthest shar
 
 The shop reconstructs every driver's rows and sorts eligible garage cars during input and again when drawing. Profile the row and garage work at eight seats and 108 unlocked cars before caching further. If it matters, invalidate per-driver rows on a purchase, sale, car change, licence change or redisplay when the garage changes. Confirm prices, available rows and selected state still update on the same frame.
 
+### Menu background is one draw call (done by #103)
+
+`Screen._draw` used to tile the scrolling dimmed grass with a loop of `draw_texture` calls — about 240 draws per frame at 1280×720 on every menu. It now fills the scrolled rect with a single tiled `draw_texture_rect`; the flow screenshots show the same background. Remaining menu cost is the per-frame `queue_redraw()` on every screen, which a static-menu option (see reduced motion) would remove.
+
 ### Stop redrawing scenery life when nothing visible moves
 
 `Life.advance` walks every group each process frame and queues a redraw on every layer, then `_draw_layer` skips the groups far from the camera. The skip keeps the draw cheap, but the walk and the redraw happen even when nothing on screen moved. Gate the redraw on a visible group having moved, and keep the walk to the groups near the camera. Verify animals still move and measure the frame cost on a dense themed track. Same class of fix, smaller: `Pickups.tick` redraws the whole beacon canvas item every physics tick for the bobbing animation (make the beacons small nodes that move instead), and `Race._camera` / `Race._laps_and_places` allocate filtered/sorted arrays every tick (nine cars, so cheap, but easy to make allocation-free).
@@ -120,7 +151,7 @@ In a dense scene, sample frame costs in `CarModel`, `Minimap` and `ParticleFx`. 
 
 ### Reuse the tyre-mark wheel buffers
 
-`Car._update_visuals` calls `TyreMarks.lay` every physics step, which calls `Car.rear_wheels()` and allocates a fresh `PackedVector2Array`; eight cars at 60 Hz is about a thousand short-lived arrays a second. Keep a reusable buffer per car, or have `TyreMarks.lay` read the two wheel positions into caller-owned storage. While there, change `TyreMarks._Stream.add`'s `get_child(0).free()` to `queue_free()`, since it drops a canvas item mid-frame. Confirm the marks are pixel-identical before and after.
+`Car._update_visuals` calls `TyreMarks.lay` every physics step, which calls `Car.rear_wheels()` and allocates a fresh `PackedVector2Array`; eight cars at 60 Hz is about a thousand short-lived arrays a second. Keep a reusable buffer per car, or have `TyreMarks.lay` read the two wheel positions into caller-owned storage. Confirm the marks are pixel-identical before and after. The mid-frame `get_child(0).free()` half is done by #105 (`queue_free()`, with live-count/fade/points skipping queued chunks); the wheel-buffer reuse remains.
 
 ### Make the title interactive before starting the demo
 
@@ -233,6 +264,22 @@ Prototype one printable “pit receipt” after a shop or at the podium: each dr
 ### Make a good launch legible to the driver
 
 Compare the existing HUD countdown and player-specific launch cue with the trackside lamps. Carry the same red-to-green order into the HUD if the current lights are hard to time. Verify the actual green-window constant in `Race` and exercise manual throttle, touch auto gas, two drivers launching together, and reduced motion.
+
+### Show movement arrows on the standings sheet
+
+Store the previous round's order in `Game` and draw up/down/– markers beside each row on the standings screen, so a four-round cup reads at a glance after each race.
+
+### Lower the engine pitch in reverse
+
+`Sfx.engine_update` maps `absf(speed)/max_speed` to pitch, so reversing sounds like driving forward. A lower pitch in reverse sells the gearbox. Cosmetic only: keep it out of the deterministic simulation.
+
+### Summarize the circuit's hazards in the pause menu
+
+List counts of gates, trains, ramps and gaps (`track.gates`, `trains`, `ramps`, `gaps`) on the pause screen, so a new player pausing on round one learns what the track does before the next start.
+
+### Per-circuit best laps in the garage or track picker
+
+Once the practice mode's records file exists (above), show the player's best lap per circuit — and per car class — on the garage card or the quick-race picker.
 
 ## Historical evidence
 
