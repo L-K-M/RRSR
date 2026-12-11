@@ -46,6 +46,9 @@ func _resize() -> void:
 	var bottom_pad := ceili(-_min_shift * _maximum_zoom) + 2
 	source.size = Vector2i(get_viewport_rect().size.ceil()) + Vector2i(0, _top_pad + bottom_pad)
 	_sync_camera()
+	# A new size clears the render target: draw it once more, also while the game is paused.
+	if get_tree().paused:
+		source.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 func _sync_camera() -> void:
@@ -55,6 +58,14 @@ func _sync_camera() -> void:
 	var pixels := Vector2(source.size)
 	_material.set_shader_parameter("world_to_uv", Vector4(
 		xf.x.x / pixels.x, xf.y.y / pixels.y, xf.origin.x / pixels.x, xf.origin.y / pixels.y))
+	# Nothing in the world moves while the game is paused, so keep the frame that is already drawn instead of
+	# rendering the whole course again behind the pause menu. The camera and everything in the world resume
+	# with the game, and the first frame after it is drawn afresh.
+	if get_tree().paused:
+		if source.render_target_update_mode == SubViewport.UPDATE_ALWAYS:
+			source.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	elif source.render_target_update_mode != SubViewport.UPDATE_ALWAYS:
+		source.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 
 
 func _surface(relief: RoadRelief) -> ArrayMesh:

@@ -313,8 +313,12 @@ install_android() {
 
   echo "==> $adb -s $serial install -r $apk"
   if ! "$adb" -s "$serial" install -r "$apk"; then
-    echo "!! adb install failed (INSTALL_FAILED_UPDATE_INCOMPATIBLE means a differently signed" \
-      "RRSR is installed: uninstall it first with: $adb -s $serial uninstall ch.lkmc.rrsr)" >&2
+    echo "!! adb install failed." >&2
+    echo "   INSTALL_FAILED_UPDATE_INCOMPATIBLE means the RRSR on the device was signed with another key." >&2
+    echo "   Do not uninstall it to get past that: the garage and the settings go with it." >&2
+    echo "   Save the app's data first (run-as ch.lkmc.rrsr ... tar), then install the new APK and put" >&2
+    echo "   the data back. The steps are in ANDROID_PHONE_INSTALL.md, under" >&2
+    echo "   'Replacing an app signed with another key, without losing its data'." >&2
     FAILED=1
     return
   fi
