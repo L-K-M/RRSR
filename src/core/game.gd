@@ -27,6 +27,7 @@ var last_track := ""
 var autopilot := false              ## tests and demos: computer drives the human cars
 var season_id := 0                  ## counts started seasons and quick races (keys per-race caches)
 var new_unlocks: Array[Dictionary] = []  ## cars won in the last race: {driver, id, why}
+var settings_path := SAVE_PATH      ## where save_settings() writes by default; tests point it elsewhere
 
 
 func _ready() -> void:
@@ -56,6 +57,28 @@ func rebind_joypad(device: String, connected: Array) -> bool:
 			h.device = device
 			return true
 	return false
+
+
+## F11 anywhere, or Ctrl+Cmd+F as in other Mac apps, switches fullscreen and remembers it. Not Alt+Enter: ENTER is
+## the arrow keys' accept, and menus read the keys directly, so the same press would also pick a menu row.
+func _unhandled_input(event: InputEvent) -> void:
+	if is_fullscreen_shortcut(event) and not OS.has_feature("mobile") and not OS.has_feature("web"):
+		set_fullscreen(DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN)
+		get_viewport().set_input_as_handled()
+
+
+static func is_fullscreen_shortcut(event: InputEvent) -> bool:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo:
+		return false
+	return key.keycode == KEY_F11 or (key.keycode == KEY_F and key.ctrl_pressed and key.meta_pressed)
+
+
+## Switches the window to fullscreen or back and saves the choice.
+func set_fullscreen(on: bool) -> void:
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)
+	settings.fullscreen = on
+	save_settings()
 
 
 func _notification(what: int) -> void:
@@ -336,7 +359,9 @@ func goto(scene: String) -> void:
 	get_tree().change_scene_to_file("res://src/%s.tscn" % scene)
 
 
-func save_settings(path := SAVE_PATH) -> void:
+func save_settings(path := "") -> void:
+	if path == "":
+		path = settings_path
 	var cfg := ConfigFile.new()
 	for k in settings:
 		cfg.set_value("settings", k, settings[k])
