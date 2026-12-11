@@ -59,9 +59,15 @@ func _process(_dt: float) -> void:
 		for a in MENU_ACTIONS:
 			s[a] = _menu_state(d, a) or _injected.get(d, {}).get(a, 0) > 0
 		_now[d] = s
-	for d in _injected:
-		for a in _injected[d]:
+	# Expired presses are erased with their device: a single touch injection used to leave "touch"
+	# in list() for the rest of the session, on hardware that has no touchscreen.
+	for d in _injected.keys():
+		for a in _injected[d].keys():
 			_injected[d][a] -= 1
+			if _injected[d][a] <= 0:
+				_injected[d].erase(a)
+		if _injected[d].is_empty():
+			_injected.erase(d)
 
 
 ## Press `action` on `device` for a couple of frames (used for the Android Back gesture).

@@ -95,10 +95,16 @@ func _input_screen() -> void:
 			r[1] = "accept"
 		if r[1] == "accept" and t > 0.5:
 			answered = sel
-			player.money += int(q.a[sel][1])
+			_pay(player, int(q.a[sel][1]))
 			t = 0.0
 	elif t > 0.6 and (Devices.just_pressed(player.device, "accept") or take_tap() >= 0 or Devices.any_just_pressed("start") != ""):
 		Game.goto("ui/shop")
+
+
+## Apply an answer reward or fine. A fine can take a purse to zero but never into debt, which used to
+## make even a $0 trade-in car unaffordable in the shop.
+static func _pay(driver: Driver, delta: int) -> void:
+	driver.money = maxi(0, driver.money + delta)
 
 
 func _on_tap(_p: Vector2) -> void:
