@@ -5796,6 +5796,57 @@ func test_help_fits_above_the_back_row() -> void:
 			var text: String = help_script.LINES[i][0]
 			check(l.x + UI.text_width(text, UI.S) <= p.end.x - 4.0,
 				"help line %d does not fit the panel: %s" % [i, text])
+## A press-room fine can empty a purse but never push it below zero: a negative balance made even a
+## $0 trade-down car unaffordable in the shop.
+func test_press_fine_stops_at_zero() -> void:
+	var d := _human("kb_a")
+	d.money = 250
+	Press._pay(d, -400)
+	check(d.money == 0, "a fine left a negative balance of %d" % d.money)
+	d.money = 250
+	Press._pay(d, 300)
+	check(d.money == 550, "a reward was not added")
+	Game.humans.clear()
+
+
+## The press screen shows the amount actually charged, not the fine the question asked for: a fine
+## larger than the purse is floored at zero and must read as the smaller charge.
+func test_press_fine_cannot_overdraw_cash() -> void:
+	var driver := _human("kb_a")
+	for balance in [125, 550]:
+		var press := Press.new()
+		press.player = driver
+		press.q = Press.QUESTIONS.rough[0]
+		press.t = 1.0
+		press._tapped = 0
+		driver.money = balance
+		press._input_screen()
+		check(press.answered == 0, "the press room did not record the answer")
+		check(driver.money == maxi(0, balance - 400), "the fine charged the wrong amount")
+		check(press._cash_change == driver.money - balance, "displayed amount differs from the charge")
+		press.free()
+	Game.humans.clear()
+
+
+## An injected press (Android Back, touch) is gone after its couple of frames, including the device
+## itself, so it cannot keep offering touch input on a machine without a touchscreen.
+func test_injected_press_is_forgotten() -> void:
+	var keep: Dictionary = Devices._injected.duplicate(true)
+	Devices._injected.clear()
+	Devices.inject("touch", "back")
+	check(Devices._injected.has("touch"), "the injected press was dropped at once")
+	Devices._process(0.0)
+	check(Devices.pressed("touch", "back"), "the injected press was not visible")
+	Devices._process(0.0)
+	check(Devices.pressed("touch", "back"), "the injected press lasted one frame only")
+	Devices._process(0.0)
+	check(not Devices.pressed("touch", "back"), "the injected press never ended")
+	check(Devices._injected.is_empty(), "an expired injected press was kept")
+	if not DisplayServer.is_touchscreen_available():
+		check(not ("touch" in Devices.list()), "touch stayed available without a touchscreen")
+	Devices._injected = keep
+
+
 ## A ramp touchdown is judged at the position the car reaches this tick, so a jump that clears a gap
 ## and touches down on the far bank does not splash against the water it has just left.
 func test_a_ramp_lands_after_this_ticks_movement() -> void:
