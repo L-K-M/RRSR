@@ -16,6 +16,10 @@ The 2026-12-11 review used main revision `3d77604` with Godot 4.7.2 on macOS. Se
 
 Main includes HUD ownership, ammo spacing and garage Back fixes from `4342ed5`, plus the How to Play overflow fix and layout regression from `48d20f9`. Verify the HUD and garage on the Deck and phone.
 
+The 2026-12-11 DeepSeek pass re-ran `tools/check.sh` (COMPILE OK), the 188-test unit suite (`failures=0`, 2m45s headless) and the full cup flow, and read the HUD, garage, help, press-room, collision and device code. Its HUD and HELP fixes are merged (`4342ed5`, `48d20f9`). Its press-fine, injected-input, ramp-landing and ram-damage fixes are open as PRs #99 and #104; the concurrent pass proposed the same fixes as #88, #89, #92 and #93, so keep one of each pair. The GLM review workflow startup-failed repo-wide, so none of those PRs has automated review comments.
+
+One 2026-12-11 CI run of PR #104 hit the 300 s unit-test timeout at 188 tests while the same tree passed locally in 2m45s. Shard the suite (PR #83) or raise the budget before adding more end-to-end cases.
+
 - The 2026-12-11 Vibe pass reviewed the same source tree (at `195c0d9`, since advanced by concurrent PRs) with Godot 4.7.2 headless: compile check green, unit suite `failures=0`, plus a font-metric probe for the HUD findings that `4342ed5` then fixed. Its full working notes were kept in `tmp.md` and are folded into this document; its four PRs are listed under "Implementation proposed in this review" above.
 
 ### Frame intervals on the graded build
@@ -163,7 +167,7 @@ Cars and camera currently update during the 60 Hz simulation and art is sampled 
 
 ### Test player tracking in a crowded race
 
-Main now puts the same player identifier on corner panels, cars and offscreen markers. It also adjusts the place baseline and the ammo spacing and moves messages away from the middle of the track. Verify the nine-car field at the minimum shared-camera zoom, over grass, snow and dust, with similar paint colors and two offscreen players. Check maximum ammo counts, touch controls and the view at handheld distance. Time how quickly a driver reacquires their car after a wreck. If recovery is still hard to follow, try moving the rejoin countdown and personal pickup feedback into that driver's panel.
+Main now puts the same player identifier on corner panels, cars and offscreen markers. It also adjusts the place baseline and the ammo spacing and moves messages away from the middle of the track. Verify the nine-car field at the minimum shared-camera zoom, over grass, snow and dust, with similar paint colors and two offscreen players, and include foliage, a sand wash, an explosion and podium labels in the contrast check. Check maximum ammo counts, touch controls and the view at handheld distance. Time how quickly a driver reacquires their car after a wreck. If recovery is still hard to follow, try moving the rejoin countdown and personal pickup feedback into that driver's panel.
 
 ### Use the menu space for decisions
 
