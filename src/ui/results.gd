@@ -4,6 +4,7 @@ extends Screen
 const LAP_COLUMN := Vector2(195, 71)
 const PRIZE_COLUMN := Vector2(277, 62)
 const POINTS_COLUMN := Vector2(350, 50)
+const STATUS_X := 416.0
 
 var _notes: Array[Dictionary] = []
 var _track_name := ""
@@ -45,17 +46,20 @@ func _on_tap(_p: Vector2) -> void:
 
 func _draw_screen(size: Vector2) -> void:
 	title("RESULTS - " + _track_name, 24)
-	var x0 := size.x / 2.0 - 200
+	var x0 := size.x / 2.0 - 228.0
 	var y := 50.0
+	var has_dnf := Game.last_order.any(func(d): return not d.last_finished)
 	UI.text(self, Vector2(x0, y), "POS", UI.S, UI.DIM)
 	UI.text(self, Vector2(x0 + 64, y), "DRIVER", UI.S, UI.DIM)
 	_number(Vector2(x0, y), LAP_COLUMN, "BEST LAP", UI.DIM)
 	_number(Vector2(x0, y), PRIZE_COLUMN, "PRIZE", UI.DIM)
 	_number(Vector2(x0, y), POINTS_COLUMN, "PTS", UI.DIM)
+	if has_dnf:
+		UI.text(self, Vector2(x0 + STATUS_X, y), "STATUS", UI.S, UI.DIM)
 	y += 6
 	for d in Game.last_order:
 		y += 15
-		var row := Rect2(x0 - 4, y - 11, 408, 14)
+		var row := Rect2(x0 - 4, y - 11, 464, 14)
 		if d.human:
 			draw_rect(row, Color(d.color, 0.25))
 		draw_rect(Rect2(x0 + 30, y - 9, 8, 10), d.color)
@@ -65,17 +69,17 @@ func _draw_screen(size: Vector2) -> void:
 		var at := Vector2(x0, y)
 		var points: int = Catalog.POINTS[mini(d.last_pos - 1, Catalog.POINTS.size() - 1)]
 		UI.text(self, at, UI.ordinal(d.last_pos), UI.S, ink)
-		if not d.last_finished:
-			UI.text(self, at + Vector2(42, 0), "DNF", UI.S, UI.DIM)
 		UI.text(self, at + Vector2(64, 0), nm, UI.S, ink)
 		_number(at, LAP_COLUMN, lap, ink)
 		_number(at, PRIZE_COLUMN, UI.money(d.last_prize + d.last_bonus), ink)
 		_number(at, POINTS_COLUMN, str(points), ink)
+		if not d.last_finished:
+			UI.text(self, at + Vector2(STATUS_X, 0), "DNF", UI.S, UI.DIM)
 	y += 20
 	for n in _notes:
 		centre(n.text, y, n.c)
 		y += 13
-	if Game.last_order.any(func(d): return not d.last_finished):
+	if has_dnf:
 		centre("DNF: DID NOT FINISH", y, UI.DIM)
 	if t > 0.8:
 		centre("PRESS A / ENTER TO CONTINUE", size.y - 14, UI.GOLD if int(t * 2) % 2 == 0 else UI.DIM)
