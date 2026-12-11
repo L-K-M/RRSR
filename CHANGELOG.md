@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Pausing a race stops re-rendering the world behind the pause menu. The course is still drawn
+  every frame while the game runs.
 - 100 new one-off cars, 208 in all: tanks, monster trucks, a cat bus,
   go-karts, a hot dog car, buses, fire engines and bulldozers, dragsters and
   rocket cars, cars shaped like animals, food and furniture, and original

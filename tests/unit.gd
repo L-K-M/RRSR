@@ -862,6 +862,28 @@ func test_last_lap_time_is_recorded() -> void:
 	_drop(r)
 
 
+## A paused race keeps its last world frame instead of rendering the course again every frame.
+func test_paused_race_stops_rendering_the_world() -> void:
+	Game.start_quick("greenfield")
+	var r := Race.new()
+	add_child(r)
+	var view: RoadReliefView = null
+	for child in r.get_children():
+		if child is RoadReliefView:
+			view = child
+	check(view != null and view.source.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "the world is not drawn while the race runs")
+	get_tree().paused = true
+	view._sync_camera()
+	check(view.source.render_target_update_mode == SubViewport.UPDATE_DISABLED, "the world is still redrawn while paused")
+	# A window resize clears the render target, so that one frame is drawn again.
+	view._resize()
+	check(view.source.render_target_update_mode == SubViewport.UPDATE_ONCE, "a resize while paused did not redraw the world once")
+	get_tree().paused = false
+	view._sync_camera()
+	check(view.source.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "the world is not redrawn after resuming")
+	_drop(r)
+
+
 ## The catch-up never moves a car backwards (a kept car can be behind a dropped one).
 func test_catch_up_never_backwards() -> void:
 	var r := _race("greenfield")
