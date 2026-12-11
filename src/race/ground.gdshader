@@ -20,12 +20,20 @@ uniform float grain_span = 256.0;  // world pixels across one repeat of the grai
 uniform bool relief = false;
 uniform vec4 relief_tint = vec4(1.0);
 
+// Alpine faces shed their snow on steep slopes and expose the scree texture.
+uniform float crag_height_per_pixel = 0.0;
+uniform vec3 crag_sun;
+
 varying vec2 world;
+varying vec3 crag_position;
+varying float snow_cover;
 varying vec4 shade;
 
 void vertex() {
 	// On the relief mesh UV is the world point before height moves the vertex.
 	world = (MODEL_MATRIX * vec4(relief ? UV : VERTEX, 0.0, 1.0)).xy;
+	crag_position = vec3(world, (VERTEX.y - UV.y) * crag_height_per_pixel);
+	snow_cover = COLOR.g;
 	shade = COLOR;
 	if (relief) {
 		shade = relief_tint;
@@ -37,13 +45,23 @@ void fragment() {
 	// Whole world pixels, so a boundary steps as the art's pixels do whatever the zoom.
 	vec2 p = floor(world) + 0.5;
 	float damp = texture(field, (p - field_rect.xy) / field_rect.zw).r;
-	damp += (texture(grain, p / grain_span).r - 0.5) * 2.0 * grain_reach;
+	float grain_value = (texture(grain, p / grain_span).r - 0.5) * 2.0;
+	damp += grain_value * grain_reach;
 	vec2 uv = p * tex_scale;
-	if (damp > damp_at) {
-		COLOR = texture(damp_tex, uv / vec2(textureSize(damp_tex, 0))) * damp_tint * shade;
-	} else if (damp < dry_at) {
-		COLOR = texture(dry_tex, uv / vec2(textureSize(dry_tex, 0))) * dry_tint * shade;
+	vec4 tint = shade;
+	bool exposed_rock = false;
+	if (crag_height_per_pixel != 0.0) {
+		vec3 face = normalize(cross(dFdx(crag_position), dFdy(crag_position)));
+		face *= sign(face.z);
+		float light = dot(face, crag_sun) - crag_sun.z;
+		tint.rgb = mix(tint.rgb, relief_tint.rgb * (1.0 + clamp(light * 0.75, -0.49, 0.32)), 0.43);
+		exposed_rock = mix(snow_cover, face.z, 0.25) < 0.76 + grain_value * 0.12;
+	}
+	if (damp > damp_at && !exposed_rock) {
+		COLOR = texture(damp_tex, uv / vec2(textureSize(damp_tex, 0))) * damp_tint * tint;
+	} else if (damp < dry_at || exposed_rock) {
+		COLOR = texture(dry_tex, uv / vec2(textureSize(dry_tex, 0))) * dry_tint * tint;
 	} else {
-		COLOR = texture(TEXTURE, uv / vec2(textureSize(TEXTURE, 0))) * shade;
+		COLOR = texture(TEXTURE, uv / vec2(textureSize(TEXTURE, 0))) * tint;
 	}
 }

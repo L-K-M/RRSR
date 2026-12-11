@@ -32,6 +32,9 @@ func build(track: Track, ground: Polygon2D) -> void:
 	var skin := ground.material.duplicate() as ShaderMaterial
 	skin.set_shader_parameter("relief", true)
 	skin.set_shader_parameter("relief_tint", ground.modulate)
+	if track.data.get("theme", "") == "alps":
+		skin.set_shader_parameter("crag_height_per_pixel", 1.0 / RaceProjection.height_offset(1.0).y)
+		skin.set_shader_parameter("crag_sun", SUN.normalized())
 	material = skin
 	_frame_ground(ground)
 
@@ -242,7 +245,7 @@ func _make_mesh() -> ArrayMesh:
 			var dy := _heights[mini(y + 1, _size.y - 1) * _size.x + x] - _heights[maxi(y - 1, 0) * _size.x + x]
 			var normal := Vector3(-dx, -dy, 2.0 * CELL).normalized()
 			var light := clampf(FLAT_SHADE + (normal.dot(sun) - sun.z) * 0.47, 0.0, 1.0)
-			shades.append(Color(light, light, light))
+			shades.append(Color(light, normal.z, light))
 			if x < _size.x - 1 and y < _size.y - 1:
 				var next := i + _size.x
 				indices.append_array([i, i + 1, next, i + 1, next + 1, next])
