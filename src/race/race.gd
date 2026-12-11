@@ -64,9 +64,8 @@ func setup(track_id: String, order: Array[Driver], lap_count: int) -> void:
 	track = Track.new()
 	track.build(Track.load_file(track_id))
 	if not headless and track.road_relief.bounds.has_area():
-		var view := RoadReliefView.new()
+		var view := RoadReliefView.new(track.road_relief)
 		add_child(view)
-		view.setup(track.road_relief)
 		view.source.add_child(world)
 	else:
 		add_child(world)

@@ -14,7 +14,7 @@ var _maximum_zoom := RaceCamera.NEAR
 var _material := ShaderMaterial.new()
 
 
-func setup(relief: RoadRelief, maximum_zoom := RaceCamera.NEAR) -> void:
+func _init(relief: RoadRelief, maximum_zoom := RaceCamera.NEAR) -> void:
 	_maximum_zoom = maximum_zoom
 	mesh = _surface(relief)
 	_material.shader = preload("res://src/race/road_relief_view.gdshader")
@@ -24,10 +24,19 @@ func setup(relief: RoadRelief, maximum_zoom := RaceCamera.NEAR) -> void:
 	source.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
 	source.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(source)
+
+
+func _ready() -> void:
 	texture = source.get_texture()
 	_resize()
 	get_viewport().size_changed.connect(_resize)
 	RenderingServer.frame_pre_draw.connect(_sync_camera)
+
+
+func _exit_tree() -> void:
+	RenderingServer.frame_pre_draw.disconnect(_sync_camera)
+	get_viewport().size_changed.disconnect(_resize)
+	request_ready()
 
 
 func _resize() -> void:
