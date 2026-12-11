@@ -2281,6 +2281,42 @@ func test_quick_touch_is_read_by_physics() -> void:
 	t.free()
 
 
+## QUIT TO TITLE in a cup asks first, with KEEP RACING selected: the cup's points, money and parts would be lost.
+## KEEP RACING, B or ESC, and a tap on it go back to the pause menu, on QUIT TO TITLE.
+func test_quitting_a_cup_asks_first() -> void:
+	_human("kb_a")
+	Game.start_season(0)
+	var race := Race.new()
+	add_child(race)
+	var hud := race.hud
+	var view: Vector2 = hud._draw_node.get_viewport_rect().size
+	hud._pause("kb_a")
+	hud._choose(2)
+	check(hud._confirming_quit and hud._pause_index == 0 and get_tree().paused, "QUIT TO TITLE left a cup without asking")
+	var panel: Rect2 = hud._menu_rect(view)
+	check(Rect2(Vector2.ZERO, view).encloses(panel), "the question does not fit the %s screen: %s" % [view, panel])
+	hud._choose(0)
+	check(not hud._confirming_quit and hud._pause_index == 2 and get_tree().paused, "KEEP RACING did not go back to the pause menu")
+	hud._choose(2)
+	Devices.inject("kb_a", "back")
+	Devices._process(0.0)
+	hud._pause_input()
+	check(not hud._confirming_quit and get_tree().paused, "ESC did not go back to the pause menu")
+	Devices._injected.erase("kb_a")
+	Devices._process(0.0)
+	hud._choose(2)
+	var tap := InputEventMouseButton.new()
+	tap.button_index = MOUSE_BUTTON_LEFT
+	tap.pressed = true
+	tap.position = hud._row_rect(0, panel.position, hud.QUIT_ROWS_TOP).get_center()
+	hud._input(tap)
+	check(not hud._confirming_quit and get_tree().paused, "a tap on KEEP RACING did not go back to the pause menu")
+	hud._choose(0)
+	check(not get_tree().paused, "RESUME did not resume after the question")
+	race.free()
+	get_tree().paused = false
+
+
 func test_dirt_sections_cover_the_road() -> void:
 	for spec in [["greenfield", 0.335], ["red_mesa", 0.325]]:
 		var t := Track.new()
