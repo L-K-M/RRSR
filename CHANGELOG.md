@@ -9,6 +9,7 @@
   controls.
 - Low-poly race cars show their sides from a camera tilted 32 degrees from
   overhead.
+- Hills, dunes and snowy slopes give the ground around natural circuits height.
 - Dense dust: cars on dirt, sand, grass and snow throw up thick, light clouds
   that hang behind the pack; landings on loose ground, wall hits and wrecks
   burst dust, debris and smoke.
