@@ -22,7 +22,10 @@ cat > "$tmp/bin/adb" <<'MOCK'
 case "$1" in
   devices) printf 'List of devices attached\n%s\n' "$ADB_DEVICES" ;;
   -s) case "$3" in
-        install) touch "$ADB_INSTALLED"; printf '%s\n' "$2" > "$ADB_TARGET" ;;
+        install) if [[ "${FAIL_INSTALL:-}" == 1 ]]; then
+                   echo 'adb: failed to install /path/rrsr-debug.apk: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE]' >&2; exit 1
+                 fi
+                 touch "$ADB_INSTALLED"; printf '%s\n' "$2" > "$ADB_TARGET" ;;
         shell) exit "${FAIL_LAUNCH:-0}" ;;
       esac ;;
 esac
@@ -44,6 +47,15 @@ if FAIL_IMPORT=1 scripts/build.sh --install android --no-reveal >/dev/null 2>&1;
 if FAIL_LAUNCH=1 scripts/build.sh --skip-validation --install android --no-reveal >/dev/null 2>&1; then echo 'failed launch reported success' >&2; exit 1; fi
 [[ -e "$ADB_INSTALLED" ]] || { echo 'install was not attempted' >&2; exit 1; }
 [[ "$(cat "$ADB_TARGET")" == emulator-5554 ]] || { echo 'the only device was not the install target' >&2; exit 1; }
+
+# A refused install says how to keep the player's data and never tells them to uninstall.
+if output=$(FAIL_INSTALL=1 scripts/build.sh --skip-validation --install android --no-reveal 2>&1); then
+  echo 'a failed install reported success' >&2; exit 1
+fi
+[[ "$output" == *'INSTALL_FAILED_UPDATE_INCOMPATIBLE means the RRSR on the device was signed with another key.'* ]] \
+  || { echo 'the signature mismatch was not explained' >&2; exit 1; }
+[[ "$output" == *'without losing its data'* ]] || { echo 'the data-preserving procedure was not named' >&2; exit 1; }
+[[ "$output" != *'uninstall ch.lkmc.rrsr'* ]] || { echo 'the script still tells the player to uninstall' >&2; exit 1; }
 
 # Several ready devices are named, and nothing is installed until one is chosen.
 rm -f "$ADB_INSTALLED" "$ADB_TARGET"
