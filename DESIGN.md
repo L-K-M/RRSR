@@ -75,6 +75,11 @@ Data files: a closed centre line (control points), a smoothly varying width prof
 surface patches and unpaved sections, features (ramps and gaps, gates that open and close, level crossings with trains, tunnels, bridges, boost pads),
 decoration rules. The builder generates road mesh, kerbs, walls, collision, the AI racing line, lap checkpoints and
 the surface lookup from that file, so a track editor can come later without changing the game.
+Each circuit has a `hills` list in world coordinates. Each entry gives the centre (x, y), the two
+horizontal radii, and the rise in world pixels. Overlapping hills form ridges. They carry the road,
+its shortcuts and the surrounding land through the same grade. A climb costs speed, a descent
+adds speed, and the tyres lose grip as a fast car comes over a rounded summit. At sufficient speed
+the wheels leave the surface until the road meets them again.
 Cars can leave the road: beyond the verge the walls stand back to leave a runoff where there is room, slow going
 for every car and less so for off-road cars. The walls close in around gaps, gates and level crossings, keep clear
 of other parts of the track, and stay at the verge on the roads in the sky. Unpaved sections run across the road
@@ -193,8 +198,8 @@ and the starting grid clear for traffic. The remaining six circuits have marked 
   the bends, and oil under the grid and where cars brake hardest. A dirt road holds puddles in its wheel tracks
   and a snow road ice, with stones pushed to their edges, and where cars have run wide out of a sharp bend their
   ruts cross the verge into the runoff and come back, with turf torn up on grass.
-- The ground rises into grassy hills, dunes and snowbanks. The slopes catch the same top-left light as the cars,
-  and the ground stays level at the road, shortcuts, railways and water. Where a world has more than one kind of
+- The ground rises into grassy hills, dunes and snow ridges. The slopes catch the same top-left light as the cars.
+  The roadside follows the grade of the racing surface and its shortcuts. Where a world has more than one kind of
   ground, its damp hollows grow one and its dry rises another: lush and dry grass, a clay pan and wind-scoured
   gravel in the desert, dune grass behind a beach, drifted crust and scree in the snow, old lava and ash in hell,
   the dark plains in the moon's basins. The ground lies damper along a creek and in the shade of trees, and drier

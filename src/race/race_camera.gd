@@ -8,6 +8,7 @@ const FAR := 0.5     ## farthest zoom
 const PAD := 70.0
 const LOOK := 0.32   ## seconds of look-ahead
 
+var relief := RoadRelief.new()
 var targets: Array = []   ## Car
 var _zoom := 1.0
 var _shake := 0.0
@@ -64,8 +65,8 @@ func _process(dt: float) -> void:
 
 
 func _car_box(c: Car) -> Rect2:
-	var p := c.global_position
-	var a := p + c.velocity * LOOK
+	var p := relief.project(c.global_position)
+	var a := relief.project(c.global_position + c.velocity * LOOK)
 	return Rect2(p.min(a), (p.max(a) - p.min(a))).grow(PAD)
 
 

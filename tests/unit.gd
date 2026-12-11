@@ -536,11 +536,11 @@ func test_rebind_joypad() -> void:
 
 # --- Race -----------------------------------------------------------------------
 
-func _race(track_id: String) -> Race:
+func _race(track_id: String, parent: Node = self) -> Race:
 	Game.start_quick(track_id)
 	var r := Race.new()
 	r.headless = true
-	add_child(r)
+	parent.add_child(r)
 	r.setup(track_id, Game.grid_order(), 3)
 	return r
 
@@ -1609,6 +1609,165 @@ func test_elevation_perspective() -> void:
 	e.free()
 
 
+func test_road_relief_matches_its_gradient_and_projection() -> void:
+	var relief := RoadRelief.new([[0, 0, 150, 100, 35], [30, 40, 100, 120, 18]])
+	check(is_equal_approx(relief.height_at(Vector2(30, 40)), 18.0 + 35.0 * pow(0.8, 3)), "overlapping hills do not add")
+	for p: Vector2 in [Vector2(8, 15), Vector2(-61, -22), Vector2(75, 40), Vector2(-150, 0), Vector2(300, 0)]:
+		var dx := relief.height_at(p + Vector2.RIGHT) - relief.height_at(p - Vector2.RIGHT)
+		var dy := relief.height_at(p + Vector2.DOWN) - relief.height_at(p - Vector2.DOWN)
+		check(relief.gradient_at(p).distance_to(Vector2(dx, dy) * 0.5) < 0.002, "tyre slope differs from drawn height at %s" % p)
+		check(relief.unproject(relief.project(p)).distance_to(p) < 0.1, "camera does not recover ground position at %s" % p)
+	var direction := Vector2(0.6, 0.8)
+	var summit := Vector2(15, 20)
+	var curvature := (relief.gradient_at(summit + direction) - relief.gradient_at(summit - direction)).dot(direction) * 0.5
+	check(absf(relief.vertical_acceleration(summit, direction * 100.0) - curvature * 10000.0) < 0.2,
+		"crest acceleration differs from the change in grade along the car's velocity")
+
+
+## A scene switch detaches the race before Godot frees it at the end of the frame.
+func test_road_relief_view_stops_sampling_after_scene_exit() -> void:
+	var view := RoadReliefView.new(RoadRelief.new([[0, 0, 50, 50, 10]]))
+	add_child(view)
+	remove_child(view)
+	check(not RenderingServer.frame_pre_draw.is_connected(view._sync_camera), "detached race still samples its old camera")
+	add_child(view)
+	check(RenderingServer.frame_pre_draw.is_connected(view._sync_camera), "reattached race did not resume projection")
+	view.free()
+
+
+func test_each_circuit_has_drivable_relief() -> void:
+	var ranges := {}
+	for id: String in Catalog.all_tracks():
+		var data := Track.load_file(id)
+		var t := Track.new()
+		t._build_curve(data.points)
+		var relief := RoadRelief.new(data.get("hills", []))
+		var low := INF
+		var high := -INF
+		for i in 480:
+			var p := t.point_at(t.length * i / 480.0)
+			var height := relief.height_at(p)
+			low = minf(low, height)
+			high = maxf(high, height)
+			var slope := relief.gradient_at(p)
+			check(absf(RaceProjection.height_offset(slope.y).y) < 0.85, "%s road folds over in the tilted view" % id)
+		ranges[id] = high - low
+		check(high - low > 8.0, "%s has no appreciable hill on its racing line" % id)
+		t.free()
+	check(ranges.frostbite > 2.0 * ranges.beach_bay, "Alpine Pass is too similar in relief to Beach Bay")
+
+
+func test_grades_affect_speed_in_both_directions() -> void:
+	var t := Track.new()
+	var hill := RoadRelief.new([[0, 0, 170, 130, 42]])
+	var car := Car.new()
+	car.track = t
+	car.position = Vector2(-65, 0)
+	car.controls.throttle = 1.0
+	for initial: float in [120.0, car.max_speed]:
+		var speeds: Array[float] = []
+		for direction: float in [1.0, 0.0, -1.0]:
+			t.road_relief = RoadRelief.new() if direction == 0.0 else hill
+			car.heading = -PI / 2.0 if direction < 0.0 else PI / 2.0
+			car.velocity = car.forward() * initial
+			car._drive(1.0 / 60.0)
+			speeds.append(car.speed())
+		check(speeds[0] < speeds[1] and speeds[1] < speeds[2], "uphill, level and downhill speeds at %.0f: %s" % [initial, speeds])
+	car.controls.clear()
+	car.velocity = Vector2.ZERO
+	car._drive(1.0 / 60.0)
+	check(car.velocity.is_zero_approx(), "a parked car rolled away")
+	car.free()
+	t.free()
+
+
+## A full run queues earlier races for deletion in the same frame. Give
+## moving test cars their own walls and racers until the frame ends.
+func _isolated_physics_space() -> SubViewport:
+	var space := SubViewport.new()
+	space.world_2d = World2D.new()
+	add_child(space)
+	return space
+
+
+func test_fast_crest_lifts_and_lands_slow_car_stays_planted() -> void:
+	const DT := 1.0 / 60.0
+	var space := _isolated_physics_space()
+	var r := _race("greenfield", space)
+	r.state = "racing"
+	r.track.ramps.clear()
+	r.track.pads.clear()
+	var car := r.cars[0]
+	var summit := r.track.offset_of(Vector2(1150, 390))
+	var peak := r.track.point_at(summit)
+	r.track.road_relief = RoadRelief.new([[peak.x, peak.y, 145, 220, 48]])
+	for pace: float in [80.0, 380.0]:
+		var start := summit - 95.0
+		car.place_at(r.track.point_at(start), r.track.heading_at(start), start)
+		car.max_speed = pace
+		car.velocity = car.forward() * pace
+		car.controls.throttle = 1.0
+		var lifted := false
+		var clearance := 0.0
+		for tick in 240:
+			car.step(DT)
+			if car.airborne > 0.0:
+				lifted = true
+				clearance = maxf(clearance, car.visual_height())
+				check(car.collision_layer == 0, "crest flight still blocks other cars")
+			if car.offset > summit + 140.0 and car.airborne <= 0.0:
+				break
+		check(lifted == (pace > 300.0), "wrong crest contact at %.0f" % pace)
+		if lifted:
+			check(clearance > 1.0, "fast crest never separated the tyres from the surface")
+		check(car.airborne <= 0.0 and car.collision_layer != 0, "car did not regain ground contact")
+		check(is_zero_approx(car.drift_boost), "ordinary crest paid a ramp landing boost")
+	space.free()
+
+
+## Touchdown on the trailing edge of a feature is the only grounded tick on it.
+func test_crest_touchdown_triggers_pad_and_ramp() -> void:
+	const DT := 1.0 / 60.0
+	var space := _isolated_physics_space()
+	var r := _race("greenfield", space)
+	var car := r.cars[0]
+	var pad: Dictionary = r.track.pads[0]
+	var landing := float(pad.to) - 2.0
+	r.track.ramps = [{"from": landing - 18.0, "to": landing + 2.0, "lanes": Vector2(-1, 1)}]
+	car.place_at(r.track.point_at(landing - 4.0) + r.track.right_at(landing) * pad.lat,
+		r.track.heading_at(landing), landing - 4.0)
+	car.velocity = car.forward() * 240.0
+	car._over_crest = true
+	car._altitude = r.track.road_relief.height_at(car.position) + 0.05
+	car._vertical_speed = -130.0
+	car.airborne = DT
+	car._set_layers()
+	car.step(DT)
+	check(car.boost_timer == Track.PAD_BOOST, "missed boost pad on the touchdown tick")
+	check(not car._over_crest and car.airborne > DT and car.air_total > DT, "missed ramp on the touchdown tick")
+	space.free()
+
+
+func test_crest_water_touchdown_applies_one_impact() -> void:
+	const DT := 1.0 / 60.0
+	var space := _isolated_physics_space()
+	var r := _race("red_mesa", space)
+	var car := r.cars[0]
+	var gap: Dictionary = r.track.gaps[0]
+	var landing := float(gap.from + gap.to) * 0.5
+	car.place_at(r.track.point_at(landing), r.track.heading_at(landing), landing)
+	car.armour = 3.0
+	car._over_crest = true
+	car._altitude = r.track.road_relief.height_at(car.position) + 0.05
+	car._vertical_speed = -30.0
+	car.airborne = DT
+	car._set_layers()
+	car.step(DT)
+	check(car.surface == "gap" and is_equal_approx(car.damage, 200.0 / car.armour),
+		"a single water landing should inflict one impact")
+	space.free()
+
+
 ## At minimum zoom, this pack fits vertically only when the camera accounts for foreshortening.
 func test_camera_frames_tilted_ground() -> void:
 	var viewport := SubViewport.new()
@@ -2287,8 +2446,8 @@ func test_the_ground_shows_the_lie_of_the_land() -> void:
 		"the ground round rocks and buildings lies no drier (%.2f) than the land (%.2f)" % [worn_sum / maxi(worn_n, 1), land_sum / land_n])
 
 
-## Roads, waterways and railways keep their grade where the surrounding ground rises.
-func test_terrain_relief_keeps_the_course_level() -> void:
+## Local off-road ridges fade out at the course. The larger authored hills also keep water level.
+func test_terrain_relief_preserves_the_course_and_waterways() -> void:
 	for id in ["red_mesa", "beach_bay"]:
 		var t := Track.new()
 		t.build(Track.load_file(id))
@@ -2307,6 +2466,7 @@ func test_terrain_relief_keeps_the_course_level() -> void:
 			for i in range(0, creek.course.size() - 1, 4):
 				var across := creek.course[i].direction_to(creek.course[i + 1]).orthogonal()
 				var bank := creek.half_widths[i] + creek.banks[i]
+				check(absf(t.road_relief.height_at(creek.course[i])) < 0.5, "%s: creek climbs a course hill" % id)
 				level.append(creek.course[i] + across * bank)
 				level.append(creek.course[i] - across * bank)
 		for train in t.trains:
@@ -2314,6 +2474,7 @@ func test_terrain_relief_keeps_the_course_level() -> void:
 				level.append(train.centre + train.dir * (float(train.reach) * i / 10.0))
 		if t.sea != null:
 			for p in t.sea.waterline(t.bounds.grow(350.0), 36.0):
+				check(is_zero_approx(t.road_relief.height_at(p)), "%s: sea climbs a course hill" % id)
 				level.append(p - t.sea.towards * t.sea.shore_width(p))
 				level.append(p + t.sea.towards * 100.0)
 		for fixture in t.course_fixtures:

@@ -59,6 +59,8 @@ var _footprint: PackedVector3Array
 var _decals: Texture2D
 var _yaw := INF
 var _lift := 0.0
+var _ground_grade := Vector2.ZERO
+var _body_grade := Vector2.ZERO
 
 
 func setup(model: Dictionary, paint: Color) -> void:
@@ -105,11 +107,13 @@ func setup(model: Dictionary, paint: Color) -> void:
 	_loft(cabin, lid, GLASS, TYRE.lightened(0.10) if open else paint, Vector2.ZERO if open else size)
 
 
-func pose(yaw: float, lift: float) -> void:
-	if _yaw == yaw and _lift == lift:
+func pose(yaw: float, lift: float, ground_grade := Vector2.ZERO, body_grade := Vector2.ZERO) -> void:
+	if _yaw == yaw and _lift == lift and _ground_grade == ground_grade and _body_grade == body_grade:
 		return
 	_yaw = yaw
 	_lift = lift
+	_ground_grade = ground_grade
+	_body_grade = body_grade
 	rotation = -yaw # The projected vertices already include the car's heading.
 	queue_redraw()
 
@@ -122,14 +126,22 @@ func _draw() -> void:
 	draw_colored_polygon(shadow, SHADOW)
 
 	# Rotate the fixed camera and light into the car's local space for back-face culling and shading.
-	var view := Vector3(0.0, RaceProjection.GROUND_SCALE.y, RaceProjection.HEIGHT_SCALE).rotated(Vector3.UP, _yaw)
-	var sun := LIGHT.rotated(Vector3.UP, _yaw)
+	var grade := _body_grade.rotated(-_yaw)
+	var up := Vector3(-grade.x, 1.0, -grade.y).normalized()
+	var back := Vector3(0.0, grade.y, 1.0).normalized()
+	var tilt := Basis(up.cross(back), up, back)
+	var view := tilt.transposed() * Vector3(0.0, RaceProjection.GROUND_SCALE.y, RaceProjection.HEIGHT_SCALE).rotated(Vector3.UP, _yaw)
+	var sun := tilt.transposed() * LIGHT.rotated(Vector3.UP, _yaw)
 	for face in _faces:
 		if face.normal.dot(view) <= 0.005:
 			continue
 		var points := PackedVector2Array()
 		for vertex in face.vertices:
-			points.append(heading * Vector2(vertex.x, vertex.z) + RaceProjection.height_offset(vertex.y + _lift))
+			var tilted := tilt * vertex
+			var ground := heading * Vector2(tilted.x, tilted.z)
+			# The course mesh already supplies the ground rise at this corner.
+			var clearance := tilted.y + _lift - _ground_grade.dot(ground)
+			points.append(ground + RaceProjection.height_offset(clearance))
 		var light := 0.57 + 0.52 * maxf(0.0, face.normal.dot(sun))
 		draw_colored_polygon(points, face.colour * Color(light, light, light))
 		if not face.uvs.is_empty() and _decals != null:
