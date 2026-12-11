@@ -12,6 +12,7 @@ const PRIZE_COLUMN := Vector2(336, 49)
 const POINTS_COLUMN := Vector2(389, 21)
 const TABLE_WIDTH := 410.0
 const STATUS_X := 416.0   ## DNF marker, just past the table's right edge
+const TAKEDOWNS_COLUMN := Vector2(336, 74)   ## Quick Race only: the space a cup uses for prize and points
 
 var _notes: Array[Dictionary] = []
 var _track_name := ""
@@ -23,17 +24,21 @@ func _enter() -> void:
 	_track_name = name_on_track.to_upper()
 	var fastest := Game.fastest_lap(Game.last_order)
 	if fastest != null:
-		_notes.append({"text": "FASTEST LAP %.2f: %s  +%s" % [fastest.best_lap, _who(fastest), UI.money(int(Catalog.FASTEST_LAP_BONUS * _mult()))], "c": UI.GOLD})
+		var line := "FASTEST LAP %.2f: %s" % [fastest.best_lap, _who(fastest)]
+		_notes.append({"text": _bonus(line, Catalog.FASTEST_LAP_BONUS), "c": UI.GOLD})
 	var hitter := Game.most_hits(Game.last_order)
 	if hitter != null:
-		_notes.append({"text": "MOST WRECKS CAUSED (%d): %s  +%s" % [hitter.last_hits, _who(hitter), UI.money(int(Catalog.MOST_HITS_BONUS * _mult()))], "c": UI.GOLD})
+		var line := "MOST WRECKS CAUSED (%d): %s" % [hitter.last_hits, _who(hitter)]
+		_notes.append({"text": _bonus(line, Catalog.MOST_HITS_BONUS), "c": UI.GOLD})
 	for record in Game.new_records:
 		var was := "" if float(record.previous) <= 0.0 else "  (WAS %.2f)" % float(record.previous)
 		_notes.append({"text": "NEW LAP RECORD %.2f: %s%s" % [record.time, _who(record.driver), was], "c": UI.GOLD})
 
 
-func _mult() -> float:
-	return Catalog.SERIES[Game.series].prize
+func _bonus(line: String, amount: int) -> String:
+	if Game.quick:
+		return line
+	return "%s  +%s" % [line, UI.money(int(amount * Catalog.SERIES[Game.series].prize))]
 
 
 func _who(d: Driver) -> String:
@@ -65,8 +70,11 @@ func _draw_screen(size: Vector2) -> void:
 	_number(Vector2(x0, y), TIME_COLUMN, "TIME", UI.DIM)
 	_number(Vector2(x0, y), GAP_COLUMN, "GAP", UI.DIM)
 	_number(Vector2(x0, y), LAP_COLUMN, "ROUNDS" if knockout else "BEST LAP", UI.DIM)
-	_number(Vector2(x0, y), PRIZE_COLUMN, "PRIZE", UI.DIM)
-	_number(Vector2(x0, y), POINTS_COLUMN, "PTS", UI.DIM)
+	if Game.quick:
+		_number(Vector2(x0, y), TAKEDOWNS_COLUMN, "TAKEDOWNS", UI.DIM)
+	else:
+		_number(Vector2(x0, y), PRIZE_COLUMN, "PRIZE", UI.DIM)
+		_number(Vector2(x0, y), POINTS_COLUMN, "PTS", UI.DIM)
 	if has_dnf:
 		UI.text(self, Vector2(x0 + STATUS_X, y), "STATUS", UI.S, UI.DIM)
 	y += 6
@@ -94,8 +102,11 @@ func _draw_screen(size: Vector2) -> void:
 		_number(at, TIME_COLUMN, UI.race_time(d.finish_time) if finished else "-", ink)
 		_number(at, GAP_COLUMN, gap, ink)
 		_number(at, LAP_COLUMN, str(d.last_rounds) if knockout else lap, ink)
-		_number(at, PRIZE_COLUMN, UI.money(d.last_prize + d.last_bonus), ink)
-		_number(at, POINTS_COLUMN, str(points), ink)
+		if Game.quick:
+			_number(at, TAKEDOWNS_COLUMN, str(d.last_hits), ink)
+		else:
+			_number(at, PRIZE_COLUMN, UI.money(d.last_prize + d.last_bonus), ink)
+			_number(at, POINTS_COLUMN, str(points), ink)
 		if not d.last_finished:
 			UI.text(self, at + Vector2(STATUS_X, 0), "DNF", UI.S, UI.DIM)
 	y += 20
