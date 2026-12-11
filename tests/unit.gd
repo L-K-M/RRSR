@@ -823,6 +823,35 @@ func test_last_lap_time_is_recorded() -> void:
 	_drop(r)
 
 
+## A train that hits a car without wrecking it is still felt: it bumps like a hard wall hit.
+func test_train_hit_is_felt() -> void:
+	var r := _race("red_mesa")
+	var t := r.track
+	check(not t.trains.is_empty(), "red_mesa has no train")
+	var tr: Dictionary = t.trains[0]
+	var car: Car = r.cars[0]
+	var bumps: Array[float] = []
+	car.bumped.connect(func(_c: Car, strength: float): bumps.append(strength))
+	# The moment the train's head is level with the crossing.
+	t.time = -float(tr.phase) + float(tr.reach) / float(tr.speed)
+	car.place_at(tr.centre, t.heading_at(float(tr.at)), float(tr.at))
+	var before := car.damage
+	t._tick_trains()
+	check(t.train_hits == 1 and car.damage > before and car.damage < 100.0, "the train did not hit the car once")
+	check(bumps == [Track.TRAIN_HIT], "the hit did not bump: %s" % [bumps])
+	_drop(r)
+
+
+## The first red light sounds: the countdown clock starts on -3.0, so step() never sees it change.
+func test_first_countdown_light_beeps() -> void:
+	Sfx._last.erase("beep")
+	Game.start_quick("greenfield")
+	var r := Race.new()   # a rendered race: setup() only sounds the lights when it has a HUD
+	add_child(r)
+	check(Sfx._last.has("beep"), "the countdown started without its first beep")
+	_drop(r)
+
+
 ## The catch-up never moves a car backwards (a kept car can be behind a dropped one).
 func test_catch_up_never_backwards() -> void:
 	var r := _race("greenfield")

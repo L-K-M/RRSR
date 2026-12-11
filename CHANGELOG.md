@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A train hit now has its bump sound, pad rumble and camera jolt, like a hard wall hit. Before,
+  only a train that wrecked a car was heard.
+- The first red light of the countdown sounds its beep.
 - 100 new one-off cars, 208 in all: tanks, monster trucks, a cat bus,
   go-karts, a hot dog car, buses, fire engines and bulldozers, dragsters and
   rocket cars, cars shaped like animals, food and furniture, and original
