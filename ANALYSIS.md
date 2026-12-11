@@ -12,6 +12,18 @@ The 2026-12-11 review used main revision `3d77604` with Godot 4.7.2 on macOS. Se
 
 - In a 1280×800 Tabletop Toys run with eight autopilot seats, Godot reported 54–115 fps across the first 20 racing seconds. This quick read used default VSync and concurrent local work. It covers throughput at one-second intervals. Collect frame-time percentiles with a quiet machine before attributing the lows to a specific layer.
 
+### Frame intervals on the graded build
+
+A follow-up Mac run used a fresh process per circuit at 1280×800 on the M4 Max. The combined review patches were applied over `3d77604`. Default VSync and effects were on and eight autopilot seats shared the camera. Setup measures synchronous race construction. First draw includes setup. Frame intervals come from Godot's draw callbacks during race seconds 2–12.
+
+| Circuit | Setup | First draw | Frame p50 | Frame p95 | Frame p99 | Max |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Tabletop Toys | 142 ms | 210 ms | 10.19 ms | 11.93 ms | 12.47 ms | 20.39 ms |
+| Alpine Pass | 265 ms | 324 ms | 12.74 ms | 14.33 ms | 14.97 ms | 17.96 ms |
+| Pretzel Flyover | 293 ms | 365 ms | 12.23 ms | 16.22 ms | 17.19 ms | 30.04 ms |
+
+These single samples covered 797–1,081 frames with other machine work in progress. Pretzel's longer tail is a lead for the isolated profiling pass below. Platform presentation timing and the share of cost attributable to the hill compositor remain unmeasured. A separate nine-car results capture at 640×360 verified readable ninth-place status alongside points and prizes.
+
 ### Implementation proposed in this review
 
 - [Correct touch geometry after a resize](https://github.com/L-K-M/RRSR/pull/80). Update the overlay before the next tap and clear touches that began at the old size. Confirm on the Mate XT when folding and unfolding, with auto gas on and off.
