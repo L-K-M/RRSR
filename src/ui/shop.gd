@@ -277,7 +277,7 @@ func _draw_screen(size: Vector2) -> void:
 			UI.text(self, Vector2(r.position.x, baseline), price_s + "  ", UI.S, UI.GOLD if can else UI.DIM, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x)
 			y += row_h
 		if compact:
-			_scroll_marks(r, first > 0, last < rows.size(), r.position.y + 38.0, y)
+			scroll_marks(r, first > 0, last < rows.size(), r.position.y + 38.0, y)
 		var foot_y := r.end.y - (8.0 if compact else 22.0)
 		if not Devices.is_connected_device(d.device):
 			UI.text(self, Vector2(r.position.x, foot_y), "CONNECT A CONTROLLER", UI.S, UI.BAD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
@@ -293,15 +293,6 @@ func _draw_screen(size: Vector2) -> void:
 				info = "ANY GARAGE CAR"
 			UI.text(self, Vector2(r.position.x, foot_y), info, UI.S, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 	centre("A / SPACE / ENTER: BUY   B / Q / BACKSPACE: SELL ONE   START / TAB / P: READY", size.y - 10, UI.DIM)
-
-
-## The compact list scrolls: small arrows show that rows are hidden above or below it.
-func _scroll_marks(r: Rect2, above: bool, below: bool, top: float, bottom: float) -> void:
-	var x := r.position.x + r.size.x / 2.0
-	if above:
-		draw_colored_polygon(PackedVector2Array([Vector2(x - 4, top - 1), Vector2(x + 4, top - 1), Vector2(x, top - 5)]), UI.GOLD)
-	if below:
-		draw_colored_polygon(PackedVector2Array([Vector2(x - 4, bottom + 1), Vector2(x + 4, bottom + 1), Vector2(x, bottom + 5)]), UI.GOLD)
 
 
 func _draw_browse(p: Dictionary, r: Rect2) -> void:
