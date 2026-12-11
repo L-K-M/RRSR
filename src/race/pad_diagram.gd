@@ -42,13 +42,13 @@ static func draw(ci: CanvasItem, at: Vector2) -> void:
 	_face_button(ci, Vector2(227, 81), "A")
 
 	_callout(ci, "BRAKE", "LT / B", Vector2(4, 17), [Vector2(107, 20), Vector2(125, 20)])
-	_callout(ci, "DRIFT", "LB", Vector2(4, 51), [Vector2(107, 45), Vector2(117, 38)])
+	_callout(ci, "ITEM / BOOST", "LB / R3", Vector2(4, 51), [Vector2(107, 45), Vector2(117, 38)])
 	_callout(ci, "STEER", "STICK / D-PAD", Vector2(4, 91),
 		[Vector2(99, 84), Vector2(117, 84), Vector2(130, 69)])
 	ci.draw_polyline(PackedVector2Array([Vector2(117, 84), Vector2(129, 94), Vector2(149, 87)]), GUIDE)
 
 	_callout(ci, "GAS", "RT / A", Vector2(278, 17), [Vector2(240, 20), Vector2(269, 20)])
-	_callout(ci, "ITEM / BOOST", "RB / R3", Vector2(278, 51), [Vector2(248, 38), Vector2(269, 45)])
+	_callout(ci, "DRIFT", "RB", Vector2(278, 51), [Vector2(248, 38), Vector2(269, 45)])
 	UI.text(ci, Vector2(278, 85), "Y  MINE / OIL")
 	UI.text(ci, Vector2(278, 101), "X  FIRE")
 
