@@ -865,6 +865,28 @@ func test_last_lap_time_is_recorded() -> void:
 	_drop(r)
 
 
+## Moving the mouse over a menu row lights it without moving the selection, and a click still works.
+func test_menu_hover_lights_a_row_without_selecting_it() -> void:
+	var screen: Control = load("res://src/ui/options.gd").new()
+	add_child(screen)
+	screen._rows.assign([Rect2(100, 70, 260, 16), Rect2(100, 88, 260, 16)])
+	var motion := InputEventMouseMotion.new()
+	motion.position = Vector2(120, 92)
+	screen._gui_input(motion)
+	check(screen._hover == 1, "the row under the pointer is not the hovered one")
+	check(screen.sel == 0, "the pointer moved the selection")
+	motion.position = Vector2(400, 300)
+	screen._gui_input(motion)
+	check(screen._hover == -1, "a row stays lit with the pointer elsewhere")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = Vector2(120, 92)
+	screen._gui_input(click)
+	check(screen.take_tap() == 1, "a click on the row did not register")
+	screen.queue_free()
+
+
 ## A train that hits a car without wrecking it is still felt: it bumps like a hard wall hit.
 func test_train_hit_is_felt() -> void:
 	var r := _race("red_mesa")
@@ -912,7 +934,8 @@ func test_paused_race_stops_rendering_the_world() -> void:
 	check(view.source.render_target_update_mode == SubViewport.UPDATE_ONCE, "a resize while paused did not redraw the world once")
 	get_tree().paused = false
 	view._sync_camera()
-	check(view.source.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "the world is not redrawn after resuming")	_drop(r)
+	check(view.source.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "the world is not redrawn after resuming")
+	_drop(r)
 
 
 ## The catch-up never moves a car backwards (a kept car can be behind a dropped one).

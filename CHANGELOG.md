@@ -2,11 +2,14 @@
 
 ## Unreleased
 
+- Menu rows light up under the mouse pointer and show the pointing-hand cursor, so the menus
+  respond before a click. The pointer never moves the keyboard or gamepad selection.
 - A train hit now has its bump sound, pad rumble and camera jolt, like a hard wall hit. Before,
   only a train that wrecked a car was heard.
 - The first red light of the countdown sounds its beep.
 - Pausing a race stops re-rendering the world behind the pause menu. The course is still drawn
-  every frame while the game runs.- 100 new one-off cars, 208 in all: tanks, monster trucks, a cat bus,
+  every frame while the game runs.
+- 100 new one-off cars, 208 in all: tanks, monster trucks, a cat bus,
   go-karts, a hot dog car, buses, fire engines and bulldozers, dragsters and
   rocket cars, cars shaped like animals, food and furniture, and original
   cars in the spirit of famous film and TV cars. Each has a race body of its

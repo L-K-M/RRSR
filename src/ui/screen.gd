@@ -22,6 +22,8 @@ func _enter() -> void:
 func _process(dt: float) -> void:
 	t += dt
 	_input_screen()
+	# A pointer over a row says it can be clicked.
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if _hover >= 0 else Control.CURSOR_ARROW
 	queue_redraw()
 
 
@@ -90,7 +92,8 @@ func menu(items: Array, selected: int, top: float, width := 220.0) -> Array[Rect
 		var r := Rect2((size.x - width) / 2.0, top + i * 18.0, width, 16.0)
 		rows.append(r)
 		var on := i == selected
-		draw_rect(r, Color(1, 0.85, 0.3, 0.22) if on else Color(0, 0, 0, 0.35))
+		# The pointer's row is lit a little, the selected row (keyboard, pad or touch) stays gold.
+		draw_rect(r, Color(1, 0.85, 0.3, 0.22) if on else (Color(1, 1, 1, 0.14) if i == _hover else Color(0, 0, 0, 0.35)))
 		UI.text(self, r.position + Vector2(0, 12), str(items[i]), UI.S, UI.GOLD if on else UI.INK, HORIZONTAL_ALIGNMENT_CENTER, width)
 	return rows
 
@@ -118,16 +121,26 @@ func nav(count: int, sel: int, device := "") -> Array:
 
 var _rows: Array[Rect2] = []
 var _tapped := -1
+var _hover := -1    ## the row under the pointer, or -1; it never moves the selection
 
 
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+	if event is InputEventMouseMotion:
+		_hover = _row_at(event.position)
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		for i in _rows.size():
 			if _rows[i].has_point(event.position):
 				_tapped = i
 				accept_event()
 				return
 		_on_tap(event.position)
+
+
+func _row_at(pos: Vector2) -> int:
+	for i in _rows.size():
+		if _rows[i].has_point(pos):
+			return i
+	return -1
 
 
 func _on_tap(_pos: Vector2) -> void:
