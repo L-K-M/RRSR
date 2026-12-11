@@ -1,6 +1,7 @@
 extends Screen
 ## The shop: every player shops at the same time in their own panel with their own controller.
-## A buys the highlighted line; B sells one of an item back at half price; READY when done.
+## A buys the highlighted line; on an ammunition line RIGHT buys one more and LEFT sells one back at half price;
+## READY when done. B only steps back out of READY: it used to sell, and ESC, Q, BACKSPACE and K are B too.
 ## CHANGE CAR opens a browser over the garage: any unlocked car, with the old one traded in.
 
 var _next_track_name := ""
@@ -71,10 +72,12 @@ func _input_screen() -> void:
 			p.sel = (p.sel + 1) % rows.size()
 			Sfx.play("move", -6.0)
 		p.sel = mini(p.sel, rows.size() - 1)
+		var ammo := _is_ammo(rows[p.sel])
 		if Devices.just_pressed(d.device, "accept") and t > 0.4:
 			_buy(p, rows[p.sel])
-		elif Devices.just_pressed(d.device, "back") and d.device != "touch":
-			# Not for touch: its "back" is the Android Back gesture, which must not sell anything.
+		elif ammo and Devices.just_pressed(d.device, "right") and t > 0.4:
+			_buy(p, rows[p.sel])
+		elif ammo and Devices.just_pressed(d.device, "left"):
 			_sell(p, rows[p.sel])
 		elif Devices.just_pressed(d.device, "start"):
 			p.ready = true
@@ -191,13 +194,18 @@ func _buy(p: Dictionary, row: Dictionary) -> void:
 
 func _sell(p: Dictionary, row: Dictionary) -> void:
 	var d: Driver = p.driver
-	var id: String = row.id
-	if id.begins_with("item:"):
-		var k := id.substr(5)
-		if d.ammo[k] > 0:
-			d.ammo[k] -= 1
-			d.money += int(Catalog.ITEMS[k].price / 2)
-			_say(p, "SOLD")
+	var k: String = row.id.substr(5)
+	if d.ammo[k] <= 0:
+		_say(p, "NONE TO SELL")
+		return
+	d.ammo[k] -= 1
+	d.money += int(Catalog.ITEMS[k].price / 2)
+	_say(p, "SOLD")
+
+
+## Ammunition lines count up and down with RIGHT and LEFT; the selected one shows it as "ROCKETS <4>".
+static func _is_ammo(row: Dictionary) -> bool:
+	return String(row.id).begins_with("item:")
 
 
 func _say(p: Dictionary, s: String) -> void:
@@ -273,7 +281,11 @@ func _draw_screen(size: Vector2) -> void:
 			if icon != null:
 				draw_texture_rect(icon, Rect2(r.position.x + 7, y + (0 if compact else 2), 10, 10), false)
 			var baseline := y + (9.0 if compact else 11.0)
-			UI.text(self, Vector2(r.position.x + 21, baseline), row.label, UI.S, UI.INK if can or row.id == "ready" else UI.DIM)
+			var label: String = row.label
+			if on and _is_ammo(row):
+				var k: String = row.id.substr(5)
+				label = "%s <%d>" % [Catalog.ITEMS[k].name, d.ammo[k]]
+			UI.text(self, Vector2(r.position.x + 21, baseline), label, UI.S, UI.INK if can or row.id == "ready" else UI.DIM)
 			UI.text(self, Vector2(r.position.x, baseline), price_s + "  ", UI.S, UI.GOLD if can else UI.DIM, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x)
 			y += row_h
 		if compact:
@@ -292,7 +304,7 @@ func _draw_screen(size: Vector2) -> void:
 			elif compact and rows[p.sel].id == "car":
 				info = "ANY GARAGE CAR"
 			UI.text(self, Vector2(r.position.x, foot_y), info, UI.S, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-	centre("A / SPACE / ENTER: BUY   B / Q / BACKSPACE: SELL ONE   START / TAB / P: READY", size.y - 10, UI.DIM)
+	centre("A / SPACE / ENTER: BUY   LEFT / RIGHT: SELL / BUY AMMO   START / TAB / P: READY", size.y - 10, UI.DIM)
 
 
 ## The compact list scrolls: small arrows show that rows are hidden above or below it.
