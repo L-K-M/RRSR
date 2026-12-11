@@ -180,9 +180,9 @@ In `Race._check_end()`, `end_timer = FINISH_WAIT if finish_order.size() < cars.s
 
 `Weapon.step()` counts a hit when `position.distance_to(car.global_position) < radius + car.size.x * 0.6`. That is a circle sized by the car's width, about 13 to 15 px. A GT body is 14 × 34, so a rocket that strikes its nose or tail corners passes through. Coupes and saloons (14 × 30) lose part of their ends the same way. The limousine (12 × 40) and streamliner (11 × 40) are worst: the circle is about 12 px against a half-length of 20 px. In a helper's probe, a rocket crossing a limousine's bonnet 14 px from its centre did no damage. Test the rocket against the car's oriented rectangle grown by the rocket radius. Mines and blasts stay round. Probe straight, glancing and corner hits on a hatchback and a GT before and after.
 
-### Rescale the pad triggers like the stick
+### Rescale the pad triggers like the stick (no longer needed after #128)
 
-`Devices.read()` gives the left stick a 0.18 deadzone and rescales the rest to 0..1. The triggers pass their raw value once it exceeds 0.08. A worn trigger resting at 0.1 gives a permanent creep of throttle or brake, and the first usable value jumps from 0 to 0.08. Apply the same deadzone and rescale to `JOY_AXIS_TRIGGER_RIGHT` and `JOY_AXIS_TRIGGER_LEFT`, and test a resting value, the threshold and full travel.
+`Devices.read()` used to pass the raw trigger value once it exceeded 0.08, so a worn trigger resting at 0.1 crept throttle or brake. #128 moved pads to the classic kart layout (A gas, B brake), and the triggers no longer drive the car, so there is nothing left to rescale.
 
 ### Signal every place a railway crosses the road
 
