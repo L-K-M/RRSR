@@ -267,6 +267,7 @@ func _end() -> void:
 	state = "done"
 	var order: Array[Driver] = []
 	for c in ranking():
+		c.driver.last_finished = c.finished
 		c.driver.best_lap = c.best_lap
 		c.driver.last_hits = c.wrecks_caused
 		c.driver.last_wrecks = c.wrecks

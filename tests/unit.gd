@@ -84,6 +84,24 @@ func _check_errors() -> void:
 	_expected.clear()
 
 
+func test_results_remember_who_finished() -> void:
+	var r := _race("greenfield")
+	var winner := r.cars[0]
+	var stopped := r.cars[1]
+	winner.finished = true
+	r.finish_order.append(winner)
+	stopped.best_lap = 31.25
+	r._end()
+	check(winner.driver.get("last_finished") == true, "finisher was marked as unfinished")
+	check(stopped.driver.get("last_finished") == false, "a timed lap was mistaken for a finish")
+
+	stopped.finished = true
+	r.finish_order.append(stopped)
+	r._end()
+	check(stopped.driver.get("last_finished") == true, "DNF was carried into the next result")
+	r.free()
+
+
 const TEST_GARAGE := "user://test_garage.cfg"
 
 

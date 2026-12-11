@@ -65,6 +65,8 @@ func _draw_screen(size: Vector2) -> void:
 		var at := Vector2(x0, y)
 		var points: int = Catalog.POINTS[mini(d.last_pos - 1, Catalog.POINTS.size() - 1)]
 		UI.text(self, at, UI.ordinal(d.last_pos), UI.S, ink)
+		if not d.last_finished:
+			UI.text(self, at + Vector2(42, 0), "DNF", UI.S, UI.DIM)
 		UI.text(self, at + Vector2(64, 0), nm, UI.S, ink)
 		_number(at, LAP_COLUMN, lap, ink)
 		_number(at, PRIZE_COLUMN, UI.money(d.last_prize + d.last_bonus), ink)
@@ -73,6 +75,8 @@ func _draw_screen(size: Vector2) -> void:
 	for n in _notes:
 		centre(n.text, y, n.c)
 		y += 13
+	if Game.last_order.any(func(d): return not d.last_finished):
+		centre("DNF: DID NOT FINISH", y, UI.DIM)
 	if t > 0.8:
 		centre("PRESS A / ENTER TO CONTINUE", size.y - 14, UI.GOLD if int(t * 2) % 2 == 0 else UI.DIM)
 
