@@ -148,6 +148,7 @@ func setup(track_id: String, order: Array[Driver], lap_count: int) -> void:
 	camera.frame_targets(0.0, true)
 	if attract:
 		return
+	Sfx.play("beep")   # the first red light; step() sounds the others as they come on
 	hud = preload("res://src/race/hud.gd").new()
 	hud.race = self
 	add_child(hud)
