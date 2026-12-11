@@ -522,6 +522,706 @@
   "colours": 16,
   "out": "assets/sprites/car_cabover.png"
  },
+ "car_tank": {
+  "src": "art/raw/cars3/car_tank.png",
+  "kind": "sprite",
+  "height": 34,
+  "colours": 16,
+  "out": "assets/sprites/car_tank.png"
+ },
+ "car_toytank": {
+  "src": "art/raw/cars3/car_toytank.png",
+  "kind": "sprite",
+  "height": 24,
+  "colours": 16,
+  "out": "assets/sprites/car_toytank.png"
+ },
+ "car_hovertank": {
+  "src": "art/raw/cars3/car_hovertank.png",
+  "kind": "sprite",
+  "height": 32,
+  "colours": 16,
+  "out": "assets/sprites/car_hovertank.png"
+ },
+ "car_armoured": {
+  "src": "art/raw/cars3/car_armoured.png",
+  "kind": "sprite",
+  "height": 32,
+  "colours": 16,
+  "out": "assets/sprites/car_armoured.png"
+ },
+ "car_ironclad": {
+  "src": "art/raw/cars3/car_ironclad.png",
+  "kind": "sprite",
+  "height": 36,
+  "colours": 16,
+  "out": "assets/sprites/car_ironclad.png"
+ },
+ "car_monsterbull": {
+  "src": "art/raw/cars3/car_monsterbull.png",
+  "kind": "sprite",
+  "height": 28,
+  "colours": 16,
+  "out": "assets/sprites/car_monsterbull.png"
+ },
+ "car_monsterdog": {
+  "src": "art/raw/cars3/car_monsterdog.png",
+  "kind": "sprite",
+  "height": 28,
+  "colours": 16,
+  "out": "assets/sprites/car_monsterdog.png"
+ },
+ "car_monsterdino": {
+  "src": "art/raw/cars3/car_monsterdino.png",
+  "kind": "sprite",
+  "height": 36,
+  "colours": 16,
+  "out": "assets/sprites/car_monsterdino.png"
+ },
+ "car_ghoultruck": {
+  "src": "art/raw/cars3/car_ghoultruck.png",
+  "kind": "sprite",
+  "height": 30,
+  "colours": 16,
+  "out": "assets/sprites/car_ghoultruck.png"
+ },
+ "car_spiketruck": {
+  "src": "art/raw/cars3/car_spiketruck.png",
+  "kind": "sprite",
+  "height": 28,
+  "colours": 16,
+  "out": "assets/sprites/car_spiketruck.png"
+ },
+ "car_monsterbus": {
+  "src": "art/raw/cars4/car_monsterbus.png",
+  "kind": "sprite",
+  "height": 40,
+  "colours": 16,
+  "out": "assets/sprites/car_monsterbus.png"
+ },
+ "car_monsterlimo": {
+  "src": "art/raw/cars4/car_monsterlimo.png",
+  "kind": "sprite",
+  "height": 40,
+  "colours": 16,
+  "out": "assets/sprites/car_monsterlimo.png"
+ },
+ "car_crimefighter": {
+  "src": "art/raw/cars4/car_crimefighter.png",
+  "kind": "sprite",
+  "height": 38,
+  "colours": 16,
+  "out": "assets/sprites/car_crimefighter.png"
+ },
+ "car_jetcruiser": {
+  "src": "art/raw/cars4/car_jetcruiser.png",
+  "kind": "sprite",
+  "height": 40,
+  "colours": 16,
+  "out": "assets/sprites/car_jetcruiser.png"
+ },
+ "car_bridgejumper": {
+  "src": "art/raw/cars4/car_bridgejumper.png",
+  "kind": "sprite",
+  "height": 32,
+  "colours": 16,
+  "out": "assets/sprites/car_bridgejumper.png"
+ },
+ "car_talkingcar": {
+  "src": "art/raw/cars4/car_talkingcar.png",
+  "kind": "sprite",
+  "height": 34,
+  "colours": 16,
+  "out": "assets/sprites/car_talkingcar.png"
+ },
+ "car_timemachine": {
+  "src": "art/raw/cars4/car_timemachine.png",
+  "kind": "sprite",
+  "height": 30,
+  "colours": 16,
+  "out": "assets/sprites/car_timemachine.png"
+ },
+ "car_ghostwagon": {
+  "src": "art/raw/cars4/car_ghostwagon.png",
+  "kind": "sprite",
+  "height": 38,
+  "colours": 16,
+  "out": "assets/sprites/car_ghostwagon.png"
+ },
+ "car_spycar": {
+  "src": "art/raw/cars4/car_spycar.png",
+  "kind": "sprite",
+  "height": 32,
+  "colours": 16,
+  "out": "assets/sprites/car_spycar.png"
+ },
+ "car_stoneage": {
+  "src": "art/raw/cars4/car_stoneage.png",
+  "kind": "sprite",
+  "height": 30,
+  "colours": 16,
+  "out": "assets/sprites/car_stoneage.png"
+ },
+ "car_flyingtourer": {
+  "src": "art/raw/cars5/car_flyingtourer.png",
+  "kind": "sprite",
+  "height": 34,
+  "colours": 16,
+  "out": "assets/sprites/car_flyingtourer.png"
+ },
+ "car_sixwheellimo": {
+  "src": "art/raw/cars5/car_sixwheellimo.png",
+  "kind": "sprite",
+  "height": 40,
+  "colours": 16,
+  "out": "assets/sprites/car_sixwheellimo.png"
+ },
+ "car_jumpracer": {
+  "src": "art/raw/cars5/car_jumpracer.png",
+  "kind": "sprite",
+  "height": 32,
+  "colours": 16,
+  "out": "assets/sprites/car_jumpracer.png"
+ },
+ "car_paradecar": {
+  "src": "art/raw/cars5/car_paradecar.png",
+  "kind": "sprite",
+  "height": 30,
+  "colours": 16,
+  "out": "assets/sprites/car_paradecar.png"
+ },
+ "car_armchairmini": {
+  "src": "art/raw/cars5/car_armchairmini.png",
+  "kind": "sprite",
+  "height": 22,
+  "colours": 16,
+  "out": "assets/sprites/car_armchairmini.png"
+ },
+ "car_moonrover": {
+  "src": "art/raw/cars5/car_moonrover.png",
+  "kind": "sprite",
+  "height": 28,
+  "colours": 16,
+  "out": "assets/sprites/car_moonrover.png"
+ },
+ "car_wasteland": {
+  "src": "art/raw/cars5/car_wasteland.png",
+  "kind": "sprite",
+  "height": 32,
+  "colours": 16,
+  "out": "assets/sprites/car_wasteland.png"
+ },
+ "car_dreamcar": {
+  "src": "art/raw/cars5/car_dreamcar.png",
+  "kind": "sprite",
+  "height": 36,
+  "colours": 16,
+  "out": "assets/sprites/car_dreamcar.png"
+ },
+ "car_steelwedge": {
+  "src": "art/raw/cars5/car_steelwedge.png",
+  "kind": "sprite",
+  "height": 32,
+  "colours": 16,
+  "out": "assets/sprites/car_steelwedge.png"
+ },
+ "car_pizzatruck": {
+  "src": "art/raw/cars5/car_pizzatruck.png",
+  "kind": "sprite",
+  "height": 28,
+  "colours": 16,
+  "out": "assets/sprites/car_pizzatruck.png"
+ },
+ "car_pumpkin": {
+  "src": "art/raw/cars6/car_pumpkin.png",
+  "kind": "sprite",
+  "height": 30,
+  "colours": 16,
+  "out": "assets/sprites/car_pumpkin.png"
+ },
+ "car_sleigh": {
+  "src": "art/raw/cars6/car_sleigh.png",
+  "kind": "sprite",
+  "height": 30,
+  "colours": 16,
+  "out": "assets/sprites/car_sleigh.png"
+ },
+ "car_chariot": {
+  "src": "art/raw/cars6/car_chariot.png",
+  "kind": "sprite",
+  "height": 36,
+  "colours": 16,
+  "out": "assets/sprites/car_chariot.png"
+ },
+ "car_hamsterball": {
+  "src": "art/raw/cars6/car_hamsterball.png",
+  "kind": "sprite",
+  "height": 20,
+  "colours": 16,
+  "out": "assets/sprites/car_hamsterball.png"
+ },
+ "car_ufo": {
+  "src": "art/raw/cars6/car_ufo.png",
+  "kind": "sprite",
+  "height": 22,
+  "colours": 16,
+  "out": "assets/sprites/car_ufo.png"
+ },
+ "car_hovercraft": {
+  "src": "art/raw/cars6/car_hovercraft.png",
+  "kind": "sprite",
+  "height": 32,
+  "colours": 16,
+  "out": "assets/sprites/car_hovercraft.png"
+ },
+ "car_tinlizzie": {
+  "src": "art/raw/cars6/car_tinlizzie.png",
+  "kind": "sprite",
+  "height": 28,
+  "colours": 16,
+  "out": "assets/sprites/car_tinlizzie.png"
+ },
+ "car_tinsnail": {
+  "src": "art/raw/cars6/car_tinsnail.png",
+  "kind": "sprite",
+  "height": 28,
+  "colours": 16,
+  "out": "assets/sprites/car_tinsnail.png"
+ },
+ "car_threewheeler": {
+  "src": "art/raw/cars6/car_threewheeler.png",
+  "kind": "sprite",
+  "height": 26,
+  "colours": 16,
+  "out": "assets/sprites/car_threewheeler.png"
+ },
+ "car_tuktuk": {
+  "src": "art/raw/cars6/car_tuktuk.png",
+  "kind": "sprite",
+  "height": 26,
+  "colours": 16,
+  "out": "assets/sprites/car_tuktuk.png"
+ },
+ "car_blackcab": {
+  "src": "art/raw/cars7/car_blackcab.png",
+  "kind": "sprite",
+  "height": 30,
+  "colours": 16,
+  "out": "assets/sprites/car_blackcab.png"
+ },
+ "car_camper": {
+  "src": "art/raw/cars7/car_camper.png",
+  "kind": "sprite",
+  "height": 30,
+  "colours": 16,
+  "out": "assets/sprites/car_camper.png"
+ },
+ "car_doubledecker": {
+  "src": "art/raw/cars7/car_doubledecker.png",
+  "kind": "sprite",
+  "height": 40,
+  "colours": 16,
+  "out": "assets/sprites/car_doubledecker.png"
+ },
+ "car_catbus": {
+  "src": "art/raw/cars7/car_catbus.png",
+  "kind": "sprite",
+  "height": 40,
+  "colours": 16,
+  "out": "assets/sprites/car_catbus.png"
+ },
+ "car_kittycab": {
+  "src": "art/raw/cars7/car_kittycab.png",
+  "kind": "sprite",
+  "height": 24,
+  "colours": 16,
+  "out": "assets/sprites/car_kittycab.png"
+ },
+ "car_hotdog": {
+  "src": "art/raw/cars7/car_hotdog.png",
+  "kind": "sprite",
+  "height": 36,
+  "colours": 16,
+  "out": "assets/sprites/car_hotdog.png"
+ },
+ "car_cupcake": {
+  "src": "art/raw/cars7/car_cupcake.png",
+  "kind": "sprite",
+  "height": 22,
+  "colours": 16,
+  "out": "assets/sprites/car_cupcake.png"
+ },
+ "car_duck": {
+  "src": "art/raw/cars7/car_duck.png",
+  "kind": "sprite",
+  "height": 26,
+  "colours": 16,
+  "out": "assets/sprites/car_duck.png"
+ },
+ "car_sharkcar": {
+  "src": "art/raw/cars7/car_sharkcar.png",
+  "kind": "sprite",
+  "height": 34,
+  "colours": 16,
+  "out": "assets/sprites/car_sharkcar.png"
+ },
+ "car_ladybird": {
+  "src": "art/raw/cars7/car_ladybird.png",
+  "kind": "sprite",
+  "height": 24,
+  "colours": 16,
+  "out": "assets/sprites/car_ladybird.png"
+ },
+ "car_snail": {
+  "src": "art/raw/cars8/car_snail.png",
+  "kind": "sprite",
+  "height": 30,
+  "colours": 16,
+  "out": "assets/sprites/car_snail.png"
+ },
+ "car_teapot": {
+  "src": "art/raw/cars8/car_teapot.png",
+  "kind": "sprite",
+  "height": 28,
+  "colours": 16,
+  "out": "assets/sprites/car_teapot.png"
+ },
+ "car_sneaker": {
+  "src": "art/raw/cars8/car_sneaker.png",
+  "kind": "sprite",
+  "height": 32,
+  "colours": 16,
+  "out": "assets/sprites/car_sneaker.png"
+ },
+ "car_banana": {
+  "src": "art/raw/cars8/car_banana.png",
+  "kind": "sprite",
+  "height": 36,
+  "colours": 16,
+  "out": "assets/sprites/car_banana.png"
+ },
+ "car_coffin": {
+  "src": "art/raw/cars8/car_coffin.png",
+  "kind": "sprite",
+  "height": 36,
+  "colours": 16,
+  "out": "assets/sprites/car_coffin.png"
+ },
+ "car_tortoise": {
+  "src": "art/raw/cars8/car_tortoise.png",
+  "kind": "sprite",
+  "height": 28,
+  "colours": 16,
+  "out": "assets/sprites/car_tortoise.png"
+ },
+ "car_bathtub": {
+  "src": "art/raw/cars8/car_bathtub.png",
+  "kind": "sprite",
+  "height": 30,
+  "colours": 16,
+  "out": "assets/sprites/car_bathtub.png"
+ },
+ "car_sofa": {
+  "src": "art/raw/cars8/car_sofa.png",
+  "kind": "sprite",
+  "height": 24,
+  "colours": 16,
+  "out": "assets/sprites/car_sofa.png"
+ },
+ "car_bed": {
+  "src": "art/raw/cars8/car_bed.png",
+  "kind": "sprite",
+  "height": 32,
+  "colours": 16,
+  "out": "assets/sprites/car_bed.png"
+ },
+ "car_trolley": {
+  "src": "art/raw/cars8/car_trolley.png",
+  "kind": "sprite",
+  "height": 22,
+  "colours": 16,
+  "out": "assets/sprites/car_trolley.png"
+ },
+ "car_mower": {
+  "src": "art/raw/cars9/car_mower.png",
+  "kind": "sprite",
+  "height": 24,
+  "colours": 16,
+  "out": "assets/sprites/car_mower.png"
+ },
+ "car_soapbox": {
+  "src": "art/raw/cars9/car_soapbox.png",
+  "kind": "sprite",
+  "height": 28,
+  "colours": 16,
+  "out": "assets/sprites/car_soapbox.png"
+ },
+ "car_bumpercar": {
+  "src": "art/raw/cars9/car_bumpercar.png",
+  "kind": "sprite",
+  "height": 22,
+  "colours": 16,
+  "out": "assets/sprites/car_bumpercar.png"
+ },
+ "car_fireengine": {
+  "src": "art/raw/cars9/car_fireengine.png",
+  "kind": "sprite",
+  "height": 40,
+  "colours": 16,
+  "out": "assets/sprites/car_fireengine.png"
+ },
+ "car_icecream": {
+  "src": "art/raw/cars9/car_icecream.png",
+  "kind": "sprite",
+  "height": 30,
+  "colours": 16,
+  "out": "assets/sprites/car_icecream.png"
+ },
+ "car_schoolbus": {
+  "src": "art/raw/cars9/car_schoolbus.png",
+  "kind": "sprite",
+  "height": 40,
+  "colours": 16,
+  "out": "assets/sprites/car_schoolbus.png"
+ },
+ "car_binlorry": {
+  "src": "art/raw/cars9/car_binlorry.png",
+  "kind": "sprite",
+  "height": 36,
+  "colours": 16,
+  "out": "assets/sprites/car_binlorry.png"
+ },
+ "car_mixer": {
+  "src": "art/raw/cars9/car_mixer.png",
+  "kind": "sprite",
+  "height": 36,
+  "colours": 16,
+  "out": "assets/sprites/car_mixer.png"
+ },
+ "car_towtruck": {
+  "src": "art/raw/cars9/car_towtruck.png",
+  "kind": "sprite",
+  "height": 34,
+  "colours": 16,
+  "out": "assets/sprites/car_towtruck.png"
+ },
+ "car_sweeper": {
+  "src": "art/raw/cars9/car_sweeper.png",
+  "kind": "sprite",
+  "height": 28,
+  "colours": 16,
+  "out": "assets/sprites/car_sweeper.png"
+ },
+ "car_milkfloat": {
+  "src": "art/raw/cars10/car_milkfloat.png",
+  "kind": "sprite",
+  "height": 30,
+  "colours": 16,
+  "out": "assets/sprites/car_milkfloat.png"
+ },
+ "car_forklift": {
+  "src": "art/raw/cars10/car_forklift.png",
+  "kind": "sprite",
+  "height": 26,
+  "colours": 16,
+  "out": "assets/sprites/car_forklift.png"
+ },
+ "car_bulldozer": {
+  "src": "art/raw/cars10/car_bulldozer.png",
+  "kind": "sprite",
+  "height": 30,
+  "colours": 16,
+  "out": "assets/sprites/car_bulldozer.png"
+ },
+ "car_steamroller": {
+  "src": "art/raw/cars10/car_steamroller.png",
+  "kind": "sprite",
+  "height": 32,
+  "colours": 16,
+  "out": "assets/sprites/car_steamroller.png"
+ },
+ "car_tractor": {
+  "src": "art/raw/cars10/car_tractor.png",
+  "kind": "sprite",
+  "height": 28,
+  "colours": 16,
+  "out": "assets/sprites/car_tractor.png"
+ },
+ "car_combine": {
+  "src": "art/raw/cars10/car_combine.png",
+  "kind": "sprite",
+  "height": 36,
+  "colours": 16,
+  "out": "assets/sprites/car_combine.png"
+ },
+ "car_snowplough": {
+  "src": "art/raw/cars10/car_snowplough.png",
+  "kind": "sprite",
+  "height": 32,
+  "colours": 16,
+  "out": "assets/sprites/car_snowplough.png"
+ },
+ "car_golfcart": {
+  "src": "art/raw/cars10/car_golfcart.png",
+  "kind": "sprite",
+  "height": 24,
+  "colours": 16,
+  "out": "assets/sprites/car_golfcart.png"
+ },
+ "car_bagtug": {
+  "src": "art/raw/cars10/car_bagtug.png",
+  "kind": "sprite",
+  "height": 36,
+  "colours": 16,
+  "out": "assets/sprites/car_bagtug.png"
+ },
+ "car_dumptruck": {
+  "src": "art/raw/cars10/car_dumptruck.png",
+  "kind": "sprite",
+  "height": 34,
+  "colours": 16,
+  "out": "assets/sprites/car_dumptruck.png"
+ },
+ "car_gokart": {
+  "src": "art/raw/cars11/car_gokart.png",
+  "kind": "sprite",
+  "height": 22,
+  "colours": 16,
+  "out": "assets/sprites/car_gokart.png"
+ },
+ "car_shifterkart": {
+  "src": "art/raw/cars11/car_shifterkart.png",
+  "kind": "sprite",
+  "height": 26,
+  "colours": 16,
+  "out": "assets/sprites/car_shifterkart.png"
+ },
+ "car_dragster": {
+  "src": "art/raw/cars11/car_dragster.png",
+  "kind": "sprite",
+  "height": 40,
+  "colours": 16,
+  "out": "assets/sprites/car_dragster.png"
+ },
+ "car_funnycar": {
+  "src": "art/raw/cars11/car_funnycar.png",
+  "kind": "sprite",
+  "height": 34,
+  "colours": 16,
+  "out": "assets/sprites/car_funnycar.png"
+ },
+ "car_sprintcar": {
+  "src": "art/raw/cars11/car_sprintcar.png",
+  "kind": "sprite",
+  "height": 26,
+  "colours": 16,
+  "out": "assets/sprites/car_sprintcar.png"
+ },
+ "car_sixwheeler": {
+  "src": "art/raw/cars11/car_sixwheeler.png",
+  "kind": "sprite",
+  "height": 32,
+  "colours": 16,
+  "out": "assets/sprites/car_sixwheeler.png"
+ },
+ "car_fancar": {
+  "src": "art/raw/cars11/car_fancar.png",
+  "kind": "sprite",
+  "height": 30,
+  "colours": 16,
+  "out": "assets/sprites/car_fancar.png"
+ },
+ "car_trophytruck": {
+  "src": "art/raw/cars11/car_trophytruck.png",
+  "kind": "sprite",
+  "height": 32,
+  "colours": 16,
+  "out": "assets/sprites/car_trophytruck.png"
+ },
+ "car_jetcar": {
+  "src": "art/raw/cars11/car_jetcar.png",
+  "kind": "sprite",
+  "height": 40,
+  "colours": 16,
+  "out": "assets/sprites/car_jetcar.png"
+ },
+ "car_solarcar": {
+  "src": "art/raw/cars11/car_solarcar.png",
+  "kind": "sprite",
+  "height": 32,
+  "colours": 16,
+  "out": "assets/sprites/car_solarcar.png"
+ },
+ "car_snowmobile": {
+  "src": "art/raw/cars12/car_snowmobile.png",
+  "kind": "sprite",
+  "height": 28,
+  "colours": 16,
+  "out": "assets/sprites/car_snowmobile.png"
+ },
+ "car_quad": {
+  "src": "art/raw/cars12/car_quad.png",
+  "kind": "sprite",
+  "height": 22,
+  "colours": 16,
+  "out": "assets/sprites/car_quad.png"
+ },
+ "car_sidecar": {
+  "src": "art/raw/cars12/car_sidecar.png",
+  "kind": "sprite",
+  "height": 28,
+  "colours": 16,
+  "out": "assets/sprites/car_sidecar.png"
+ },
+ "car_rocketcar": {
+  "src": "art/raw/cars12/car_rocketcar.png",
+  "kind": "sprite",
+  "height": 36,
+  "colours": 16,
+  "out": "assets/sprites/car_rocketcar.png"
+ },
+ "car_marsrover": {
+  "src": "art/raw/cars12/car_marsrover.png",
+  "kind": "sprite",
+  "height": 28,
+  "colours": 16,
+  "out": "assets/sprites/car_marsrover.png"
+ },
+ "car_flyingcarpet": {
+  "src": "art/raw/cars12/car_flyingcarpet.png",
+  "kind": "sprite",
+  "height": 30,
+  "colours": 16,
+  "out": "assets/sprites/car_flyingcarpet.png"
+ },
+ "car_longship": {
+  "src": "art/raw/cars12/car_longship.png",
+  "kind": "sprite",
+  "height": 40,
+  "colours": 16,
+  "out": "assets/sprites/car_longship.png"
+ },
+ "car_amphibian": {
+  "src": "art/raw/cars12/car_amphibian.png",
+  "kind": "sprite",
+  "height": 36,
+  "colours": 16,
+  "out": "assets/sprites/car_amphibian.png"
+ },
+ "car_clowncar": {
+  "src": "art/raw/cars12/car_clowncar.png",
+  "kind": "sprite",
+  "height": 20,
+  "colours": 16,
+  "out": "assets/sprites/car_clowncar.png"
+ },
+ "car_hottub": {
+  "src": "art/raw/cars12/car_hottub.png",
+  "kind": "sprite",
+  "height": 32,
+  "colours": 16,
+  "out": "assets/sprites/car_hottub.png"
+ },
  "palm": {
   "src": "art/raw/props1/palm.png",
   "kind": "sprite",

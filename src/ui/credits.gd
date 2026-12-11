@@ -36,4 +36,4 @@ func _draw_screen(size: Vector2) -> void:
 		UI.text(self, Vector2(140, y), l[1], UI.S, l[2])
 		y += 14
 	centre("GODOT ENGINE LICENCE AND THIRD-PARTY NOTICES: GODOTENGINE.ORG/LICENSE", size.y - 40, UI.DIM)
-	centre("PRESS A TO GO BACK", size.y - 16, UI.DIM)
+	_rows = menu(["BACK"], 0, size.y - 25.0)
