@@ -1,6 +1,8 @@
 extends Node
 ## Headless regression tests for game rules (season, money, press room, input), one function per bug.
 ## godot --headless res://tests/unit.tscn   → prints "UNIT DONE failures=0", exit code 1 on any failure.
+## godot --headless res://tests/unit.tscn -- --shard=K/N runs every Nth test from the Kth (0-based); tests/unit.sh
+## runs all N shards in parallel processes, each with its own garage file.
 ## An error logged while a test runs fails it too, unless the test expects it (expect_error). A script error stops
 ## the test function and the runner goes on to the next, so without this a test that crashed passed, with its
 ## remaining checks never run.
@@ -39,10 +41,22 @@ class _ErrorLog extends Logger:
 
 
 func _ready() -> void:
+	var shard := _shard(OS.get_cmdline_user_args())
+	if shard.y < 1:
+		print("UNIT ERROR: expected --shard=K/N with 0 <= K < N, got %s" % " ".join(OS.get_cmdline_user_args()))
+		get_tree().quit(2)
+		return
+	if shard.y > 1:
+		_test_garage = "user://test_garage_%d.cfg" % shard.x
+		print("UNIT SHARD %d/%d" % [shard.x, shard.y])
 	OS.add_logger(_errors)
+	var index := -1
 	for m in get_method_list():
 		var n: String = m.name
 		if n.begins_with("test_"):
+			index += 1
+			if index % shard.y != shard.x:
+				continue
 			_name = n
 			_reset()
 			var t0 := Time.get_ticks_msec()
@@ -53,6 +67,21 @@ func _ready() -> void:
 	_reset()
 	OS.remove_logger(_errors)
 	get_tree().quit(1 if failures > 0 else 0)
+
+
+## The shard to run from the user arguments: Vector2i(K, N) for "--shard=K/N", (0, 1) without one, and
+## (0, 0) for a malformed one.
+static func _shard(args: PackedStringArray) -> Vector2i:
+	for a in args:
+		if not a.begins_with("--shard="):
+			continue
+		var parts := a.trim_prefix("--shard=").split("/")
+		if parts.size() != 2 or not parts[0].is_valid_int() or not parts[1].is_valid_int():
+			return Vector2i.ZERO
+		var k := parts[0].to_int()
+		var n := parts[1].to_int()
+		return Vector2i(k, n) if n >= 1 and k >= 0 and k < n else Vector2i.ZERO
+	return Vector2i(0, 1)
 
 
 func check(ok: bool, what: String) -> void:
@@ -84,13 +113,13 @@ func _check_errors() -> void:
 	_expected.clear()
 
 
-const TEST_GARAGE := "user://test_garage.cfg"
+## Never the player's real garage, and one per shard: shards run at the same time in one user:// folder.
+var _test_garage := "user://test_garage.cfg"
 
 
 func _reset() -> void:
-	# Never touch the player's real garage.
-	DirAccess.remove_absolute(TEST_GARAGE)
-	Garage.reset(TEST_GARAGE)
+	DirAccess.remove_absolute(_test_garage)
+	Garage.reset(_test_garage)
 	Game.new_unlocks = []
 	Game.humans.clear()
 	Game.field.clear()
@@ -132,6 +161,14 @@ func test_touch_shop_header_is_outside_list() -> void:
 func test_runner_sees_errors() -> void:
 	expect_error("unit runner self-check")
 	push_error("unit runner self-check: this error is expected")
+
+
+## tests/unit.sh splits the suite with --shard=K/N; anything else malformed must stop the run, not run nothing.
+func test_runner_reads_its_shard() -> void:
+	check(_shard(PackedStringArray()) == Vector2i(0, 1), "no shard argument does not run everything")
+	check(_shard(PackedStringArray(["--shard=2/4"])) == Vector2i(2, 4), "--shard=2/4 misread")
+	for bad in ["--shard=4/4", "--shard=-1/4", "--shard=1/0", "--shard=x/4", "--shard=1"]:
+		check(_shard(PackedStringArray([bad])) == Vector2i.ZERO, "%s accepted" % bad)
 
 
 # --- Season and money -----------------------------------------------------------
@@ -3814,14 +3851,14 @@ func test_garage_save_and_load() -> void:
 	check(Garage.unlock(id), "unlock failed")
 	check(not Garage.unlock(id), "unlocked twice")
 	Garage.set_last_pick(1, id)
-	Garage.reset(TEST_GARAGE)
+	Garage.reset(_test_garage)
 	check(Garage.is_unlocked(id) and Garage.count() == 21, "unlock lost on reload")
 	check(Garage.last_pick(1) == id, "last pick lost")
 	var cfg := ConfigFile.new()
 	cfg.set_value("garage", "unlocked", 5)
 	cfg.set_value("garage", "last", "nope")
-	cfg.save(TEST_GARAGE)
-	Garage.reset(TEST_GARAGE)
+	cfg.save(_test_garage)
+	Garage.reset(_test_garage)
 	check(Garage.count() == 20 and Garage.last_pick(1) == "", "damaged garage file not ignored")
 
 

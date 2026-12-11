@@ -55,6 +55,7 @@ godot --path .                                   # play from source
 godot --headless --import                        # import assets (first run, CI)
 tools/check.sh                                   # compile every script and scene
 godot --headless res://tests/unit.tscn                        # rule and regression tests
+tests/unit.sh                                                 # the same, in parallel shards (one per CPU)
 godot --headless --fixed-fps 60 res://tests/sim.tscn          # all-computer race on every track
 godot --fixed-fps 60 res://tests/flow.tscn -- /tmp/flow       # full season through the real menus, screenshots
 godot --fixed-fps 60 res://tests/shot.tscn -- red_mesa 8 /tmp/shot 4,12   # screenshots of an 8-player race
