@@ -14,6 +14,8 @@ The 2026-12-11 review used main revision `3d77604` with Godot 4.7.2 on macOS. Se
 
 - In a 1280×800 Tabletop Toys run with eight autopilot seats, Godot reported 54–115 fps across the first 20 racing seconds. This quick read used default VSync and concurrent local work. It covers throughput at one-second intervals. Collect frame-time percentiles with a quiet machine before attributing the lows to a specific layer.
 
+The current main build includes the HUD ownership, ammo spacing and garage Back fixes from `4342ed5`. Verify them on the Deck and phone, and keep the remaining usability checks below.
+
 ### Frame intervals on the graded build
 
 A follow-up Mac run used a fresh process per circuit at 1280×800 on the M4 Max. The combined review patches were applied over `3d77604`. Default VSync and effects were on and eight autopilot seats shared the camera. Setup measures synchronous race construction. First draw includes setup. Frame intervals come from Godot's draw callbacks during race seconds 2–12.
@@ -58,10 +60,6 @@ The race pauses and accepts a replacement pad. Car choice, shop and press still 
 ### Separate shop navigation from irreversible actions on touch
 
 `shop.gd` uses a two-tap purchase for most rows. Give the car browser a visible Back control and keep row hit areas aligned with what the shop draws. Make item resale a distinct action with its price visible before input. Verify header taps, first and last visible rows, a scrolled panel, and all of the browser edges at phone size.
-
-### Give the garage a visible exit
-
-In `src/ui/garage.gd`, tapping the car details or the space outside the 108-car grid used to exit to the title; PR #60 made only taps in the margins leave (the details card is now inert, unit-tested). Still open: prototype an explicit Back target in the existing footer. Keep stat bars inert and preserve directional browsing. Test the first and last cells and keyboard Back at 16:9 and 4:3. On a phone, check whether a new player can leave in one attempt without accidentally exiting while inspecting a car.
 
 ### Reconcile the old licence rules with the current cup format
 
@@ -131,15 +129,9 @@ The 800p title puts a moving, detailed road directly behind low-opacity rows. Pa
 
 Cars and camera currently update during the 60 Hz simulation and art is sampled on a low-resolution viewport. High-refresh output may duplicate positions or show uneven pixel steps. Instrument a 60 Hz display and a 120 Hz display before choosing a fix. If pacing is the issue, interpolate presentation transforms only, including the scene camera, elevation centre and HUD tags together. Explicitly snap on teleports, bridge/z-order changes and scene start. Compare replay results and verify one-pixel art at 1280×720, 1280×800 and a non-integer macOS window scale.
 
-### Give the eight-driver HUD a readable hierarchy
+### Test player tracking in a crowded race
 
-At 800p, the compact HUD fits in the corners, but the player identifier is remote from the corner panel, blue-on-grass tags are weak, and item notices stack near the race centre. Put a high-contrast P-number/window marker in each panel, use a light glyph on a dark outline above cars, and keep team color on a stripe or badge. Use a shape or number alongside color. Move per-player pickup feedback to that player's panel. Test every slot, similarly colored cars, cars alongside water/ice, offscreen countdowns and touch controls. Test on an actual Deck at arm's length.
-
-Include foliage, sand, an explosion and podium labels in the contrast test. At minimum camera zoom, time how quickly a player reacquires their own car after a wreck.
-
-Use the same ownership marker on the panel, car tag and offscreen arrow so a player can locate their slot after a wreck. Briefly show “REJOIN IN 2” only in the affected player's panel once the existing timer starts. Use an explicit placed/rejoined state when the camera snaps them near the pack. Verify the same simulation outcome with HUD hidden, walled bends with heavy dust, and two simultaneous offscreen players.
-
-The place baseline sits 14 px from the top of a panel even though its 22 px font needs more ascent. Two-digit ammo also overruns the fixed 22 px icon stride. Derive both from measured text regions and check the maximum rocket and mine values in all eight panels. Keep temporary personal messages beside their owners. For race-wide messages, test one short line that clears the centre of the track and touch controls.
+Main now puts the same player identifier on corner panels, cars and offscreen markers. It also adjusts the place baseline and the ammo spacing and moves messages away from the middle of the track. Verify the nine-car field at the minimum shared-camera zoom, over grass, snow and dust, with similar paint colors and two offscreen players. Check maximum ammo counts, touch controls and the view at handheld distance. Time how quickly a driver reacquires their car after a wreck. If recovery is still hard to follow, try moving the rejoin countdown and personal pickup feedback into that driver's panel.
 
 ### Use the menu space for decisions
 
@@ -227,7 +219,7 @@ Test a three-letter arcade tag as the compact form for car markers and HUD panel
 
 Show races/wins per car on the garage card (a small counter in `user://garage.cfg` next to `last`), so the collection screen tells a story. Cheap; pairs with the replay viewer below if lap times get recorded.
 
-On the collection grid, pilot filters for All, Owned and classes D through S. Show how many liveries are unlocked per class and keep locked silhouettes visible against a dark backing. Preserve selection as filters change. An Unlock screen or garage detail can also show a slow, low-cost turntable using the real `CarModel` and paint. Offer a static view for reduced motion.
+On the collection grid, pilot filters for All, Owned and classes D through S. Show how many liveries are unlocked per class and retain the readable locked silhouettes. Preserve selection as filters change. An Unlock screen or garage detail can also show a slow, low-cost turntable using the real `CarModel` and paint. Offer a static view for reduced motion.
 
 ### Prototype a replay viewer from the deterministic sim
 
@@ -239,7 +231,7 @@ Prototype one printable “pit receipt” after a shop or at the podium: each dr
 
 ### Make a good launch legible to the driver
 
-Compare the HUD countdown with the existing trackside lamps. Carry the same red-to-green order into the HUD if the current message is hard to time. Use a brief personal launch cue for the driver whose start succeeded. Verify the actual green-window constant in `Race` and exercise manual throttle, touch auto gas, two drivers launching together, and reduced motion.
+Compare the existing HUD countdown and player-specific launch cue with the trackside lamps. Carry the same red-to-green order into the HUD if the current lights are hard to time. Verify the actual green-window constant in `Race` and exercise manual throttle, touch auto gas, two drivers launching together, and reduced motion.
 
 ## Historical evidence
 
