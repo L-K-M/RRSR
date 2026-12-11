@@ -811,9 +811,8 @@ func _handle_weapons() -> void:
 	if fire_cooldown > 0.0 or finished or race == null or not race.racing():
 		return
 	if controls.fire_front and not _prev.fire_front:
-		if driver.ammo.homing > 0 and driver.ammo.rocket == 0:
-			_fire("homing")
-		elif driver.ammo.rocket > 0:
+		# A rocket is the default forward shot; homing is used only when no rocket is left.
+		if driver.ammo.rocket > 0:
 			_fire("rocket")
 		elif driver.ammo.homing > 0:
 			_fire("homing")

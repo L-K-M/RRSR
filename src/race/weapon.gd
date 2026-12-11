@@ -116,7 +116,7 @@ func step(dt: float) -> void:
 		rotation = vel.angle() + PI / 2.0
 		if race.frame % 3 == 0:
 			race.puff(position - vel.normalized() * 6.0, Color(0.85, 0.85, 0.85, 0.7), level)
-		if not race.track.inside_walls(position, -2.0):
+		if level == 0 and not race.track.inside_walls(position, -2.0):
 			explode()
 			return
 	for car in race.cars:

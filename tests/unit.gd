@@ -1535,6 +1535,35 @@ func test_ranking_is_stable_for_equal_distance() -> void:
 	b.race_distance = 501.0
 	check(r.ranking().find(b) < r.ranking().find(a), "more distance did not win")
 	_drop(r)
+
+## The AI ignores cars on another bridge level or in the air, for both swerving and firing: a car overhead
+## or below is not an obstacle on this road.
+func test_ai_ignores_cars_on_other_bridge_level() -> void:
+	var r := _race("pretzel_flyover")
+	r.state = "racing"
+	var t := r.track
+	var ov: Dictionary = t.overpasses[0]
+	var upper: Car = r.cars[0]
+	var lower: Car = r.cars[1]
+	upper.place_at(t.point_at(ov.upper), t.heading_at(ov.upper), ov.upper)
+	lower.place_at(upper.global_position + upper.forward() * 30.0, upper.heading, ov.a if ov.upper == ov.b else ov.b)
+	upper.level = 1
+	lower.level = 0
+	upper.driver.ammo.rocket = 5
+	var driver := AIDriver.new(42, 0.0)
+	driver.fire_wait = 0.0
+	driver.think(upper, [upper, lower], 1.0 / 60.0)
+	check(not upper.controls.fire_front, "AI fired forward at a car on a different bridge level")
+	check(is_zero_approx(driver.swerve), "AI swerved for a car on a different bridge level")
+	# Same level but airborne must be ignored for weapons and swerving too.
+	lower.level = 1
+	lower.airborne = 0.4
+	driver.fire_wait = 0.0
+	driver.think(upper, [upper, lower], 1.0 / 60.0)
+	check(not upper.controls.fire_front, "AI fired forward at an airborne car")
+	check(is_zero_approx(driver.swerve), "AI swerved for an airborne car")
+	_drop(r)
+
 ## The catch-up never moves a car backwards (a kept car can be behind a dropped one).
 func test_catch_up_never_backwards() -> void:
 	var r := _race("greenfield")

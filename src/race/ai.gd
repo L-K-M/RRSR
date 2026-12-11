@@ -100,7 +100,7 @@ func think(car: Car, cars: Array, dt: float) -> void:
 	swerve = move_toward(swerve, 0.0, dt * 0.5)
 	if racing:
 		for o in cars:
-			if o == car or not o.active() or o.finished:
+			if o == car or not o.active() or o.finished or o.level != car.level or o.airborne > 0.0:
 				continue
 			var rel: Vector2 = o.global_position - car.global_position
 			var fwd_d := rel.dot(car.forward())
@@ -132,7 +132,8 @@ func _alternate_target(car: Car, look: float) -> Vector2:
 	if car.level > 0 or car.driver.aggression < 0.66:
 		return Vector2.INF
 	for option in car.track.alternate_routes:
-		var to_entry := option.entry - car.offset
+		# Wrap so an entry just past the start/finish reads as just ahead, not a whole lap away.
+		var to_entry := wrapf(option.entry - car.offset, -car.track.length * 0.5, car.track.length * 0.5)
 		if to_entry >= look or to_entry < -100.0:
 			continue
 		var gate_distance: float = maxf(to_entry, 0.0) + option.length * option.gate_fraction
@@ -187,7 +188,7 @@ func _weapons(car: Car, cars: Array, dt: float, bend: float) -> void:
 		return
 	var ammo: Dictionary = car.driver.ammo
 	for o in cars:
-		if o == car or not o.active() or o.finished:
+		if o == car or not o.active() or o.finished or o.level != car.level or o.airborne > 0.0:
 			continue
 		var rel: Vector2 = o.global_position - car.global_position
 		var dist := rel.length()
