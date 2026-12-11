@@ -92,7 +92,7 @@
  ],
  "env_course": {
   "surface": "dirt",
-  "rim": "stonewall",
+  "rim": "scree",
   "fixtures": [["pine", 56], ["boulder", 52], ["deadtree", 58], ["fallentree", 60], ["weatherstation", 80]]
  }
 }

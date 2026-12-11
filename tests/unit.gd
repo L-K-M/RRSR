@@ -4664,3 +4664,29 @@ func test_minimap_fits_every_circuit() -> void:
 				outside += 1
 		check(outside == 0, "%s: %d of %d centre samples projected outside the map" % [id, outside, t.centre.size()])
 		t.free()
+
+
+func test_env_course_rims_use_seamless_2d_tiles() -> void:
+	for id in Catalog.all_tracks():
+		var data := Track.load_file(id)
+		var env: Dictionary = data.get("env_course", {})
+		if env.is_empty():
+			continue
+		for field in ["rim", "surface"]:
+			var name: String = env.get(field, "")
+			if name.is_empty():
+				continue
+			var tex := Art.tex(name)
+			var size := tex.get_size()
+			check(size.x == size.y and size.x >= 32.0,
+				"%s: env_course.%s '%s' is %s, not a square 2D ground tile" % [id, field, name, size])
+			var img := tex.get_image()
+			if img.is_compressed():
+				img.decompress()
+			var transparent := 0
+			for y in img.get_height():
+				for x in img.get_width():
+					if img.get_pixel(x, y).a < 0.95:
+						transparent += 1
+			check(transparent == 0,
+				"%s: env_course.%s '%s' has %d transparent pixels" % [id, field, name, transparent])

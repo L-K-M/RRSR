@@ -96,7 +96,7 @@
  ],
  "env_course": {
   "surface": "gravel",
-  "rim": "girder",
+  "rim": "ash",
   "fixtures": [["cogs", 56], ["pipes", 64], ["crates", 48], ["geartrain", 96], ["boiler", 80]],
   "landmarks": [[0.47, 1, "geartrain", 112], [0.67, -1, "boiler", 101], [0.78, 1, "pipes", 115]]
  }

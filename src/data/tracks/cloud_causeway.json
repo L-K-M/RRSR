@@ -71,7 +71,7 @@
  ],
  "env_course": {
   "surface": "snow_crust",
-  "rim": "cloudbank",
+  "rim": "snow",
   "fixtures": [["rock", 44], ["bush", 42], ["stand", 72], ["temple", 96], ["fountain", 56]]
  }
 }
