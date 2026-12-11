@@ -27,7 +27,7 @@ var touch_presses := {}          ## one-shot race actions retained until the nex
 var touch_menu := {}            ## action -> bool, set by touch UI buttons
 var touch_active := false       ## a finger touched the screen recently
 
-var _injected := {}             ## device -> {action: frames left}: Android Back and other one-shot presses
+var _injected := {}             ## device -> {action: polls left after this one}
 var _prev := {}                 ## device -> {action: bool}
 var _now := {}
 var _shift_down := {}           ## KeyLocation -> bool; Input alone cannot tell left from right shift
@@ -52,16 +52,23 @@ func _notification(what: int) -> void:
 
 
 func _process(_dt: float) -> void:
+	# Expire before polling so list() still includes a synthetic device on its last held frame.
+	for d in _injected.keys():
+		var actions: Dictionary = _injected[d]
+		for a in actions.keys():
+			if actions[a] == 0:
+				actions.erase(a)
+			else:
+				actions[a] -= 1
+		if actions.is_empty():
+			_injected.erase(d)
 	_prev = _now
 	_now = {}
 	for d in list():
 		var s := {}
 		for a in MENU_ACTIONS:
-			s[a] = _menu_state(d, a) or _injected.get(d, {}).get(a, 0) > 0
+			s[a] = _menu_state(d, a) or _injected.get(d, {}).has(a)
 		_now[d] = s
-	for d in _injected:
-		for a in _injected[d]:
-			_injected[d][a] -= 1
 
 
 ## Press `action` on `device` for a couple of frames (used for the Android Back gesture).

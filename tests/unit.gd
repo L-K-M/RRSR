@@ -534,6 +534,26 @@ func test_rebind_joypad() -> void:
 	check(a.device == "joy:2" and b.device == "joy:1", "wrong player rebound")
 
 
+func test_injected_touch_action_expires() -> void:
+	var devices: Node = Devices.get_script().new()
+	var native_touch: bool = "touch" in devices.list()
+	devices.inject("touch", "back")
+	devices._process(0.0)
+	check("touch" in devices.list(), "injected device is missing during the first poll")
+	check(devices.just_pressed("touch", "back"), "first poll missed the injected action")
+	devices._process(0.0)
+	check("touch" in devices.list() and devices.pressed("touch", "back"), "second poll lost the held action")
+	check(not devices.just_pressed("touch", "back"), "action generated another press while held")
+	devices._process(0.0)
+	check(not devices.pressed("touch", "back"), "expired action is still pressed")
+	check(("touch" in devices.list()) == native_touch, "injection left touch in the device list")
+	check(devices._injected.is_empty(), "expired injection was retained")
+	devices.inject("touch", "back")
+	devices._process(0.0)
+	check(devices.just_pressed("touch", "back"), "a new injection did not generate a fresh press")
+	devices.free()
+
+
 # --- Race -----------------------------------------------------------------------
 
 func _race(track_id: String, parent: Node = self) -> Race:
