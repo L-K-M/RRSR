@@ -1,7 +1,9 @@
 class_name TerrainRelief
 extends MeshInstance2D
-## A textured heightfield in the same tilted view as the cars. The race still
-## runs on its existing plane, so flatten the field under roads and water.
+## Local off-road relief. Its noise fades out at the road and water before the
+## shared course heights are applied to the whole landscape.
+
+enum Crater { IMPACT, VOLCANIC }
 
 const CELL := 22.0
 const REACH := 500.0
@@ -106,41 +108,116 @@ func _flatten(point: Vector2, radius: float) -> void:
 
 func _shape(track: Track) -> void:
 	var theme: String = track.data.get("theme", "")
-	var amplitude := 108.0
-	var breadth := 320.0
-	match theme:
-		"beach":
-			amplitude = 58.0
-			breadth = 285.0
-		"alps", "hell", "moon":
-			amplitude = 128.0
-			breadth = 300.0
-		_:
-			if track.ground_surface == "sand":
-				amplitude = 112.0
-				breadth = 270.0
-	var noise := FastNoiseLite.new()
-	noise.seed = int(track.data.get("decor", {}).get("seed", 1)) + 73
-	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	noise.frequency = 1.0 / breadth
-	noise.fractal_type = FastNoiseLite.FRACTAL_FBM
-	noise.fractal_octaves = 3
-	noise.fractal_gain = 0.35
+	var seed_value := int(track.data.get("decor", {}).get("seed", 1)) + 73
+	var mesa := track.ground_surface == "sand" and theme not in ["beach", "hell", "moon"]
+	var broad := _noise(seed_value, 380.0 if theme in ["beach", "moon"] else 460.0, 2)
+	var massif := _noise(seed_value + 191, 700.0, 2)
+	var ridge := _noise(seed_value + 259, 360.0, 1)
+	var crag := _noise(seed_value + 389, 165.0, 1)
+	var heights := PackedFloat32Array()
+	heights.resize(_heights.size())
 	for y in _size.y:
 		for x in _size.x:
 			var i := y * _size.x + x
+			if _heights[i] == 0.0:
+				continue
 			var p := _origin + Vector2(x, y) * CELL
 			if track.sea != null and track.sea.covers(p, 0.0):
 				_heights[i] = 0.0
 				continue
+			var n := broad.get_noise_2dv(p)
+			if mesa:
+				# Broad, flat benches step down the edges of the plateau.
+				var t := smoothstep(-0.45, 0.78, n)
+				var step := t * 3.0
+				var bench := (floorf(step) + smoothstep(0.65, 1.0, fposmod(step, 1.0))) / 3.0
+				heights[i] = 142.0 * smoothstep(-0.6, 0.2, massif.get_noise_2dv(p)) * pow(maxf(bench, smoothstep(0.66, 0.94, t)), 1.3)
+			else:
+				match theme:
+					"alps":
+						# Intersect two creased ridges within each broad massif.
+						var crest := pow(1.0 - absf(ridge.get_noise_2dv(p)), 2.0)
+						var spur := pow(1.0 - absf(crag.get_noise_2dv(p)), 2.6)
+						var ridges := minf(0.72 * crest + 0.38 * spur, 1.0)
+						heights[i] = 182.0 * smoothstep(-0.55, 0.3, massif.get_noise_2dv(p)) * pow(ridges, 1.25)
+					"beach": heights[i] = 48.0 * smoothstep(-0.15, 0.95, n)
+					"moon": heights[i] = 24.0 * smoothstep(-0.25, 0.85, n)
+					"hell": heights[i] = 16.0 * smoothstep(-0.3, 0.85, n)
+					_: heights[i] = 78.0 * smoothstep(-0.25, 0.9, n)
+	if theme in ["hell", "moon"]:
+		_stamp_craters(heights, seed_value, Crater.VOLCANIC if theme == "hell" else Crater.IMPACT)
+	for y in _size.y:
+		for x in _size.x:
+			var i := y * _size.x + x
 			var border := mini(mini(x, _size.x - 1 - x), mini(y, _size.y - 1 - y))
-			var rise := smoothstep(-0.38, 0.65, noise.get_noise_2dv(p))
-			_heights[i] *= rise * amplitude * smoothstep(1.0, 6.0, float(border))
+			_heights[i] *= heights[i] * smoothstep(1.0, 6.0, float(border))
 	# Keep neighbouring rows in screen order, even on the steepest banks.
 	for y in range(1, _size.y):
 		_limit_row(y, y - 1)
 	for y in range(_size.y - 2, -1, -1):
 		_limit_row(y, y + 1)
+
+
+## Visit only the cells touched by each caldera or impact crater. The seeded
+## centres are in the same world coordinates as the relief mesh.
+func _stamp_craters(heights: PackedFloat32Array, seed_value: int, kind: Crater) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value + 660
+	var volcanic := kind == Crater.VOLCANIC
+	var spacing := 780.0 if volcanic else 600.0
+	var count := Vector2i((Vector2(_size) * CELL / spacing).ceil()) + Vector2i.ONE
+	var detail := _noise(seed_value + 521, 150.0, 1)
+	for y in count.y:
+		for x in count.x:
+			var centre := Vector2(x, y) * spacing + Vector2(rng.randf_range(-110, 110), rng.randf_range(-110, 110))
+			if rng.randf() < (0.15 if volcanic else 0.2):
+				continue
+			var radius := rng.randf_range(360, 540) if volcanic else rng.randf_range(150, 250)
+			var scale_h := rng.randf_range(0.78, 1.12) if volcanic else rng.randf_range(0.5, 1.35)
+			var peak := 14.0 if not volcanic and rng.randf() < 0.45 else 0.0
+			var reach := Vector2.ONE * radius * (1.0 if volcanic else 1.55)
+			var lo := Vector2i(((centre - reach) / CELL).floor()).max(Vector2i.ZERO)
+			var hi := Vector2i(((centre + reach) / CELL).ceil()).min(_size - Vector2i.ONE)
+			for row in range(lo.y, hi.y + 1):
+				for col in range(lo.x, hi.x + 1):
+					var i := row * _size.x + col
+					var p := Vector2(col, row) * CELL
+					var u := p.distance_to(centre) / radius
+					if u >= (1.0 if volcanic else 1.55) or _heights[i] <= 0.0:
+						continue
+					var n := detail.get_noise_2dv(p + _origin)
+					if volcanic:
+						heights[i] = maxf(heights[i], _cone_height(u, scale_h, n))
+					else:
+						heights[i] = _impact_height(u, scale_h, n, heights[i], peak)
+
+
+func _cone_height(distance_in_radii: float, scale_h: float, noise: float) -> float:
+	var u := distance_in_radii
+	var flank := 1.0 - smoothstep(0.52, 1.0, u)
+	var dip := 1.0 - smoothstep(0.18, 0.52, u)
+	var rim := exp(-pow((u - 0.52) / 0.09, 2.0))
+	var cone := minf(1.0, flank * (1.0 - 0.45 * dip) + 0.22 * rim)
+	return scale_h * 148.0 * cone * (0.86 + 0.28 * pow(1.0 - absf(noise), 2.0))
+
+
+func _impact_height(distance_in_radii: float, scale_h: float, noise: float, ground: float, peak: float) -> float:
+	var u := distance_in_radii
+	var wear := smoothstep(-0.7, 0.7, noise)
+	var rim := exp(-pow((u * (0.9 + 0.2 * wear) - 1.0) / 0.19, 2.0))
+	var floor_height := ground * lerpf(0.3, 1.0, smoothstep(0.55, 0.95, u))
+	return floor_height + scale_h * 52.0 * rim * (0.4 + 0.85 * wear) + peak * exp(-pow(u / 0.22, 2.0))
+
+
+func _noise(seed_value: int, breadth: float, octaves: int) -> FastNoiseLite:
+	var noise := FastNoiseLite.new()
+	noise.seed = seed_value
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.frequency = 1.0 / breadth
+	noise.fractal_type = FastNoiseLite.FRACTAL_FBM
+	noise.fractal_octaves = octaves
+	noise.fractal_gain = 0.4
+	return noise
 
 
 func _limit_row(y: int, neighbor: int) -> void:

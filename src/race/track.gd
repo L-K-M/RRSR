@@ -200,6 +200,7 @@ var _fixture_shapes: Dictionary = {}         ## opaque outlines, in source sprit
 var wall_margins: Array[PackedFloat32Array] = []   ## per centre sample, right then left: wall distance from the road edge
 var _wall_segments := PackedVector2Array()   ## pairs of points: the drawn walls, as shots must meet them
 var _wall_cells := {}                         ## grid cell -> indices into _wall_segments
+var road_relief := RoadRelief.new()
 var ground_surface := "grass"
 var centre := PackedVector2Array()
 var normals := PackedVector2Array()
@@ -253,6 +254,7 @@ static func load_file(track_id: String) -> Dictionary:
 
 func build(d: Dictionary) -> void:
 	data = d
+	road_relief = RoadRelief.new(d.get("hills", []))
 	environment = d.get("env_course", {})
 	id = d.get("id", "")
 	display_name = d.get("name", id)

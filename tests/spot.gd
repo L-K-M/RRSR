@@ -8,7 +8,6 @@ extends Node
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	var t := Track.new()
-	add_child(t)
 	t.build(Track.load_file(a[0]))
 	var spot: String = a[2] if a.size() > 2 else "0"
 	var o := float(spot) * t.length
@@ -16,17 +15,21 @@ func _ready() -> void:
 		var s: Dictionary = t.sections[int(spot.get_slice(":", 1))]
 		o = s.from if spot.begins_with("from:") else s.to
 	var cam := Camera2D.new()
-	cam.position = t.point_at(o)
+	cam.position = t.road_relief.project(t.point_at(o))
 	cam.zoom = Vector2.ONE * (float(a[3]) if a.size() > 3 else 1.0)
 	if spot == "all":
-		var view := get_viewport().get_visible_rect().size
+		var screen := get_viewport().get_visible_rect().size
 		var whole := t.bounds.grow(120.0)
 		cam.position = whole.get_center()
-		cam.zoom = Vector2.ONE * minf(view.x / whole.size.x, view.y / whole.size.y)
+		cam.zoom = Vector2.ONE * minf(screen.x / whole.size.x, screen.y / whole.size.y)
+	var view := RoadReliefView.new()
+	add_child(view)
+	view.setup(t.road_relief, cam.zoom.y)
+	view.source.add_child(t)
 	add_child(cam)
 	cam.make_current()
 	# Scenery at a height leans away from the middle of the view, as in a race.
-	t.update_prop_depth(cam.position)
+	t.update_prop_depth(t.road_relief.unproject(cam.position))
 	for i in 3:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw

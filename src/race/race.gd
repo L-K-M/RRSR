@@ -61,9 +61,15 @@ func setup(track_id: String, order: Array[Driver], lap_count: int) -> void:
 	laps = lap_count
 	world = Node2D.new()
 	world.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
-	add_child(world)
 	track = Track.new()
 	track.build(Track.load_file(track_id))
+	if not headless and track.road_relief.bounds.has_area():
+		var view := RoadReliefView.new()
+		add_child(view)
+		view.setup(track.road_relief)
+		view.source.add_child(world)
+	else:
+		add_child(world)
 	track.set_start_lights(1)
 	world.add_child(track)
 	pickups = preload("res://src/race/pickups.gd").new()
@@ -123,6 +129,7 @@ func setup(track_id: String, order: Array[Driver], lap_count: int) -> void:
 			Sfx.engine_start(c)
 		Sfx.music("race%d" % (maxi(Catalog.all_tracks().find(track_id), 0) % 3 + 1))
 	camera = RaceCamera.new()
+	camera.relief = track.road_relief
 	add_child(camera)
 	camera.targets = humans.duplicate() if not humans.is_empty() else [cars[0]]
 	camera.make_current()
@@ -287,7 +294,7 @@ func _camera(dt: float) -> void:
 	if attract and frame % 30 == 0:
 		camera.targets = [ranking()[0]]
 	var dropped := camera.frame_targets(dt)
-	track.update_prop_depth(camera.global_position)
+	track.update_prop_depth(track.road_relief.unproject(camera.global_position))
 	for car in humans:
 		if car in dropped and not car.finished:
 			car.offscreen_time += dt
@@ -434,7 +441,7 @@ func _shake_near(pos: Vector2, amount: float) -> void:
 func _sound(name: String, pos: Vector2, db := 0.0) -> void:
 	if headless or attract or camera == null:
 		return
-	var seen := camera.visible_rect().grow(40.0).has_point(pos)
+	var seen := camera.visible_rect().grow(40.0).has_point(track.road_relief.project(pos))
 	Sfx.play(name, db + (0.0 if seen else -12.0), randf_range(0.93, 1.07))
 
 

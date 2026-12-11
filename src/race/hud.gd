@@ -208,7 +208,7 @@ func _on_draw() -> void:
 	# Name tags over human cars, arrows for those off screen.
 	var xf := ci.get_viewport().get_canvas_transform()
 	for car in race.humans:
-		var p: Vector2 = xf * car.global_position
+		var p: Vector2 = xf * race.track.road_relief.project(car.global_position)
 		var tag := car.driver.label()
 		if car.launch_start and race.clock < 0.9:
 			tag += " LAUNCH!"
@@ -339,7 +339,9 @@ func _draw_minimap(ci: Control, size: Vector2) -> void:
 		_minimap = Minimap.new()
 		_minimap.setup(race.track)
 	var touch := race.humans.any(func(c): return c.driver.device == "touch")
-	_minimap.draw_map(ci, Minimap.box_for(size, touch), race.cars, race.camera.visible_rect(), race.pickups.boxes)
+	var view := race.camera.visible_rect()
+	view.position += race.track.road_relief.unproject(view.get_center()) - view.get_center()
+	_minimap.draw_map(ci, Minimap.box_for(size, touch), race.cars, view, race.pickups.boxes)
 
 
 ## Corner position for a player slot. Extra slots stack inward without covering the centre of the screen.
