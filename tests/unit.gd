@@ -536,11 +536,11 @@ func test_rebind_joypad() -> void:
 
 # --- Race -----------------------------------------------------------------------
 
-func _race(track_id: String) -> Race:
+func _race(track_id: String, parent: Node = self) -> Race:
 	Game.start_quick(track_id)
 	var r := Race.new()
 	r.headless = true
-	add_child(r)
+	parent.add_child(r)
 	r.setup(track_id, Game.grid_order(), 3)
 	return r
 
@@ -1681,9 +1681,19 @@ func test_grades_affect_speed_in_both_directions() -> void:
 	t.free()
 
 
+## A full run queues earlier races for deletion in the same frame. Give
+## moving test cars their own walls and racers until the frame ends.
+func _isolated_physics_space() -> SubViewport:
+	var space := SubViewport.new()
+	space.world_2d = World2D.new()
+	add_child(space)
+	return space
+
+
 func test_fast_crest_lifts_and_lands_slow_car_stays_planted() -> void:
 	const DT := 1.0 / 60.0
-	var r := _race("greenfield")
+	var space := _isolated_physics_space()
+	var r := _race("greenfield", space)
 	r.state = "racing"
 	r.track.ramps.clear()
 	r.track.pads.clear()
@@ -1712,13 +1722,14 @@ func test_fast_crest_lifts_and_lands_slow_car_stays_planted() -> void:
 			check(clearance > 1.0, "fast crest never separated the tyres from the surface")
 		check(car.airborne <= 0.0 and car.collision_layer != 0, "car did not regain ground contact")
 		check(is_zero_approx(car.drift_boost), "ordinary crest paid a ramp landing boost")
-	_drop(r)
+	space.free()
 
 
 ## Touchdown on the trailing edge of a feature is the only grounded tick on it.
 func test_crest_touchdown_triggers_pad_and_ramp() -> void:
 	const DT := 1.0 / 60.0
-	var r := _race("greenfield")
+	var space := _isolated_physics_space()
+	var r := _race("greenfield", space)
 	var car := r.cars[0]
 	var pad: Dictionary = r.track.pads[0]
 	var landing := float(pad.to) - 2.0
@@ -1734,7 +1745,7 @@ func test_crest_touchdown_triggers_pad_and_ramp() -> void:
 	car.step(DT)
 	check(car.boost_timer == Track.PAD_BOOST, "missed boost pad on the touchdown tick")
 	check(not car._over_crest and car.airborne > DT and car.air_total > DT, "missed ramp on the touchdown tick")
-	_drop(r)
+	space.free()
 
 
 ## At minimum zoom, this pack fits vertically only when the camera accounts for foreshortening.
