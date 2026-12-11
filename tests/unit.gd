@@ -1715,6 +1715,28 @@ func test_fast_crest_lifts_and_lands_slow_car_stays_planted() -> void:
 	_drop(r)
 
 
+## Touchdown on the trailing edge of a feature is the only grounded tick on it.
+func test_crest_touchdown_triggers_pad_and_ramp() -> void:
+	const DT := 1.0 / 60.0
+	var r := _race("greenfield")
+	var car := r.cars[0]
+	var pad: Dictionary = r.track.pads[0]
+	var landing := float(pad.to) - 2.0
+	r.track.ramps = [{"from": landing - 18.0, "to": landing + 2.0, "lanes": Vector2(-1, 1)}]
+	car.place_at(r.track.point_at(landing - 4.0) + r.track.right_at(landing) * pad.lat,
+		r.track.heading_at(landing), landing - 4.0)
+	car.velocity = car.forward() * 240.0
+	car._over_crest = true
+	car._altitude = r.track.road_relief.height_at(car.position) + 0.05
+	car._vertical_speed = -130.0
+	car.airborne = DT
+	car._set_layers()
+	car.step(DT)
+	check(car.boost_timer == Track.PAD_BOOST, "missed boost pad on the touchdown tick")
+	check(not car._over_crest and car.airborne > DT and car.air_total > DT, "missed ramp on the touchdown tick")
+	_drop(r)
+
+
 ## At minimum zoom, this pack fits vertically only when the camera accounts for foreshortening.
 func test_camera_frames_tilted_ground() -> void:
 	var viewport := SubViewport.new()

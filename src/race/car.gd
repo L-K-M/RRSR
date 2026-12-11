@@ -250,8 +250,10 @@ func step(dt: float) -> void:
 	_handle_weapons()
 	_drive(dt)
 	_move(dt)
+	var was_grounded := airborne <= 0.0
 	_track_progress()
-	_crest_contact(dt)
+	if was_grounded:
+		_try_crest_takeoff(dt)
 	_update_visuals(dt)
 	_prev.copy_from(controls)
 
@@ -274,7 +276,10 @@ func _drive(dt: float) -> void:
 	if airborne > 0.0:
 		if drift_dir != 0 and not c.drift:
 			_drift_released_in_air = true
-		if not _over_crest:
+		if _over_crest:
+			_altitude += (_vertical_speed - 0.5 * CREST_GRAVITY * dt) * dt
+			_vertical_speed -= CREST_GRAVITY * dt
+		else:
 			airborne -= dt
 			if airborne <= 0.0:
 				_land()
@@ -579,17 +584,9 @@ func _reset_flight() -> void:
 ## Ramps keep their authored flight. At a natural crest the tyres can only
 ## push: when following the falling road would need more than gravity, the
 ## car keeps its vertical momentum until it intersects the surface again.
-func _crest_contact(dt: float) -> void:
-	if not active():
-		return
+func _try_crest_takeoff(dt: float) -> void:
 	var relief := track.road_relief
-	if _over_crest:
-		_altitude += (_vertical_speed - 0.5 * CREST_GRAVITY * dt) * dt
-		_vertical_speed -= CREST_GRAVITY * dt
-		if _altitude <= relief.height_at(global_position):
-			_land()
-		return
-	if airborne > 0.0 or finished or relief.vertical_acceleration(global_position, velocity) >= -CREST_GRAVITY:
+	if not active() or airborne > 0.0 or finished or relief.vertical_acceleration(global_position, velocity) >= -CREST_GRAVITY:
 		return
 	_over_crest = true
 	_altitude = relief.height_at(global_position)
@@ -662,13 +659,14 @@ func _splash() -> void:
 
 
 func _track_progress() -> void:
+	var crest_touchdown := _over_crest and _altitude <= track.road_relief.height_at(global_position)
 	var o := track.offset_near(global_position, offset)
 	if alternate_route != null:
 		if not alternate_route.contains(global_position, AlternateRoute.SHOULDER + 8.0):
 			alternate_route = null
 		else:
 			o = alternate_route.offset_at(global_position)
-	elif level == 0 and airborne <= 0.0:
+	elif level == 0 and (airborne <= 0.0 or crest_touchdown):
 		alternate_route = track.route_at(global_position, o)
 		if alternate_route != null:
 			o = alternate_route.offset_at(global_position)
@@ -691,6 +689,11 @@ func _track_progress() -> void:
 	if lv != level:
 		level = lv
 		_set_layers()
+	if crest_touchdown:
+		# Land on the current arm before checking features under the tyres.
+		_land()
+		if not active() or level != lv:
+			return
 	var on_pad := false
 	if airborne <= 0.0:
 		if level > 0 and _fall_to_lower_road(track.drop_jump_at(offset)):
