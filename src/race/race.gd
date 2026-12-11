@@ -13,6 +13,14 @@ const CATCH_UP_GAP := 46.0      ## a laggard comes back this far behind a car on
 const TAKEDOWN_BOOST := 1.15
 const TAKEDOWN_WINDOW := 3.0    ## credit a follow-up crash only shortly after the attack
 const MAYHEM_REFILL := 4.0
+## Knockout: the line-up for the next round waits this long, and the race ends this long after the first car
+## crosses the line on the last lap.
+const ROUND_PAUSE := 2.0
+const KNOCKOUT_END_WAIT := 2.5
+## How far outside the picture a car must be to count as off the screen: its whole body, not only its centre.
+const OFF_SCREEN_MARGIN := 16.0
+const LINE_UP_STEP := 16.0      ## how far back the line-up moves at a time to find a clear stretch
+const LINE_UP_TRIES := 64
 
 var track: Track
 var world: Node2D
@@ -34,6 +42,8 @@ var laps := 4
 var quick_rules := Game.QuickRules.CLASSIC
 var finish_order: Array[Car] = []
 var end_timer := -1.0
+var round_number := 1            ## Knockout: the round being played
+var line_up_time := 0.0          ## Knockout: seconds the line-up still waits before the round starts
 var headless := false            ## tests: no camera, HUD or scene change
 var attract := false             ## title-screen background: computer cars only, restarts itself
 var effects_enabled := true:
@@ -129,6 +139,8 @@ func setup(track_id: String, order: Array[Driver], lap_count: int) -> void:
 		Sfx.music("race%d" % (maxi(Catalog.all_tracks().find(track_id), 0) % 3 + 1))
 	camera = RaceCamera.new()
 	camera.relief = track.road_relief
+	if knockout():
+		camera.far = RaceCamera.KNOCKOUT_FAR
 	add_child(camera)
 	camera.targets = humans.duplicate() if not humans.is_empty() else [cars[0]]
 	camera.make_current()
@@ -159,6 +171,11 @@ func racing() -> bool:
 	return state == "racing"
 
 
+## Knockout: the last player on the screen wins each round; there are no computer cars.
+func knockout() -> bool:
+	return quick_rules == Game.QuickRules.KNOCKOUT
+
+
 func _physics_process(dt: float) -> void:
 	if headless or get_tree().paused:
 		return
@@ -177,20 +194,27 @@ func step(dt: float) -> void:
 		track.set_start_lights(-1)
 	if state == "countdown" and clock >= 0.0:
 		state = "racing"
+	# A Knockout line-up holds every car still until the next round starts.
+	var lined_up := line_up_time > 0.0
+	if lined_up:
+		line_up_time -= dt
+		if line_up_time <= 0.0 and hud != null:
+			hud.round_started()
 	for car in cars:
 		if state != "done" and not ai.has(car):
 			Devices.read(car.driver.device, car.controls)
 			if clock <= LAUNCH_WINDOW:
 				var auto_gas: bool = car.driver.device == "touch" and Game.settings.get("touch_gas", true)
 				car.sample_start(clock, auto_gas)
-		elif state != "racing":
+		elif state != "racing" or lined_up:
 			car.controls.clear()
 		else:
 			ai[car].think(car, cars, dt)
 	if state != "countdown":
-		for car in cars:
-			car.step(dt)
-		if state == "racing":
+		if not lined_up:
+			for car in cars:
+				car.step(dt)
+		if state == "racing" and not lined_up:
 			pickups.tick(dt, cars)
 		for w in weapons:
 			w.step(dt)
@@ -214,9 +238,12 @@ func step(dt: float) -> void:
 
 func _laps_and_places() -> void:
 	for car in cars:
-		if car.finished:
+		if car.finished or car.knocked_out:
 			continue
-		var lap_now := int(floor(car.race_distance / track.length))
+		var crossed_finish := car.race_distance >= car.finish_distance(laps)
+		var lap_now := floori(car.credited_distance() / track.length)
+		if knockout():
+			lap_now = laps if crossed_finish else mini(lap_now, laps - 1)
 		if lap_now > car.lap:
 			var t := clock - car.lap_start
 			if car.lap_timed and lap_now == car.lap + 1:
@@ -228,36 +255,51 @@ func _laps_and_places() -> void:
 			car.lap_start = clock
 			if laps > 1 and lap_now == laps - 1 and car.driver.human and hud != null:
 				hud.final_lap(car)
-		if car.race_distance >= laps * track.length:
+		if crossed_finish:
 			car.finished = true
 			car.finish_time = clock
 			finish_order.append(car)
-			if car.driver.human and hud != null:
+			if knockout():
+				if finish_order.size() == 1:
+					# The line ends the last round: the first car across it wins that round too.
+					car.rounds += 1
+					if hud != null:
+						hud.round_won(car, round_number)
+			elif car.driver.human and hud != null:
 				hud.player_finished(car)
 	var order := ranking()
 	for i in order.size():
 		order[i].place = i + 1
 
 
-## Finished cars in finishing order, then everyone else by distance.
+## Finished cars in finishing order, then everyone else by distance. In Knockout the rounds won come first,
+## and that order breaks ties.
 func ranking() -> Array[Car]:
 	var rest: Array[Car] = cars.filter(func(c): return not c.finished)
-	rest.sort_custom(func(a, b): return a.race_distance > b.race_distance)
+	rest.sort_custom(func(a, b): return a.credited_distance() > b.credited_distance())
 	var out: Array[Car] = finish_order.duplicate()
 	out.append_array(rest)
+	if knockout():
+		var at := {}
+		for i in out.size():
+			at[out[i]] = i
+		out.sort_custom(func(a, b): return a.rounds > b.rounds or (a.rounds == b.rounds and at[a] < at[b]))
 	return out
 
 
 func _check_end(dt: float) -> void:
 	if state == "done":
 		return
+	if knockout() and not finish_order.is_empty() and end_timer < 0.0:
+		end_timer = KNOCKOUT_END_WAIT
 	var waiting_for: Array = humans if not humans.is_empty() else cars
 	var all_in := waiting_for.all(func(c): return c.finished)
 	if all_in and end_timer < 0.0:
 		end_timer = FINISH_WAIT if finish_order.size() < cars.size() else 1.5
 	if end_timer >= 0.0:
 		end_timer -= dt
-		if end_timer <= 0.0 or finish_order.size() == cars.size():
+		# Knockout waits out its timer, so the call for the last round stays up.
+		if end_timer <= 0.0 or (finish_order.size() == cars.size() and not knockout()):
 			_end()
 	elif clock > laps * 150.0:
 		_end()
@@ -268,6 +310,7 @@ func _end() -> void:
 	var order: Array[Driver] = []
 	for c in ranking():
 		c.driver.best_lap = c.best_lap
+		c.driver.last_rounds = c.rounds
 		c.driver.last_hits = c.wrecks_caused
 		c.driver.last_wrecks = c.wrecks
 		if c.driver.human:
@@ -294,16 +337,94 @@ func _camera(dt: float) -> void:
 		camera.targets = [ranking()[0]]
 	var dropped := camera.frame_targets(dt)
 	track.update_prop_depth(track.road_relief.unproject(camera.global_position))
+	if knockout():
+		_knock_out(dropped)
+		return
 	for car in humans:
 		if car in dropped and not car.finished:
 			car.offscreen_time += dt
 			if car.offscreen_time > OFFSCREEN_LIMIT:
 				# Tries again next tick if there is no fair spot yet (gap, gate or train there).
 				var target := catch_up_target(car, camera.targets.filter(func(c): return not (c in dropped)))
+				var was := car.global_position
 				if target != null and car.respawn_behind(target, CATCH_UP_GAP):
 					car.offscreen_time = 0.0
+					_blast_off_screen(car, was)
 		else:
 			car.offscreen_time = 0.0
+
+
+## Leaving the screen looks like a crash: the car's arrow blows up at the edge, where the car was last
+## heading. Presentation only; the race does not depend on it.
+func _blast_off_screen(car: Car, was: Vector2) -> void:
+	Devices.rumble(car.driver.device, 0.6, 0.8, 0.4)
+	if hud != null:
+		hud.blast_off_screen(was)
+
+
+## Knockout: a player the camera has let go of is out of the round once the car has left the screen. The last
+## player left wins the round, and everyone lines up again.
+func _knock_out(dropped: Array) -> void:
+	if state != "racing" or line_up_time > 0.0 or not finish_order.is_empty():
+		return
+	var view := camera.visible_rect().grow(OFF_SCREEN_MARGIN)
+	for car: Car in dropped:
+		if car.knocked_out or view.has_point(track.road_relief.project(car.global_position)):
+			continue
+		_blast_off_screen(car, car.global_position)
+		car.knocked_out = true
+		camera.targets.erase(car)
+		if hud != null:
+			hud.message("%s KNOCKED OUT" % car.driver.label(), car.driver.color)
+	var left := humans.filter(func(c): return not c.knocked_out)
+	if left.size() == 1 and humans.size() > 1:
+		_win_round(left[0])
+
+
+func _win_round(winner: Car) -> void:
+	winner.rounds += 1
+	if hud != null:
+		hud.round_won(winner, round_number)
+	round_number += 1
+	_line_up(winner)
+	line_up_time = ROUND_PAUSE
+
+
+## Knockout: every car back on the road at a standstill for the next round, in two columns with the round's
+## winner in front. Shots and mines from the last round are gone.
+func _line_up(lead: Car) -> void:
+	for w in weapons:
+		w.queue_free()
+	weapons.clear()
+	var order: Array[Car] = [lead]
+	for c in ranking():
+		if c != lead:
+			order.append(c)
+	var front := _line_up_front(lead.offset, order.size())
+	var front_distance := lead.race_distance + wrapf(front - lead.offset, -track.length * 0.5, track.length * 0.5)
+	for i in order.size():
+		var o := track.lineup_offset(front, i)
+		order[i].line_up(track.lineup_slot(front, i), track.heading_at(o), o, front_distance + (o - front))
+	if camera != null:
+		camera.targets = humans.duplicate()
+		camera.frame_targets(0.0, true)
+
+
+## The front of a line-up of `count` cars at or behind offset `o`, on the nearest stretch where every slot is a
+## fair place to start once the line-up has waited (Track.respawn_clear). If there is none within reach, the
+## safe respawn point for `o`.
+func _line_up_front(o: float, count: int) -> float:
+	var front := o
+	for k in LINE_UP_TRIES:
+		var clear := true
+		for i in count:
+			if not track.respawn_clear(fposmod(track.lineup_offset(front, i), track.length), ROUND_PAUSE):
+				clear = false
+				break
+		if clear:
+			return front
+		front -= LINE_UP_STEP
+	return track.safe_respawn(fposmod(o, track.length))
 
 
 ## The car a laggard is put behind: the last kept car that is far enough ahead of it, so the move never takes

@@ -2,11 +2,19 @@
 
 ## Unreleased
 
-- Drifting with a charged boost: hold drift (LB, left or right SHIFT, or the DRIFT
+- 100 new one-off cars, 208 in all: tanks, monster trucks, a cat bus,
+  go-karts, a hot dog car, buses, fire engines and bulldozers, dragsters and
+  rocket cars, cars shaped like animals, food and furniture, and original
+  cars in the spirit of famous film and TV cars. Each has a race body of its
+  own. Win them in season races; computer drivers race them too.
+- The garage grid scrolls: the arrows keep the highlighted car in view, a tap
+  above or below the grid pages it, and the mouse wheel scrolls it.
+- Drifting with a charged boost: hold drift (RB, left or right SHIFT, or the DRIFT
   touch button) through a bend, watch the sparks heat up, and let go for a boost.
-- Hold RT for gas while drifting with LB. Use RB or press the right stick for
-  items and boost. The pause menu shows the gamepad and active keyboard or touch
-  controls.
+- Pads use the classic kart layout: hold A for gas and RB to drift, B brakes
+  and LB uses items and boost. Each action has one button, so RT, LT and the
+  right-stick press no longer drive the car. The pause menu shows the gamepad
+  and active keyboard or touch controls.
 - Low-poly race cars show their sides from a camera tilted 32 degrees from
   overhead.
 - Hills, dunes and snowy slopes give the ground around natural circuits height.
