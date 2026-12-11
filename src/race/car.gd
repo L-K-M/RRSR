@@ -80,6 +80,9 @@ var launch_start := false       ## earned the standing-start bonus
 var _launch_ready := false
 var finished := false
 var finish_time := 0.0
+var prev_distance := 0.0   ## race_distance at the start of the current step (Race sets it; see Race._crossing_time)
+var has_prev := false     ## prev_distance belongs to the step being counted
+var moved_by_teleport := false   ## put somewhere else during the current step: that is not a distance driven
 var place := 0
 var alternate_route: AlternateRoute
 var airborne := 0.0
@@ -176,6 +179,7 @@ func place_at(pos: Vector2, h: float, o := NAN) -> void:
 	_drift_used = false
 	_drift_released_in_air = false
 	_on_pad = false   # a car put onto a pad arrives on it, like one that drives onto it
+	moved_by_teleport = true
 	level = track.level_at(offset)
 	_set_layers()
 	_update_pose()
@@ -600,6 +604,12 @@ func line_up(pos: Vector2, h: float, o: float, distance: float) -> void:
 ## Knockout line-ups change where the car is on the track without counting towards its laps.
 func credited_distance() -> float:
 	return race_distance - _line_up_shift
+
+
+## The race distance at which the car has covered `laps` whole laps. Without a line-up this is a multiple of
+## the lap length; after one it is as far past it as the line-up moved the car.
+func lap_line(laps: int) -> float:
+	return laps * track.length + _line_up_shift
 
 
 ## The first painted finish line at or after the credited distance needed to finish.

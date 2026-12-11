@@ -823,6 +823,130 @@ func test_last_lap_time_is_recorded() -> void:
 	_drop(r)
 
 
+## Two cars that cross the line in the same step finish in the order they crossed, not in grid order, and their
+## times differ by when in the step each one crossed.
+func test_finish_order_follows_crossing_time() -> void:
+	const DT := 1.0 / 60.0
+	_human("kb_a")
+	_human("kb_b")
+	var r := _race("greenfield")
+	var L := r.track.length
+	r.state = "racing"
+	r.laps = 1
+	r.clock = 10.0
+	var slow: Car = r.humans[0]    # first in the array: it is 1.5 px short and takes 0.9 of the step
+	var fast: Car = r.humans[1]    # 0.5 px short: it crosses after 0.075 of the step
+	slow.race_distance = L - 1.5
+	fast.race_distance = L - 0.5
+	slow.velocity = slow.forward() * 100.0
+	fast.velocity = fast.forward() * 400.0
+	# Nothing may deflect them: the races of earlier tests are only queued for deletion, so their cars are
+	# still standing on these very grid slots.
+	for car: Car in [slow, fast]:
+		car.collision_layer = 0
+		car.collision_mask = 0
+	r.step(DT)
+	check(slow.finished and fast.finished, "both cars should have finished in the same step")
+	check(r.finish_order == [fast, slow], "same-step finishers are in grid order: %s" % [r.finish_order.map(func(c): return c.driver.label())])
+	var lead := slow.finish_time - fast.finish_time
+	check(absf(lead - 0.825 * DT) < 0.001, "the gap between the two crossings is %.4f s, not %.4f" % [lead, 0.825 * DT])
+	check(is_equal_approx(fast.place, 1) and is_equal_approx(slow.place, 2), "places do not follow the crossing order")
+	_drop(r)
+
+
+## A lap time is measured to the moment the car crossed the line inside the step, not to the end of the step.
+func test_lap_time_uses_crossing_time() -> void:
+	const DT := 1.0 / 60.0
+	_human("kb_a")
+	var r := _race("greenfield")
+	var L := r.track.length
+	r.state = "racing"
+	r.clock = 30.0
+	var car := r.humans[0]
+	car.lap_start = 10.0
+	car.race_distance = L - 3.0   # 5 px a step: it crosses after three fifths of the step
+	car.velocity = car.forward() * 300.0
+	car.collision_layer = 0   # see test_finish_order_follows_crossing_time: nothing may deflect it
+	car.collision_mask = 0
+	r.step(DT)
+	check(car.lap == 1, "lap not counted")
+	var whole_step := 30.0 + DT - 10.0
+	check(absf(car.last_lap - (whole_step - 0.4 * DT)) < 0.001, "lap time %.4f is not the crossing time %.4f" % [car.last_lap, whole_step - 0.4 * DT])
+	check(absf(car.lap_start - (30.0 + 0.6 * DT)) < 0.001, "the next lap does not start at the crossing")
+	_drop(r)
+
+
+## A car put somewhere else during the step did not drive that distance: its crossing counts as the end of the step.
+func test_teleport_does_not_interpolate_a_crossing() -> void:
+	var r := _race("greenfield")
+	var L := r.track.length
+	r.state = "racing"
+	r.clock = 50.0
+	var car: Car = r.cars[0]
+	car.lap_start = 30.0
+	car.prev_distance = L - 1.0
+	car.has_prev = true
+	car.moved_by_teleport = true
+	car.race_distance = L + 400.0
+	r._laps_and_places()
+	check(is_equal_approx(car.last_lap, 20.0), "a teleport produced an interpolated lap time %.4f" % car.last_lap)
+	_drop(r)
+
+
+## The finish call names a photo finish when the car crossed within a few hundredths of the one before it.
+func test_photo_finish_call() -> void:
+	_human("kb_a")
+	var r := _race("greenfield")
+	# Not added to the tree: the call only sets what the next frame draws.
+	var hud: Node = load("res://src/race/hud.gd").new()
+	var car := r.humans[0]
+	hud.player_finished(car)
+	check(hud._finish_banner == "%s FINISHED" % car.driver.label(), "the first finisher is not simply announced")
+	hud.player_finished(car, 0.4)
+	check(hud._finish_banner == "%s FINISHED" % car.driver.label(), "a clear finish was called a photo finish")
+	hud.player_finished(car, 0.012)
+	check(hud._finish_banner == "PHOTO FINISH" and hud._finish_detail.contains("0.012"), "a close finish was not called")
+	hud.free()
+	_drop(r)
+
+
+## No heading or value of the results table is cut off, and no two columns touch.
+func test_results_columns_fit_their_text() -> void:
+	var results: GDScript = load("res://src/ui/results.gd")
+	var columns: Array = [results.TIME_COLUMN, results.GAP_COLUMN, results.LAP_COLUMN, results.PRIZE_COLUMN, results.POINTS_COLUMN]
+	var widest := ["10:00.00", "+59.999", "BEST LAP", "$25,000", "PTS"]
+	for i in columns.size():
+		check(UI.text_width(widest[i]) <= float(columns[i].y), "%s needs %.0f px and has %.0f" % [widest[i], UI.text_width(widest[i]), columns[i].y])
+		if i > 0:
+			check(float(columns[i - 1].x) + float(columns[i - 1].y) <= float(columns[i].x), "column %d touches the one before it" % i)
+	check(64.0 + UI.text_width("PLAYER 1 (P1)") <= float(results.TIME_COLUMN.x), "the longest driver name runs into the time column")
+	check(results.TABLE_WIDTH <= 640.0 - 80.0, "the table does not fit the narrowest view")
+
+
+## The results table's time and gap columns read what the race measured.
+func test_results_time_and_gap() -> void:
+	check(UI.race_time(83.456) == "1:23.46", "race time %s" % UI.race_time(83.456))
+	check(UI.race_time(59.996) == "1:00.00", "race time %s" % UI.race_time(59.996))
+	check(UI.race_time(7.0) == "0:07.00", "race time %s" % UI.race_time(7.0))
+	var r := _race("greenfield")
+	r.state = "racing"
+	var winner: Car = r.cars[0]
+	var next: Car = r.cars[1]
+	var rest: Car = r.cars[2]
+	winner.race_distance = r.track.length * 3.0 + 2.0
+	winner.finished = true
+	winner.finish_time = 100.0
+	r.finish_order.append(winner)
+	next.race_distance = r.track.length * 3.0 + 1.0
+	next.finished = true
+	next.finish_time = 100.25
+	r.finish_order.append(next)
+	r._end()
+	check(is_equal_approx(winner.driver.finish_time, 100.0) and is_equal_approx(next.driver.finish_time, 100.25), "finish times did not reach the drivers")
+	check(rest.driver.finish_time == 0.0, "a car that did not finish has a time")
+	_drop(r)
+
+
 ## The catch-up never moves a car backwards (a kept car can be behind a dropped one).
 func test_catch_up_never_backwards() -> void:
 	var r := _race("greenfield")

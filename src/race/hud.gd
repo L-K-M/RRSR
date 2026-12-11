@@ -16,6 +16,7 @@ var _pause_device := ""
 var _best_seen := {}   ## car instance id -> the best lap already seen, for the new-best flash
 var _best_flash := {}  ## car instance id -> seconds the best-lap flash still shows
 var _finish_banner := ""
+var _finish_detail := ""
 var _finish_time := 0.0
 var _final_lap_time := 0.0
 var _minimap: Minimap
@@ -57,8 +58,13 @@ func message(s: String, c: Color) -> void:
 		_messages.pop_front()
 
 
-func player_finished(car: Car) -> void:
+## `gap` is the time to the car that crossed just before this one (INF when it is the first finisher).
+func player_finished(car: Car, gap := INF) -> void:
 	_finish_banner = "%s FINISHED" % car.driver.label()
+	_finish_detail = ""
+	if absf(gap) < Race.PHOTO_FINISH:
+		_finish_banner = "PHOTO FINISH"
+		_finish_detail = "%s BY %.3f" % [car.driver.label(), absf(gap)]
 	_finish_time = 1.5
 
 
@@ -322,6 +328,8 @@ func _on_draw() -> void:
 		_race_call(ci, size, _round_call, _round_ink, false)
 	elif _finish_time > 0.0:
 		_race_call(ci, size, _finish_banner, UI.INK, true)
+		if not _finish_detail.is_empty():
+			UI.text(ci, Vector2(0, size.y * 0.5 - 16.0), _finish_detail, UI.S, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	elif _final_lap_time > 0.0:
 		_race_call(ci, size, "FINAL LAP", UI.GOLD, true)
 	elif race.clock < 1.0 or _go_time > 0.0:

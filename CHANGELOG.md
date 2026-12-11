@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Finishes and laps are timed to the moment a car crosses the line, not to the end of the
+  sixtieth of a second it happens in: two cars that finish in the same step are placed in the
+  order they crossed. The results table shows each race time and the gap to the winner, and a
+  finish within five hundredths of the car before is called as a photo finish.
 - 100 new one-off cars, 208 in all: tanks, monster trucks, a cat bus,
   go-karts, a hot dog car, buses, fire engines and bulldozers, dragsters and
   rocket cars, cars shaped like animals, food and furniture, and original

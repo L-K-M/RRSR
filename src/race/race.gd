@@ -8,6 +8,7 @@ signal race_over(order: Array)
 const COUNTDOWN := 3.0
 const LAUNCH_WINDOW := 0.30     ## time after green to pick up the throttle
 const FINISH_WAIT := 6.0
+const PHOTO_FINISH := 0.05     ## two cars this close at the line get the photo-finish call
 const OFFSCREEN_LIMIT := 3.0
 const CATCH_UP_GAP := 46.0      ## a laggard comes back this far behind a car on screen
 const TAKEDOWN_BOOST := 1.15
@@ -37,10 +38,12 @@ var camera: RaceCamera
 var hud: Node
 var state := "countdown"         ## countdown, racing, done
 var clock := -COUNTDOWN
+var _dt := 1.0 / 60.0           ## length of the step being counted
 var frame := 0
 var laps := 4
 var quick_rules := Game.QuickRules.CLASSIC
 var finish_order: Array[Car] = []
+var _last_finish_time := 0.0     ## finish time of the car that crossed most recently, for the gap at the line
 var end_timer := -1.0
 var round_number := 1            ## Knockout: the round being played
 var line_up_time := 0.0          ## Knockout: seconds the line-up still waits before the round starts
@@ -184,6 +187,7 @@ func _physics_process(dt: float) -> void:
 
 func step(dt: float) -> void:
 	frame += 1
+	_dt = dt
 	var before := clock
 	clock += dt
 	if not headless and not attract and state == "countdown" and ceili(-before) != ceili(-clock):
@@ -213,6 +217,9 @@ func step(dt: float) -> void:
 	if state != "countdown":
 		if not lined_up:
 			for car in cars:
+				car.prev_distance = car.race_distance
+				car.has_prev = true
+				car.moved_by_teleport = false
 				car.step(dt)
 		if state == "racing" and not lined_up:
 			pickups.tick(dt, cars)
@@ -239,37 +246,61 @@ func step(dt: float) -> void:
 func _laps_and_places() -> void:
 	for car in cars:
 		if car.finished or car.knocked_out:
+			car.has_prev = false
 			continue
 		var crossed_finish := car.race_distance >= car.finish_distance(laps)
 		var lap_now := floori(car.credited_distance() / track.length)
 		if knockout():
 			lap_now = laps if crossed_finish else mini(lap_now, laps - 1)
 		if lap_now > car.lap:
-			var t := clock - car.lap_start
+			var at := _crossing_time(car, car.lap_line(lap_now))
 			if car.lap_timed and lap_now == car.lap + 1:
-				car.last_lap = t
-				if car.best_lap == 0.0 or t < car.best_lap:
-					car.best_lap = t
+				car.last_lap = at - car.lap_start
+				if car.best_lap == 0.0 or car.last_lap < car.best_lap:
+					car.best_lap = car.last_lap
 			car.lap_timed = true
 			car.lap = lap_now
-			car.lap_start = clock
+			car.lap_start = at
 			if laps > 1 and lap_now == laps - 1 and car.driver.human and hud != null:
 				hud.final_lap(car)
 		if crossed_finish:
 			car.finished = true
-			car.finish_time = clock
-			finish_order.append(car)
+			car.finish_time = _crossing_time(car, car.finish_distance(laps))
+			# Cars that crossed in this same step go in the order they crossed; an exact tie keeps grid order.
+			var ahead := finish_order.size()
+			while ahead > 0 and finish_order[ahead - 1].finish_time > car.finish_time:
+				ahead -= 1
+			# The gap to the car that crossed just before this one (INF for the first finisher).
+			var gap := car.finish_time - _last_finish_time if not finish_order.is_empty() else INF
+			_last_finish_time = maxf(_last_finish_time, car.finish_time)
+			# Knockout ends on the line, so only the first car across takes that last round.
+			var first_across := finish_order.is_empty()
+			finish_order.insert(ahead, car)
 			if knockout():
-				if finish_order.size() == 1:
+				if first_across:
 					# The line ends the last round: the first car across it wins that round too.
 					car.rounds += 1
 					if hud != null:
 						hud.round_won(car, round_number)
 			elif car.driver.human and hud != null:
-				hud.player_finished(car)
+				hud.player_finished(car, gap)
+		car.has_prev = false
 	var order := ranking()
 	for i in order.size():
 		order[i].place = i + 1
+
+
+## When in the current step `car` passed the line at `line` distance. A car covers a few pixels per step, so the
+## clock alone puts every close finish in the same step. Without a measured step (a direct call), or after a
+## teleport, the crossing counts as the end of the step.
+func _crossing_time(car: Car, line: float) -> float:
+	if not car.has_prev or car.moved_by_teleport:
+		return clock
+	var span := car.race_distance - car.prev_distance
+	if span <= 0.0:
+		return clock
+	var fraction := clampf((line - car.prev_distance) / span, 0.0, 1.0)
+	return clock - _dt * (1.0 - fraction)
 
 
 ## Finished cars in finishing order, then everyone else by distance. In Knockout the rounds won come first,
@@ -311,6 +342,7 @@ func _end() -> void:
 	for c in ranking():
 		c.driver.best_lap = c.best_lap
 		c.driver.last_rounds = c.rounds
+		c.driver.finish_time = c.finish_time
 		c.driver.last_hits = c.wrecks_caused
 		c.driver.last_wrecks = c.wrecks
 		if c.driver.human:
