@@ -1338,6 +1338,22 @@ func test_paused_race_stops_rendering_the_world() -> void:
 	_drop(r)
 
 
+
+## Equal race distances keep grid order, and more distance wins: sort_custom is not stable, so a tie
+## could otherwise flicker between ticks.
+func test_ranking_is_stable_for_equal_distance() -> void:
+	var r := _race("greenfield")
+	var a: Car = r.cars[0]
+	var b: Car = r.cars[1]
+	a.race_distance = 500.0
+	b.race_distance = 500.0
+	var first := r.ranking()
+	check(first == r.ranking(), "ranking changed between identical calls")
+	check(first.find(a) < first.find(b), "equal distances did not keep grid order")
+	b.race_distance = 501.0
+	check(r.ranking().find(b) < r.ranking().find(a), "more distance did not win")
+	_drop(r)
+
 ## The catch-up never moves a car backwards (a kept car can be behind a dropped one).
 func test_catch_up_never_backwards() -> void:
 	var r := _race("greenfield")

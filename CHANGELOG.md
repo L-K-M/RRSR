@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Cup ties are settled by a count-back: most wins, then most second places and so on, then
+  the better finish in the latest race both drivers raced. Before, level points kept the
+  field's order, which put every player ahead of every computer driver. The standings screen
+  says when a tie was broken.
 - A car that rolls against the road for more than a second shows WRONG WAY over the car and in
   its panel. A spin, a reverse out of a wall and a shortcut driven forwards do not trigger it.
 - Lap records: each circuit keeps its fastest lap, saved on the device. A new record is

@@ -321,7 +321,15 @@ func _crossing_time(car: Car, line: float) -> float:
 ## and that order breaks ties.
 func ranking() -> Array[Car]:
 	var rest: Array[Car] = cars.filter(func(c): return not c.finished)
-	rest.sort_custom(func(a, b): return a.credited_distance() > b.credited_distance())
+	# Equal distances keep grid order: sort_custom is not stable, so without a tie-break two cars at
+	# exactly the same distance could swap places between ticks.
+	var index := {}
+	for i in cars.size():
+		index[cars[i]] = i
+	rest.sort_custom(func(a, b):
+		if a.credited_distance() != b.credited_distance():
+			return a.credited_distance() > b.credited_distance()
+		return index[a] < index[b])
 	var out: Array[Car] = finish_order.duplicate()
 	out.append_array(rest)
 	if knockout():
